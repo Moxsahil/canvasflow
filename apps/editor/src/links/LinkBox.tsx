@@ -298,6 +298,8 @@ function LinkField({
           type="text"
           inputMode="url"
           value={draft}
+          // The board's own: a pencil writing beside it is writing into it.
+          data-board-field=""
           placeholder={t('links.placeholder')}
           aria-label={t('links.address')}
           aria-invalid={invalid || undefined}

@@ -155,6 +155,36 @@ describe('toolMachine', () => {
     expect(actor.getSnapshot().context.freehandPoints.length).toBe(4);
   });
 
+  it('keeps a freehand tap, and a stroke of a sample or two, as written', () => {
+    const actor = createActor(toolMachine).start();
+    const committed: Array<{ kind: string; points?: readonly unknown[] }> = [];
+    actor.on('shape.committed', (event) => committed.push(event.shape));
+    actor.send({ type: 'SELECT_TOOL', tool: 'freehand' });
+    const press = (x: number, y: number) =>
+      actor.send({
+        type: 'POINTER_DOWN',
+        point: { x, y },
+        button: 0,
+        shiftKey: false,
+        hitShapeId: null,
+        hitHandle: null,
+        hitVertex: null,
+      });
+
+    // The dot on an i: down and up, no move between.
+    press(100, 100);
+    actor.send({ type: 'POINTER_UP', point: { x: 100, y: 100 } });
+    // A quick comma: one move.
+    press(200, 100);
+    actor.send({ type: 'POINTER_MOVE', point: { x: 198, y: 106 }, screenDelta: { x: 0, y: 0 } });
+    actor.send({ type: 'POINTER_UP', point: { x: 198, y: 106 } });
+
+    expect(committed.map((shape) => [shape.kind, shape.points?.length])).toEqual([
+      ['freehand', 1],
+      ['freehand', 2],
+    ]);
+  });
+
   it('moves the camera on PAN_BY', () => {
     // The wheel handler negates the raw deltas, so scrolling down arrives here
     // as a negative dy and has to move the camera down the page.

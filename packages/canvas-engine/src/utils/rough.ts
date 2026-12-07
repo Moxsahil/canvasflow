@@ -544,6 +544,49 @@ export function freehandPressureSegments(shape: FreehandShape): TaperedSegment[]
   return out;
 }
 
+/**
+ * Where a stroke that never got wider than its own line is stamped, or null
+ * for any longer stroke.
+ *
+ * A tap of the pencil, the dot on an i, a full stop: drawn as round ink the
+ * width of the line, the same whether the stroke tapers or not. Left to the
+ * line drawing, a stroke this short has no length for its ends to show, and a
+ * single point draws nothing at all.
+ */
+export function freehandDotPoints(shape: FreehandShape): Array<[number, number]> | null {
+  if (shape.points.length === 0) return null;
+  let minX = Infinity;
+  let minY = Infinity;
+  let maxX = -Infinity;
+  let maxY = -Infinity;
+  for (const [px, py] of shape.points) {
+    minX = Math.min(minX, px);
+    minY = Math.min(minY, py);
+    maxX = Math.max(maxX, px);
+    maxY = Math.max(maxY, py);
+  }
+  if (Math.max(maxX - minX, maxY - minY) >= strokeWidthOf(shape)) return null;
+  return absolutePoints(shape);
+}
+
+/** A round dab of ink at each of a dot's points, which run together into one. */
+export function drawFreehandDot(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  shape: FreehandShape,
+  points: ReadonlyArray<readonly [number, number]>,
+): void {
+  const radius = strokeWidthOf(shape) / 2;
+  ctx.save();
+  ctx.fillStyle = shape.strokeColor;
+  ctx.beginPath();
+  for (const [x, y] of points) {
+    ctx.moveTo(x + radius, y);
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+  }
+  ctx.fill();
+  ctx.restore();
+}
+
 /** Round caps hide the seams between the segments. */
 export function drawFreehandPressure(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,

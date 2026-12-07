@@ -35,8 +35,9 @@ const DOUBLE_PRESS_SLOP = 40;
 const tapDragSlopFor = (pointerType: string) => (pointerType === 'touch' ? 10 : 4);
 
 /**
- * How near an open text field a pencil has to land, in screen pixels, for what
- * it does next to be the field's business rather than the board's.
+ * How near a text field open on the board a pencil has to land, in screen
+ * pixels, for what it does next to be the field's business rather than the
+ * board's.
  *
  * On an iPad the system turns writing near a focused field into typing. The
  * stroke doesn't have to start inside the field, which is often smaller than
@@ -45,9 +46,23 @@ const tapDragSlopFor = (pointerType: string) => (pointerType === 'touch' ? 10 : 
  */
 const HANDWRITING_REACH = 120;
 
-/** Whether a field that takes typing has focus, within reach of this point. */
+/**
+ * The mark of a field the board opens over itself: the words of a shape, a
+ * note, a frame's name, a link or a comment being written where it stands.
+ */
+const BOARD_FIELD = 'data-board-field';
+
+/**
+ * Whether one of the board's own fields has focus, within reach of this point.
+ *
+ * Only those: a field in the sidebar or the rest of the chrome stands off the
+ * board, or floats at its edge, and keeps its focus while the pencil writes
+ * on the board beside it. A stroke there is writing on the board, and holding
+ * it back for the field lost it.
+ */
 function focusedFieldNear(x: number, y: number): boolean {
   const field = document.activeElement;
+  if (!(field instanceof HTMLElement) || !field.closest(`[${BOARD_FIELD}]`)) return false;
   const typesText =
     field instanceof HTMLTextAreaElement ||
     (field instanceof HTMLInputElement &&
@@ -456,6 +471,11 @@ export function usePointerEvents(
       // A new pencil press means the one held before it has gone, whether or
       // not its lift came back here.
       if (e.pointerType === 'pen') heldPenRef.current = null;
+      // So has any earlier press of this same pointer: one pressing now is not
+      // down already, whatever the board last heard of it. A lift that never
+      // came back must not leave it ignored, or moving the board, from here on.
+      ignored.delete(e.pointerId);
+      if (fingers.has(e.pointerId)) fingers.cancel(e.pointerId, e.timeStamp);
       // Not default-prevented, unlike the other two: the browser moving focus
       // off an open text field is what a right-click away from it should do.
       if (e.button === 2) {
@@ -504,7 +524,16 @@ export function usePointerEvents(
       }
 
       const followed = followedRef.current;
-      if (followed) {
+      if (followed && e.pointerType !== 'touch' && e.pointerType === followed.pointerType) {
+        // There is one pencil and one mouse: one pressing again means its last
+        // press is over, though the lift never came back here. Left alone,
+        // the board would wait on that lift and take every press after it
+        // for a second pointer, and the pencil would stop writing. Ended as a
+        // lift where it was last seen, so what it drew stays, and this press
+        // starts afresh.
+        doublePress.cancel(followed.last);
+        finishPress(followed.last);
+      } else if (followed) {
         if (e.pointerType !== 'pen' || followed.pointerType !== 'touch') {
           // Seen, so a second finger still keeps two from passing for a double
           // tap, but the board stays with the pointer it has — and a hold
@@ -630,6 +659,22 @@ export function usePointerEvents(
     };
 
     /**
+     * The press lost its hold on the board while still down: the canvas taken
+     * from under it, another element claiming the pointer. Its lift will not
+     * come back here, so it is ended now, as the system taking it away would
+     * end it. A lift releases the hold too, but only after the lift has ended
+     * the press, so there is nothing left to end by then.
+     */
+    const handleLostCapture = (e: PointerEvent) => {
+      const followed = followedRef.current;
+      if (followed?.pointerId !== e.pointerId) return;
+      if (capturedPointerIdRef.current !== e.pointerId) return;
+      doublePress.cancel(followed.last);
+      onPointerCancel?.();
+      finishPress(followed.last);
+    };
+
+    /**
      * Safari on an iPad reads a pencil or a finger on the canvas as the start
      * of its own gestures too: handwriting turned into text, the magnifier,
      * the copy and paste bubble on a press and hold. Cancelling the pointer
@@ -644,6 +689,7 @@ export function usePointerEvents(
     canvas.addEventListener('pointerup', handlePointerUp);
     canvas.addEventListener('pointercancel', handlePointerCancel);
     canvas.addEventListener('pointerleave', handlePointerLeave);
+    canvas.addEventListener('lostpointercapture', handleLostCapture);
     canvas.addEventListener('touchstart', handleTouchStart, { passive: false });
 
     return () => {
@@ -653,6 +699,7 @@ export function usePointerEvents(
       canvas.removeEventListener('pointerup', handlePointerUp);
       canvas.removeEventListener('pointercancel', handlePointerCancel);
       canvas.removeEventListener('pointerleave', handlePointerLeave);
+      canvas.removeEventListener('lostpointercapture', handleLostCapture);
     };
   }, [
     canvasRef,

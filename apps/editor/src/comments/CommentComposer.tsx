@@ -182,6 +182,8 @@ export function CommentComposer({
               ref={fieldRef}
               rows={1}
               value={value}
+              // The board's own: a pencil writing beside it is writing into it.
+              data-board-field=""
               placeholder={placeholder}
               aria-label={placeholder}
               aria-autocomplete="list"

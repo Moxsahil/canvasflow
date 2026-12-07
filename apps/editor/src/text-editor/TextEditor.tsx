@@ -157,6 +157,8 @@ export function TextEditor({
       <textarea
         ref={ref}
         value={value}
+        // The board's own: a pencil writing beside it is writing into it.
+        data-board-field=""
         onChange={(e) => {
           setValue(e.target.value);
           onChange?.(e.target.value);

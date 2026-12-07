@@ -186,6 +186,8 @@ function EmbedLinkField({
             type="text"
             inputMode="url"
             value={value}
+            // The board's own: a pencil writing beside it is writing into it.
+            data-board-field=""
             placeholder={t('embeds.placeholder')}
             aria-label={t('embeds.address')}
             aria-invalid={unusable || undefined}
