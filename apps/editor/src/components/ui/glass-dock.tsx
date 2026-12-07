@@ -106,7 +106,9 @@ export function GlassDock({ children, 'aria-label': ariaLabel, className }: Glas
       <div
         ref={surfaceRef}
         aria-label={ariaLabel}
-        onMouseLeave={clear}
+        // A pointer leave rather than a mouse leave: a pencil sends no mouse
+        // events of its own, and the tooltip would stay over its last tool.
+        onPointerLeave={clear}
         // Focus moving out of the dock entirely, not between two items in it.
         onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget as Node | null)) clear();
@@ -187,10 +189,12 @@ export function GlassDockItem({ id, label, children }: GlassDockItemProps) {
   return (
     <motion.div
       ref={ref}
-      // A mouse or a pen hovering, never a finger: a tap is no hover, and a
-      // tooltip left up over the tool just tapped tells nobody anything.
+      // A mouse hovering, never a finger or a pencil: a tap is no hover, and a
+      // tooltip left up over the tool just tapped tells nobody anything. A
+      // pencil enters as it lands, and on an iPad it can stay in range above
+      // the tool long after, so its name would follow it everywhere it wrote.
       onPointerEnter={(event) => {
-        if (event.pointerType !== 'touch') show();
+        if (event.pointerType === 'mouse') show();
       }}
       // Keyboard users get the same tooltip; you cannot hover with arrow keys,
       // and the tools are navigated with them. Only them: a click focuses the

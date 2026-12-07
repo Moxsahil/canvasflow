@@ -9,8 +9,8 @@ export const TOAST_DURATION_MS = 3000;
 
 /** Between the toast and the zoom panel under it. */
 const TOAST_GAP = 8;
-/** From the board's bottom edge, with no zoom panel to stand on. */
-const TOAST_EDGE = 16;
+/** From the board's bottom edge, with no zoom panel to stand on: the chrome's own margin. */
+const TOAST_EDGE = 8;
 
 export interface ToastMessage {
   /** Changes with every toast, so the same words twice still start afresh. */
