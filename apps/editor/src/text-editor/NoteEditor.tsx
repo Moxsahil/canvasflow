@@ -98,6 +98,8 @@ export function NoteEditor({
       ref={ref}
       value={value}
       data-testid="note-editor"
+      // The board's own: a pencil writing beside it is writing into it.
+      data-board-field=""
       onChange={(e) => {
         setValue(e.target.value);
         onChange(e.target.value);

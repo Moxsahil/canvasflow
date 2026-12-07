@@ -111,6 +111,8 @@ export function FrameNameEditor({
       ref={ref}
       value={value}
       placeholder={placeholder}
+      // The board's own: a pencil writing beside it is writing into it.
+      data-board-field=""
       onChange={(event) => setValue(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {

@@ -5055,11 +5055,16 @@ export function Editor({ boardId, local = false }: EditorProps) {
     return true;
   }, [readOnly, selectedIds, editableIds, shapes, startEditingWords, editNote]);
 
-  // Double-pressing a text shape (with any tool active) reopens it for editing,
-  // and an arrow or a shape that can hold words opens them; double-pressing
-  // anywhere else, with select in hand, starts a new text box there.
+  // Double-pressing a text shape (with any tool but the pencil) reopens it for
+  // editing, and an arrow or a shape that can hold words opens them;
+  // double-pressing anywhere else, with select in hand, starts a new text box
+  // there.
   const handleDoubleClick = useCallback(
     (point: Point) => {
+      // With the pencil in hand both presses were marks, a colon or two dots,
+      // and each is already on the board. Opening the words, page or link
+      // under them would take the pen away in the middle of writing.
+      if (activeTool === 'freehand') return;
       // An embed's page takes the presses for anyone who can see it, viewers
       // and locked ones included: playing a video changes nothing on the board.
       const shown = hitTest(shownShapes, spatialIndex, point.x, point.y, camera.zoom, {

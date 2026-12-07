@@ -398,11 +398,14 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
     await expect(anyMenu).toHaveCount(0);
     await pen(cdp, 'mouseReleased', { x: 1040, y: 250 });
 
+    // With the pencil in hand a press held still is a dot, as a tap is. Off
+    // to the side, clear of the spot the holds below press on the bare board.
     await pickTool('freehand');
-    await pen(cdp, 'mousePressed', { x: 1000, y: 250 });
+    await pen(cdp, 'mousePressed', { x: 1100, y: 180 });
     await page.waitForTimeout(HOLD + 300);
     await expect(anyMenu).toHaveCount(0);
-    await pen(cdp, 'mouseReleased', { x: 1000, y: 250 });
+    await pen(cdp, 'mouseReleased', { x: 1100, y: 180 });
+    await expect(shapeCount(page)).toHaveText('6');
 
     await pickTool('select');
     await page.waitForTimeout(PEN_GRACE);
@@ -410,7 +413,7 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
     await page.waitForTimeout(HOLD + 300);
     await expect(anyMenu).toHaveCount(0);
     await fingers(cdp, 'touchEnd', []);
-    await expect(shapeCount(page)).toHaveText('5');
+    await expect(shapeCount(page)).toHaveText('6');
   });
 
   await test.step('turned off in Preferences, a finger draws again and the next pen leaves it off', async () => {
@@ -426,9 +429,9 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
     // In the clear band between the strokes above: lower down, the shape
     // stats strip at the bottom left takes the touch instead of the canvas.
     await fingerStroke(cdp, 400);
-    await expect(shapeCount(page)).toHaveText('6');
-    await penStroke(cdp, 440);
     await expect(shapeCount(page)).toHaveText('7');
+    await penStroke(cdp, 440);
+    await expect(shapeCount(page)).toHaveText('8');
     const stored = await page.evaluate(() => localStorage.getItem('cf:preferences'));
     expect(JSON.parse(stored!).penMode).toBe(false);
   });
@@ -462,6 +465,6 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
       ],
     );
     await expect.poll(async () => (await camera(page)).zoom).toBeGreaterThan(before.zoom * 1.5);
-    await expect(shapeCount(page)).toHaveText('7');
+    await expect(shapeCount(page)).toHaveText('8');
   });
 });

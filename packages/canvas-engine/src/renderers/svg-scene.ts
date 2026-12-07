@@ -37,6 +37,7 @@ import {
   arrowheadMarks,
   arrowBendJoins,
   createRoughGenerator,
+  freehandDotPoints,
   freehandPressureSegments,
   generateArrowDrawable,
   generateDiamondDrawable,
@@ -426,6 +427,17 @@ function shapeToSvg(
       break;
     }
     case 'freehand': {
+      // Round ink the width of the line, as the board draws it.
+      const dot = freehandDotPoints(shape);
+      if (dot) {
+        const radius = num(strokeWidthOf(shape) / 2);
+        content += `<g fill="${escapeXml(shape.strokeColor)}">`;
+        for (const [x, y] of dot) {
+          content += `<circle cx="${num(x)}" cy="${num(y)}" r="${radius}"/>`;
+        }
+        content += '</g>';
+        break;
+      }
       const fill = generateFreehandFillDrawable(source, shape);
       if (fill) content += drawableToSvg(generator, fill);
 

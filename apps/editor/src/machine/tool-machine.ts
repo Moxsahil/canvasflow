@@ -882,10 +882,9 @@ export const toolMachine = setup({
         Math.hypot(event.point.x - start.x, event.point.y - start.y) <= 3
       );
     },
-    freehandHasEnoughPoints: ({ context }) => context.freehandPoints.length > 3,
-    // Same bar as a freehand stroke, since it is the same gesture: fewer
-    // samples than this is a tap or a slip, and the tool has nothing to say
-    // about it either way.
+    // Fewer samples than this is a tap or a slip, and the sketch tool has
+    // nothing to say about it either way. Freehand keeps every stroke: a tap
+    // of the pencil is the dot on an i.
     sketchHasEnoughPoints: ({ context }) => context.sketchPoints.length > 3,
   },
 }).createMachine({
@@ -1179,14 +1178,9 @@ export const toolMachine = setup({
     drawingFreehand: {
       on: {
         POINTER_MOVE: { actions: 'updateFreehand' },
-        POINTER_UP: [
-          {
-            guard: 'freehandHasEnoughPoints',
-            target: 'idle',
-            actions: ['emitCommittedShape', 'clearDraw'],
-          },
-          { target: 'idle', actions: 'clearDraw' },
-        ],
+        // However short: a quick dot, comma or full stop can arrive in a
+        // sample or two, and is as much the writing as any longer stroke.
+        POINTER_UP: { target: 'idle', actions: ['emitCommittedShape', 'clearDraw'] },
       },
     },
     /**

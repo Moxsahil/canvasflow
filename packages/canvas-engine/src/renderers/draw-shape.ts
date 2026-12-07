@@ -25,8 +25,10 @@ import {
   drawShape,
   drawArrowheads,
   drawArrowBendJoins,
+  drawFreehandDot,
   drawFreehandPressure,
   drawText,
+  freehandDotPoints,
 } from '../utils/rough.js';
 
 export const ERASE_PENDING_OPACITY = 20;
@@ -212,6 +214,11 @@ export function drawSceneShape(
       break;
     }
     case 'freehand': {
+      const dot = freehandDotPoints(painted);
+      if (dot) {
+        drawFreehandDot(ctx, painted, dot);
+        break;
+      }
       const fill = generateFreehandFillDrawable(rc, painted);
       if (fill) drawShape(rc, fill);
 
