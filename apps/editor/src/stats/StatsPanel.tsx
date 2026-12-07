@@ -108,7 +108,7 @@ export function StatsPanel({
     <aside
       aria-label={t('preferences.canvasStats')}
       className={cn(
-        'cf-stats-strip absolute bottom-[62px] left-4 z-(--zIndex-layerUI) flex max-w-[max(18rem,calc(50%-14rem))] items-center max-md:bottom-[106px] max-md:max-w-[calc(100%-2rem)] gap-1 overflow-x-auto',
+        'cf-stats-strip absolute bottom-[54px] left-4 z-(--zIndex-layerUI) flex max-w-[max(18rem,calc(50%-14rem))] items-center max-md:bottom-[98px] max-md:max-w-[calc(100%-2rem)] gap-1 overflow-x-auto',
         'rounded-[12px] border border-(--dock-border-color) bg-(--dock-bg-color) px-1.5 py-1',
         'text-xs whitespace-nowrap backdrop-blur-xl backdrop-saturate-150',
         // The dock's tokens paint the surface and nothing written on it: its

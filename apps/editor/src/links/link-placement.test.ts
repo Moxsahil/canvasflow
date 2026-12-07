@@ -32,7 +32,7 @@ describe('linkBoxPlacement', () => {
 
   it('keeps to the bottom of the board for a selection too tall for either side', () => {
     const tall = { x: 100, y: 40, width: 600, height: 740 };
-    expect(linkBoxPlacement(tall, box, board, null)?.top).toBe(800 - 68 - 36);
+    expect(linkBoxPlacement(tall, box, board, null)?.top).toBe(800 - 60 - 36);
   });
 
   it('stays inside the board beside a selection at its edge', () => {

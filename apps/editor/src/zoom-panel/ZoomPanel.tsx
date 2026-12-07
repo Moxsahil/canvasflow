@@ -101,7 +101,7 @@ export function ZoomPanel({
       // as two panels of slightly different build. `px-1.5 py-1` replace the
       // p-1 the component ships with; they merge, so neither is left to
       // stylesheet order to settle.
-      className="absolute bottom-4 left-4 z-(--zIndex-layerUI) items-center max-md:bottom-[60px] gap-1 rounded-card border-(--dock-border-color) bg-(--dock-bg-color) px-1.5 py-1 backdrop-blur-xl backdrop-saturate-150"
+      className="absolute bottom-2 left-4 z-(--zIndex-layerUI) items-center max-md:bottom-[52px] gap-1 rounded-card border-(--dock-border-color) bg-(--dock-bg-color) px-1.5 py-1 backdrop-blur-xl backdrop-saturate-150"
     >
       {/* <SyncStatusDot status={syncStatus} /> */}
 

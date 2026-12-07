@@ -33,7 +33,7 @@ describe('haloPlacement', () => {
   it('docks above the toolbar with nothing selected', () => {
     const place = haloPlacement(null, bar, board);
     expect(place).toMatchObject({ side: 'dock', left: 450, opensUp: true });
-    expect(place.top).toBe(800 - 68 - 36);
+    expect(place.top).toBe(800 - 60 - 36);
   });
 
   it('docks too when the selection has been scrolled out of view', () => {
@@ -62,6 +62,6 @@ describe('haloPlacement', () => {
     expect(moved).toMatchObject({ left: 120, top: 200, side: 'pinned' });
     const off = haloPlacement(anchor, bar, board, undefined, { left: -50, top: 5000 });
     expect(off.left).toBe(8);
-    expect(off.top).toBe(board.height - 68 - bar.height);
+    expect(off.top).toBe(board.height - 60 - bar.height);
   });
 });

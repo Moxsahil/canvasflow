@@ -24,7 +24,7 @@ export function CornerMark({ canvasWidth }: CornerMarkProps) {
   return (
     <div
       data-testid="corner-mark"
-      className="pointer-events-none absolute right-4 bottom-4 z-(--zIndex-layerUI) flex h-[38px] items-center gap-2 px-2 text-xs font-semibold text-muted-foreground select-none"
+      className="pointer-events-none absolute right-4 bottom-2 z-(--zIndex-layerUI) flex h-[38px] items-center gap-2 px-2 text-xs font-semibold text-muted-foreground select-none"
     >
       <svg viewBox="0 0 120 120" className="size-5 shrink-0" aria-hidden="true">
         <path d={LOGO_PATH} fill="currentColor" fillRule="evenodd" />
