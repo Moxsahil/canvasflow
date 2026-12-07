@@ -398,12 +398,13 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
     await expect(anyMenu).toHaveCount(0);
     await pen(cdp, 'mouseReleased', { x: 1040, y: 250 });
 
-    // With the pencil in hand a press held still is a dot, as a tap is.
+    // With the pencil in hand a press held still is a dot, as a tap is. Off
+    // to the side, clear of the spot the holds below press on the bare board.
     await pickTool('freehand');
-    await pen(cdp, 'mousePressed', { x: 1000, y: 250 });
+    await pen(cdp, 'mousePressed', { x: 1100, y: 180 });
     await page.waitForTimeout(HOLD + 300);
     await expect(anyMenu).toHaveCount(0);
-    await pen(cdp, 'mouseReleased', { x: 1000, y: 250 });
+    await pen(cdp, 'mouseReleased', { x: 1100, y: 180 });
     await expect(shapeCount(page)).toHaveText('6');
 
     await pickTool('select');
