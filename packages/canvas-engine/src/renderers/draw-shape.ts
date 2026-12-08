@@ -20,16 +20,15 @@ import {
   generateDiamondDrawable,
   generateLineDrawable,
   generateArrowDrawable,
-  generateFreehandDrawable,
   generateFreehandFillDrawable,
   drawShape,
   drawArrowheads,
   drawArrowBendJoins,
   drawFreehandDot,
-  drawFreehandPressure,
   drawText,
   freehandDotPoints,
 } from '../utils/rough.js';
+import { drawFreehandInk } from '../utils/freehand-ink.js';
 
 export const ERASE_PENDING_OPACITY = 20;
 
@@ -221,12 +220,7 @@ export function drawSceneShape(
       }
       const fill = generateFreehandFillDrawable(rc, painted);
       if (fill) drawShape(rc, fill);
-
-      if (painted.simulatePressure) {
-        drawFreehandPressure(ctx, painted);
-      } else {
-        drawShape(rc, generateFreehandDrawable(rc, painted));
-      }
+      drawFreehandInk(ctx, painted);
       break;
     }
     case 'text':

@@ -38,17 +38,16 @@ import {
   arrowBendJoins,
   createRoughGenerator,
   freehandDotPoints,
-  freehandPressureSegments,
   generateArrowDrawable,
   generateDiamondDrawable,
   generateEllipseDrawable,
-  generateFreehandDrawable,
   generateFreehandFillDrawable,
   generateLineDrawable,
   generateRectangleDrawable,
   outlineCap,
   strokeDashArray,
 } from '../utils/rough.js';
+import { freehandInkToSvg } from '../utils/freehand-ink.js';
 import { exportRegion, type ExportSceneOptions } from '../export/export-scene.js';
 
 /**
@@ -441,18 +440,7 @@ function shapeToSvg(
       const fill = generateFreehandFillDrawable(source, shape);
       if (fill) content += drawableToSvg(generator, fill);
 
-      if (shape.simulatePressure) {
-        const dash = strokeDashArray(shape.strokeStyle, strokeWidthOf(shape));
-        const dashAttr = dash ? ` stroke-dasharray="${dash.map(num).join(' ')}"` : '';
-        for (const segment of freehandPressureSegments(shape)) {
-          content +=
-            `<path d="${pointsToPath([segment.from, segment.to], false)}" fill="none" ` +
-            `stroke="${escapeXml(shape.strokeColor)}" stroke-width="${num(segment.width)}" ` +
-            `stroke-linecap="round" stroke-linejoin="round"${dashAttr}/>`;
-        }
-      } else {
-        content += drawableToSvg(generator, generateFreehandDrawable(source, shape));
-      }
+      content += freehandInkToSvg(shape, escapeXml(shape.strokeColor));
       break;
     }
     case 'text':
