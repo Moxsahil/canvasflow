@@ -16,3 +16,31 @@ export function readSidebarState(): boolean {
 
   return document.cookie.split('; ').some((entry) => entry === `${SIDEBAR_COOKIE_NAME}=true`);
 }
+
+/** The runs of boards in the sidebar that fold away under their heading. */
+export type SidebarSection = 'pinned' | 'recents';
+
+/** Which of them were last left folded, kept with the editor's other choices. */
+const FOLDED_KEY = 'cf:sidebar-folded';
+
+/** The sections folded away when the sidebar was last used; none at first. */
+export function readFoldedSections(): ReadonlySet<SidebarSection> {
+  try {
+    const stored: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? '[]');
+    if (!Array.isArray(stored)) return new Set();
+    return new Set(
+      stored.filter((it): it is SidebarSection => it === 'pinned' || it === 'recents'),
+    );
+  } catch {
+    // No storage here, or something else's value under the key: nothing folded.
+    return new Set();
+  }
+}
+
+export function storeFoldedSections(folded: ReadonlySet<SidebarSection>): void {
+  try {
+    localStorage.setItem(FOLDED_KEY, JSON.stringify([...folded]));
+  } catch {
+    // Folding still works for this visit; it just won't be remembered.
+  }
+}

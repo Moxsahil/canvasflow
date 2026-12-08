@@ -62,8 +62,9 @@ let workspaceId = '';
 const ids: Record<string, string> = {};
 
 /**
- * The board card's own actions menu. The card is in the open sidebar only, not
- * the rail it starts folded to, so the sidebar is opened first when it is folded.
+ * The open board's More menu, at the top of the sidebar under its main
+ * actions, which include Copy board link. Opened from the full sidebar rather
+ * than the rail it starts folded to, so it is expanded first when folded.
  */
 async function openBoardActions(page: Page) {
   const expand = page.getByRole('button', { name: 'Expand sidebar' });
@@ -326,7 +327,7 @@ test('only the owner and the workspace’s admins run sharing; others get no lin
   );
   await expect(theirs.getByLabel('Board link')).toHaveCount(0);
   await expect(theirs.getByTestId('share-start')).toHaveCount(0);
-  // Nor anywhere else: no Copy board link on the board card.
+  // Nor anywhere else: no Copy board link in the sidebar.
   await member.keyboard.press('Escape');
   await openBoardActions(member);
   await expect(member.getByTestId('menu-item-copyLink')).toHaveCount(0);

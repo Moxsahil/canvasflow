@@ -7438,6 +7438,23 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 }
               : undefined
           }
+          libraryRow={
+            libraryEnabled && !phone ? (
+              // The same panel as the button over the board, opened from the
+              // top of the sidebar beside it.
+              <LibraryMenu
+                variant="sidebar"
+                library={library}
+                darkMode={resolvedTheme === 'dark'}
+                canAdd={selectedIds.length > 0}
+                canPlace={!readOnly}
+                onAdd={handleAddToLibrary}
+                onPlace={placeLibraryItem}
+                onNotify={showToast}
+                container={editorRoot}
+              />
+            ) : undefined
+          }
           boardSwitcher={sidebarSwitcher}
           user={chromeUser}
           theme={theme}

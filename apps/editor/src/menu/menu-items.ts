@@ -99,15 +99,29 @@ export const MENU_ITEMS: Readonly<Record<MenuItemId, MenuItemMeta>> = {
   yourBoards: { id: 'yourBoards', labelKey: 'menu.yourBoards', icon: LayoutGrid },
 };
 
-/**
- * The open board's card in the sidebar: the actions people reach for most, as
- * a row of icons under the board's name. Each carries its label as a tooltip
- * and an accessible name.
- */
+/** Every action on the open board, in the groups the phone's drawer lists them in. */
 export const BOARD_MENU_GROUPS: readonly (readonly MenuItemId[])[] = [
   ['renameBoard', 'open', 'saveTo', 'exportImage'],
   ['liveCollaboration', 'copyLink'],
   ['commandPalette', 'findOnCanvas', 'help'],
+  ['resetCanvas'],
+];
+
+/**
+ * The open board's actions people reach for most, as rows at the top of the
+ * sidebar, under New board, the board search and the library.
+ */
+export const SIDEBAR_BOARD_ACTIONS: readonly MenuItemId[] = [
+  'liveCollaboration',
+  'exportImage',
+  'copyLink',
+  'commandPalette',
+];
+
+/** The rest of them, behind the More row under those, with Reset last and apart. */
+export const SIDEBAR_MORE_GROUPS: readonly (readonly MenuItemId[])[] = [
+  ['renameBoard', 'open', 'saveTo'],
+  ['findOnCanvas', 'help'],
   ['resetCanvas'],
 ];
 
