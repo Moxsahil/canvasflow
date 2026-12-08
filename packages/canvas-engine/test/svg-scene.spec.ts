@@ -151,8 +151,8 @@ describe('renderSceneToSvgString', () => {
     });
   });
 
-  it('tapers a pressure-simulated freehand stroke segment by segment', () => {
-    const svg = renderSceneToSvgString([
+  describe('pencil strokes', () => {
+    const wave = (over: Partial<Parameters<typeof createFreehand>[0]> = {}) =>
       createFreehand({
         id: 'f1',
         x: 0,
@@ -163,14 +163,31 @@ describe('renderSceneToSvgString', () => {
           [20, 0],
           [30, 10],
         ],
-        simulatePressure: true,
         strokeWidth: 4,
         seed: 1,
-      }),
-    ]);
-    const widths = [...svg.matchAll(/stroke-width="([\d.]+)"/g)].map((m) => Number(m[1]));
-    // Several different widths, none of them the flat nominal 4.
-    expect(new Set(widths).size).toBeGreaterThan(1);
+        ...over,
+      });
+
+    it('draws the ink as one filled outline, with no joins to show', () => {
+      for (const simulatePressure of [false, true]) {
+        const svg = renderSceneToSvgString([wave({ simulatePressure })]);
+        expect(svg.match(/<path /g)).toHaveLength(1);
+        expect(svg).toMatch(/<path d="M[^"]+Z" fill="#/);
+        expect(svg).not.toContain('stroke-width=');
+      }
+    });
+
+    it('tapers the outline only when asked to', () => {
+      const constant = renderSceneToSvgString([wave({ simulatePressure: false })]);
+      const tapered = renderSceneToSvgString([wave({ simulatePressure: true })]);
+      expect(tapered).not.toBe(constant);
+    });
+
+    it('draws a dashed stroke as a line through the dashes', () => {
+      const svg = renderSceneToSvgString([wave({ strokeStyle: 'dashed' })]);
+      expect(svg).toContain('fill="none"');
+      expect(svg).toContain('stroke-dasharray="');
+    });
   });
 
   it('marks dashed strokes with a dash array', () => {

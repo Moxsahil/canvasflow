@@ -336,21 +336,6 @@ export function roundedPolylinePath(
   return parts.join(' ');
 }
 
-export function generateFreehandDrawable(rc: RoughDrawableSource, shape: FreehandShape): Drawable {
-  const options: Options = {
-    ...baseOptions(shape),
-    // Freehand is already an organic line; full roughness turns it to mush.
-    roughness: shape.roughness * 0.5,
-  };
-  if (shape.points.length < 2) {
-    return rc.generator.linearPath([[shape.x, shape.y]], options);
-  }
-  const absPoints = absolutePoints(shape);
-  return shape.edges === 'round'
-    ? rc.generator.curve(absPoints, options)
-    : rc.generator.linearPath(absPoints, options);
-}
-
 /**
  * The path a linear shape is drawn along, as a single clean pass.
  *
@@ -512,38 +497,6 @@ export function drawShape(rc: RoughCanvas, drawable: Drawable): void {
   rc.draw(drawable);
 }
 
-/** One segment of a tapered freehand stroke, at its own width. */
-export interface TaperedSegment {
-  readonly from: readonly [number, number];
-  readonly to: readonly [number, number];
-  readonly width: number;
-}
-
-/**
- * Freehand as a tapered stroke: each segment carries its own width, thin at
- * both ends and full through the middle, so the line reads as though drawn
- * with varying pressure.
- *
- * Returned as geometry rather than drawn, so the canvas and SVG renderers
- * taper identically instead of each carrying a copy of the maths.
- */
-export function freehandPressureSegments(shape: FreehandShape): TaperedSegment[] {
-  const pts = absolutePoints(shape);
-  if (pts.length < 2) return [];
-
-  const segments = pts.length - 1;
-  const strokeWidth = strokeWidthOf(shape);
-  const out: TaperedSegment[] = [];
-  for (let i = 0; i < segments; i++) {
-    // sin() peaks at the midpoint and reaches zero at both ends; the floor
-    // keeps the tips visible rather than vanishing.
-    const t = (i + 0.5) / segments;
-    const taper = 0.35 + 0.65 * Math.sin(Math.PI * t);
-    out.push({ from: pts[i]!, to: pts[i + 1]!, width: strokeWidth * taper });
-  }
-  return out;
-}
-
 /**
  * Where a stroke that never got wider than its own line is stamped, or null
  * for any longer stroke.
@@ -584,33 +537,6 @@ export function drawFreehandDot(
     ctx.arc(x, y, radius, 0, Math.PI * 2);
   }
   ctx.fill();
-  ctx.restore();
-}
-
-/** Round caps hide the seams between the segments. */
-export function drawFreehandPressure(
-  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
-  shape: FreehandShape,
-): void {
-  const segments = freehandPressureSegments(shape);
-  if (segments.length === 0) return;
-
-  ctx.save();
-  ctx.strokeStyle = shape.strokeColor;
-  ctx.lineCap = 'round';
-  ctx.lineJoin = 'round';
-
-  const dash = dashArray(shape.strokeStyle, strokeWidthOf(shape));
-  if (dash) ctx.setLineDash(dash);
-
-  for (const segment of segments) {
-    ctx.lineWidth = segment.width;
-    ctx.beginPath();
-    ctx.moveTo(segment.from[0], segment.from[1]);
-    ctx.lineTo(segment.to[0], segment.to[1]);
-    ctx.stroke();
-  }
-
   ctx.restore();
 }
 
