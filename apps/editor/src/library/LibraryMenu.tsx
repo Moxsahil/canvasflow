@@ -28,6 +28,7 @@ import {
   menuSurfaceClasses,
 } from '@/components/ui/menu-look';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { SidebarMenuButton, SidebarMenuItem } from '@/components/ui/sidebar';
 import { useT } from '../i18n';
 import { openedCatalogueEntry, type CatalogueLibrary } from './library-catalogue';
 import { LIBRARY_FILE_ACCEPT } from './library-files';
@@ -64,11 +65,18 @@ interface LibraryMenuProps {
   onNotify: Notify;
   /** The editor root, which the panel portals into for its theme. */
   container: HTMLElement | null;
+  /**
+   * Where it is opened from: the button in the top-right dock, hanging from
+   * it; or a row at the top of the sidebar, opening beside the sidebar as its
+   * other menus do.
+   */
+  variant?: 'dock' | 'sidebar';
 }
 
 /**
- * The library button, in the top-right dock beside comments, and what it
- * opens: the libraries down the left, the chosen one's items on the right.
+ * The library button, in the top-right dock beside comments, or the library's
+ * row in the sidebar, and what either opens: the libraries down the left, the
+ * chosen one's items on the right.
  *
  * Picking an item puts it in the middle of the view; dragging one puts it
  * where it is let go. Either closes the panel, unless it is pinned open for
@@ -83,44 +91,61 @@ export function LibraryMenu({
   onPlace,
   onNotify,
   container,
+  variant = 'dock',
 }: LibraryMenuProps) {
   const t = useT();
   const [open, setOpen] = useState(false);
   const [pinned, setPinned] = useState(readLibraryPinned);
   const button = useRef<HTMLButtonElement>(null);
   const [overhang, setOverhang] = useState(0);
+  const fromSidebar = variant === 'sidebar';
 
-  return (
+  const popover = (
     <Popover
       open={open}
       onOpenChange={(next) => {
         // Hangs from the end of the dock, as the comments list does.
         const row = button.current?.parentElement;
-        if (next && button.current && row) {
+        if (next && !fromSidebar && button.current && row) {
           setOverhang(
             row.getBoundingClientRect().right - button.current.getBoundingClientRect().right,
           );
         }
-        if (next) library.load();
+        if (next) {
+          library.load();
+          // The dock and the sidebar each open the panel; pinned open in one
+          // is pinned open in the other.
+          setPinned(readLibraryPinned());
+        }
         setOpen(next);
       }}
     >
       <PopoverTrigger asChild>
-        <button
-          ref={button}
-          type="button"
-          aria-label={t('library.title')}
-          title={t('library.title')}
-          className="relative flex size-9 items-center justify-center rounded-[10px] border border-(--default-border-color) bg-(--island-bg-color) text-(--icon-fill-color) transition-colors hover:bg-(--button-hover-bg) focus-visible:shadow-[0_0_0_2px_var(--focus-highlight-color)] focus-visible:outline-none data-[state=open]:bg-(--button-hover-bg)"
-          data-testid="library-button"
-        >
-          <LibraryBig className="size-4" aria-hidden="true" />
-        </button>
+        {fromSidebar ? (
+          <SidebarMenuButton tooltip={t('library.title')} data-testid="sidebar-library">
+            <LibraryBig aria-hidden="true" />
+            <span>{t('library.title')}</span>
+          </SidebarMenuButton>
+        ) : (
+          <button
+            ref={button}
+            type="button"
+            aria-label={t('library.title')}
+            title={t('library.title')}
+            className="relative flex size-9 items-center justify-center rounded-[10px] border border-(--default-border-color) bg-(--island-bg-color) text-(--icon-fill-color) transition-colors hover:bg-(--button-hover-bg) focus-visible:shadow-[0_0_0_2px_var(--focus-highlight-color)] focus-visible:outline-none data-[state=open]:bg-(--button-hover-bg)"
+            data-testid="library-button"
+          >
+            <LibraryBig className="size-4" aria-hidden="true" />
+          </button>
+        )}
       </PopoverTrigger>
       <PopoverContent
         container={container}
-        align="end"
-        alignOffset={-overhang}
+        // Beside the sidebar, flush with its edge as the board rows' menus
+        // open; or hanging from the end of the dock.
+        side={fromSidebar ? 'right' : 'bottom'}
+        align={fromSidebar ? 'start' : 'end'}
+        alignOffset={fromSidebar ? 0 : -overhang}
         sideOffset={8}
         collisionPadding={8}
         aria-label={t('library.title')}
@@ -168,6 +193,8 @@ export function LibraryMenu({
       </PopoverContent>
     </Popover>
   );
+
+  return fromSidebar ? <SidebarMenuItem>{popover}</SidebarMenuItem> : popover;
 }
 
 interface LibraryPanelProps {

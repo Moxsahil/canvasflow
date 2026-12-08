@@ -5,8 +5,8 @@ import { SidebarProvider } from '@/components/ui/sidebar';
 import { WorkspaceSwitcher } from '../workspace/WorkspaceSwitcher';
 import type { BoardSummary, BoardSwitcherState, WorkspaceSummary } from '../workspace';
 import type { WorkspaceBoards } from '../workspace/useBoardSwitcher';
-import { BoardCard } from './BoardCard';
-import { BoardList } from './BoardList';
+import { BoardList, SECTION_LIMIT } from './BoardList';
+import { SidebarNav } from './SidebarNav';
 import type { MenuActions } from './menu-items';
 
 const noop = () => {};
@@ -105,7 +105,7 @@ function tagWith(html: string, testId: string): string {
 
 describe('BoardList', () => {
   it("lists the open board's workspace, one row per board, marking the open one", () => {
-    const html = render(<BoardList state={state()} portalContainer={null} theme="dark" />);
+    const html = render(<BoardList state={state()} portalContainer={null} theme="dark" query="" />);
     expect(html).toContain('Onboarding flow');
     expect(html).toContain('Q4 roadmap');
     expect(tagWith(html, 'sidebar-board-open')).toContain('aria-current="page"');
@@ -119,17 +119,11 @@ describe('BoardList', () => {
         state={state({ browsedWorkspaceId: 'side' })}
         portalContainer={null}
         theme="dark"
+        query=""
       />,
     );
     expect(html).toContain('Side sketches');
     expect(html).not.toContain('Q4 roadmap');
-  });
-
-  it('offers finding, creating and managing boards', () => {
-    const html = render(<BoardList state={state()} portalContainer={null} theme="dark" />);
-    expect(html).toContain('data-testid="sidebar-find-board"');
-    expect(html).toContain('data-testid="sidebar-new-board"');
-    expect(html).not.toContain('data-testid="manage-boards"');
   });
 
   it('holds the rows open while the list loads, and says so when there is none', () => {
@@ -139,6 +133,7 @@ describe('BoardList', () => {
           state={state({}, { home: { status: 'loading' } })}
           portalContainer={null}
           theme="dark"
+          query=""
         />,
       ),
     ).toContain('data-sidebar="menu-skeleton"');
@@ -148,6 +143,7 @@ describe('BoardList', () => {
           state={state({}, { home: { status: 'ready', boards: [] } })}
           portalContainer={null}
           theme="dark"
+          query=""
         />,
       ),
     ).toContain('No boards yet.');
@@ -164,19 +160,21 @@ describe('BoardList', () => {
         ],
       },
     };
-    const html = render(<BoardList state={state({}, lists)} portalContainer={null} theme="dark" />);
+    const html = render(
+      <BoardList state={state({}, lists)} portalContainer={null} theme="dark" query="" />,
+    );
     const pinned = html.indexOf('data-testid="sidebar-pinned-boards"');
     expect(pinned).toBeGreaterThan(-1);
     // Pinned first, by order key rather than by when they changed…
     expect(html.indexOf('First pin')).toBeGreaterThan(pinned);
     expect(html.indexOf('First pin')).toBeLessThan(html.indexOf('Second pin'));
-    // …then the Boards heading, and the boards nobody pinned under it.
-    expect(html.indexOf('Second pin')).toBeLessThan(html.indexOf('Your boards<'));
-    expect(html.indexOf('Your boards<')).toBeLessThan(html.indexOf('Onboarding flow'));
+    // …then the Recents heading, and the boards nobody pinned under it.
+    expect(html.indexOf('Second pin')).toBeLessThan(html.indexOf('Recents<'));
+    expect(html.indexOf('Recents<')).toBeLessThan(html.indexOf('Onboarding flow'));
   });
 
   it('shows no Pinned section until something is pinned', () => {
-    const html = render(<BoardList state={state()} portalContainer={null} theme="dark" />);
+    const html = render(<BoardList state={state()} portalContainer={null} theme="dark" query="" />);
     expect(html).not.toContain('sidebar-pinned-boards');
   });
 
@@ -190,7 +188,9 @@ describe('BoardList', () => {
         ],
       },
     };
-    const html = render(<BoardList state={state({}, lists)} portalContainer={null} theme="dark" />);
+    const html = render(
+      <BoardList state={state({}, lists)} portalContainer={null} theme="dark" query="" />,
+    );
     expect(tagWith(html, 'sidebar-archived-toggle')).toContain('aria-expanded="false"');
     expect(html).not.toContain('Old plan');
     // An archived pin is not shown as pinned.
@@ -205,7 +205,12 @@ describe('BoardList', () => {
       },
     };
     const html = render(
-      <BoardList state={state({ archived: true }, lists)} portalContainer={null} theme="dark" />,
+      <BoardList
+        state={state({ archived: true }, lists)}
+        portalContainer={null}
+        theme="dark"
+        query=""
+      />,
     );
     expect(html).toContain('data-testid="sidebar-archived-toggle"');
     expect(html).toContain('No boards yet.');
@@ -217,6 +222,7 @@ describe('BoardList', () => {
         state={state({ available: false, workspaceId: null })}
         portalContainer={null}
         theme="dark"
+        query=""
       />,
     );
     expect(html).not.toContain('sidebar-board-');
@@ -224,28 +230,130 @@ describe('BoardList', () => {
   });
 });
 
-describe('BoardCard', () => {
-  const actions: MenuActions = {
-    open: noop,
-    saveTo: noop,
-    exportImage: noop,
-    renameBoard: null,
-    copyLink: noop,
-  };
+describe('BoardList sections', () => {
+  const many = (count: number, pinned = false): Record<string, WorkspaceBoards> => ({
+    home: {
+      status: 'ready',
+      boards: Array.from({ length: count }, (_, i) => ({
+        ...board(`b${i}`, `Board ${i}`),
+        ...(pinned ? { pin: `a${String(i).padStart(3, '0')}` } : {}),
+      })),
+    },
+  });
+  const rows = (html: string) => html.match(/data-testid="sidebar-board-b\d+"/g)?.length ?? 0;
 
-  it('names the open board, and when it last changed', () => {
-    const html = render(<BoardCard state={state()} actions={actions} portalContainer={null} />);
-    expect(html).toContain('Onboarding flow');
-    expect(html).toContain('Edited ');
+  it('lists twenty recent boards, then View all with how many more there are', () => {
+    const html = render(
+      <BoardList state={state({}, many(25))} portalContainer={null} theme="dark" query="" />,
+    );
+    expect(rows(html)).toBe(SECTION_LIMIT);
+    expect(tagWith(html, 'sidebar-recents-view-all')).toContain('aria-expanded="false"');
+    expect(html).toContain('View all');
+    expect(html).toMatch(/>5<\/span>/);
   });
 
-  it('keeps the card to the board itself, with its actions behind one menu', () => {
-    const html = render(<BoardCard state={state()} actions={actions} portalContainer={null} />);
-    expect(html).toContain('data-testid="menu-board-more"');
-    expect(html).toContain('data-testid="menu-board-actions"');
-    for (const id of ['open', 'saveTo', 'exportImage', 'renameBoard', 'copyLink']) {
-      expect(html).not.toContain(`data-testid="menu-${id}"`);
+  it('does the same for pins', () => {
+    const html = render(
+      <BoardList state={state({}, many(22, true))} portalContainer={null} theme="dark" query="" />,
+    );
+    expect(rows(html)).toBe(SECTION_LIMIT);
+    expect(html).toContain('data-testid="sidebar-pinned-view-all"');
+  });
+
+  it('has no View all for a section that fits', () => {
+    const html = render(
+      <BoardList
+        state={state({}, many(SECTION_LIMIT))}
+        portalContainer={null}
+        theme="dark"
+        query=""
+      />,
+    );
+    expect(rows(html)).toBe(SECTION_LIMIT);
+    expect(html).not.toContain('sidebar-recents-view-all');
+  });
+
+  it('shows every match while searching', () => {
+    const html = render(
+      <BoardList state={state({}, many(25))} portalContainer={null} theme="dark" query="board" />,
+    );
+    expect(rows(html)).toBe(25);
+    expect(html).not.toContain('sidebar-recents-view-all');
+  });
+
+  it('folds each section from a heading that says whether it is open', () => {
+    const lists = many(3);
+    lists.home = {
+      status: 'ready',
+      boards: [
+        ...(lists.home as { boards: BoardSummary[] }).boards,
+        { ...board('p', 'A pin'), pin: 'a0' },
+      ],
+    };
+    const html = render(
+      <BoardList state={state({}, lists)} portalContainer={null} theme="dark" query="" />,
+    );
+    expect(tagWith(html, 'sidebar-pinned-heading')).toContain('aria-expanded="true"');
+    expect(tagWith(html, 'sidebar-recents-heading')).toContain('aria-expanded="true"');
+  });
+});
+
+describe('SidebarNav', () => {
+  const actions: MenuActions = {
+    liveCollaboration: noop,
+    exportImage: noop,
+    copyLink: noop,
+    commandPalette: noop,
+    open: noop,
+    saveTo: noop,
+    renameBoard: null,
+  };
+  const nav = (over: Partial<BoardSwitcherState> = {}, given: MenuActions = actions) =>
+    render(
+      <SidebarNav
+        state={state(over)}
+        actions={given}
+        portalContainer={null}
+        query=""
+        onQueryChange={noop}
+        library={<li data-testid="library-row" />}
+      />,
+    );
+
+  it('starts with the search, then New board and the library, in that order', () => {
+    const html = nav();
+    const order = ['sidebar-find-board', 'sidebar-new-board', 'library-row'].map((id) =>
+      html.indexOf(`data-testid="${id}"`),
+    );
+    expect(order.every((at) => at > -1)).toBe(true);
+    expect([...order].sort((a, b) => a - b)).toEqual(order);
+  });
+
+  it("puts the board's main actions in rows under them, the rest behind More", () => {
+    const html = nav();
+    for (const id of ['liveCollaboration', 'exportImage', 'copyLink', 'commandPalette']) {
+      expect(html).toContain(`data-testid="menu-item-${id}"`);
     }
+    expect(html.indexOf('menu-item-commandPalette')).toBeLessThan(
+      html.indexOf('data-testid="menu-board-more"'),
+    );
+    // Closed, More shows none of what it holds.
+    for (const id of ['open', 'saveTo', 'renameBoard', 'resetCanvas']) {
+      expect(html).not.toContain(`data-testid="menu-item-${id}"`);
+    }
+  });
+
+  it('leaves out an action that is not for this person, and marks one not built', () => {
+    const html = nav({}, { ...actions, copyLink: false, commandPalette: undefined });
+    expect(html).not.toContain('menu-item-copyLink');
+    expect(html).toContain('Soon');
+  });
+
+  it('offers no new board, and no search, where nothing is listed', () => {
+    const html = nav({ available: false, workspaceId: null });
+    expect(html).not.toContain('sidebar-new-board');
+    expect(html).not.toContain('sidebar-find-board');
+    expect(html).toContain('data-testid="menu-board-more"');
   });
 });
 

@@ -7,21 +7,18 @@ import {
   type ComponentPropsWithoutRef,
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent as ReactPointerEvent,
-  type ReactNode,
-  type RefObject,
 } from 'react';
 import {
   Archive,
   ArchiveRestore,
   ChevronDown,
   ChevronRight,
+  ChevronsUp,
   Ellipsis,
   Pencil,
   Pin,
   PinOff,
-  Plus,
   RotateCw,
-  Search,
   Trash2,
 } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -55,13 +52,10 @@ import { DeleteWarningDialog } from '../workspace/DeleteWarningDialog';
 import { SHARED_WITH_YOU } from '../workspace';
 import { pinnedOf } from '../workspace/useBoardSwitcher';
 import { carryRename, isSecondPress, takeCarriedRename } from './double-press';
+import { readFoldedSections, storeFoldedSections, type SidebarSection } from './sidebar-state';
 import type { BoardColor, BoardSummary, BoardSwitcherState } from '../workspace';
 import type { SharedBoard } from '../workspace/people-api';
 import type { BoardDetailsPatch } from '../workspace/workspace-api';
-
-/** A small square button beside the group's label. */
-const labelActionClasses =
-  'grid size-6 shrink-0 place-items-center rounded-md text-sidebar-foreground/70 outline-hidden ring-sidebar-ring transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground focus-visible:ring-2 disabled:pointer-events-none disabled:opacity-50 [&>svg]:size-4';
 
 const noteClasses = 'px-2 py-1.5 text-xs text-sidebar-foreground/60';
 
@@ -69,32 +63,35 @@ const noteClasses = 'px-2 py-1.5 text-xs text-sidebar-foreground/60';
 const railSeparatorClasses =
   'hidden h-px w-5 shrink-0 self-center bg-sidebar-border group-data-[collapsible=icon]:block';
 
-/** The rule after the boards, before the board's own actions. */
-export function RailSeparator() {
-  return <div aria-hidden="true" className={railSeparatorClasses} />;
-}
+/** How many boards a section lists before the rest wait behind View all. */
+export const SECTION_LIMIT = 20;
 
 /**
- * The boards of the workspace the header names, each one click away.
+ * The sections opened to their full length, for as long as the tab is open.
+ * The sidebar is built again for every board opened from it, and a board
+ * picked from under View all would otherwise fold away out of sight as it
+ * opened.
+ */
+const viewingAll = new Set<SidebarSection>();
+
+/**
+ * The boards of the workspace the header names, each one click away: your
+ * pins, then the rest by when they last changed, then the archived, folded
+ * away under one row.
  *
- * The workspace's boards used to sit two levels down the switcher, behind the
- * workspace they belong to. Switching boards is the thing people do most from
- * the sidebar, so the list is the sidebar's body now, with a field to find one
- * by name.
+ * Pinned and Recents each fold away under their heading, and list twenty
+ * before a View all row; a search through them, in the field above, shows
+ * every match. All of it scrolls with the rest of the sidebar, in one scroll.
  *
  * Collapsed to the icon rail, each board keeps its colour tag as its icon and
- * its name as a tooltip, so the rail still switches boards. The field turns
- * into a button that opens the sidebar with the field ready to type in.
+ * its name as a tooltip, so the rail still switches boards.
  *
  * A guest let in by share link has no workspace, and no list.
  */
-export function BoardList({ state, portalContainer, theme }: BoardListProps) {
+export function BoardList({ state, portalContainer, theme, query }: BoardListProps) {
   const t = useT();
-  const { state: sidebarState, isMobile, setOpen } = useSidebar();
+  const { state: sidebarState, isMobile } = useSidebar();
   const collapsed = sidebarState === 'collapsed' && !isMobile;
-  const [query, setQuery] = useState('');
-  const [findRequested, setFindRequested] = useState(false);
-  const inputRef = useRef<HTMLInputElement>(null);
   // The board a row's menu asked to delete, held here rather than in the row:
   // the row goes the moment the delete succeeds, and the dialog asking about it
   // has to outlive it long enough to close.
@@ -106,6 +103,19 @@ export function BoardList({ state, portalContainer, theme }: BoardListProps) {
   const [renamingId, setRenamingId] = useState<string | null>(takeCarriedRename);
   // Archived boards wait folded away under one row until asked for.
   const [archivedOpen, setArchivedOpen] = useState(false);
+  const [folded, setFolded] = useState(readFoldedSections);
+  const [allShown, setAllShown] = useState<ReadonlySet<SidebarSection>>(() => new Set(viewingAll));
+
+  const toggleFolded = (section: SidebarSection) => {
+    const next = new Set(folded);
+    if (!next.delete(section)) next.add(section);
+    setFolded(next);
+    storeFoldedSections(next);
+  };
+  const toggleAll = (section: SidebarSection) => {
+    if (!viewingAll.delete(section)) viewingAll.add(section);
+    setAllShown(new Set(viewingAll));
+  };
 
   const askToDelete = useCallback((board: BoardSummary) => {
     setDeleteError(null);
@@ -124,14 +134,6 @@ export function BoardList({ state, portalContainer, theme }: BoardListProps) {
     );
   }, [pendingDelete, deleteBoard, t]);
 
-  // Focused once the sidebar has opened: the field is not on screen in the
-  // rail, and a hidden input cannot take focus.
-  useEffect(() => {
-    if (!findRequested || collapsed) return;
-    inputRef.current?.focus();
-    setFindRequested(false);
-  }, [findRequested, collapsed]);
-
   // An archived board that is open is shown where it now lives.
   useEffect(() => {
     if (state.archived) setArchivedOpen(true);
@@ -141,7 +143,7 @@ export function BoardList({ state, portalContainer, theme }: BoardListProps) {
   if (!state.available || !workspaceId) return null;
 
   if (workspaceId === SHARED_WITH_YOU) {
-    return <SharedList state={state} query={query} setQuery={setQuery} inputRef={inputRef} />;
+    return <SharedList state={state} query={query} />;
   }
 
   const entry = state.boardsFor(workspaceId);
@@ -157,6 +159,11 @@ export function BoardList({ state, portalContainer, theme }: BoardListProps) {
   const shownCount = pinned.length + listed.length + archived.length;
   // A search reaches into the archive too, and shows what it found there.
   const archiveShown = archivedOpen || (needle !== '' && archived.length > 0);
+  // A search looks through everything, folded away or not. The rail has no
+  // heading to unfold a section from, so it shows them all.
+  const isOpen = (section: SidebarSection) => needle !== '' || collapsed || !folded.has(section);
+  const capped = (section: SidebarSection, run: BoardSummary[]) =>
+    needle !== '' || allShown.has(section) ? run : run.slice(0, SECTION_LIMIT);
 
   const rowProps = (board: BoardSummary) => ({
     board,
@@ -179,166 +186,130 @@ export function BoardList({ state, portalContainer, theme }: BoardListProps) {
   return (
     // No padding under the list in the rail: the rule after it keeps the
     // same space on both sides as the rule after find does.
-    <SidebarGroup className="group-data-[collapsible=icon]:pb-0">
+    <SidebarGroup className="pt-0 group-data-[collapsible=icon]:pb-0">
       <SidebarGroupContent className="flex flex-col gap-1">
-        <div className="relative mb-1 group-data-[collapsible=icon]:hidden">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-sidebar-foreground/50"
-          />
-          <input
-            ref={inputRef}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              // Clears the field first; only an empty field lets Escape reach
-              // the board, where it cancels the tool as it always has.
-              if (event.key === 'Escape' && query) {
-                event.stopPropagation();
-                setQuery('');
-              }
-            }}
-            placeholder={t('boards.find')}
-            aria-label={t('boards.find')}
-            data-testid="sidebar-find-board"
-            className="h-8 w-full rounded-md bg-sidebar-accent/60 pr-2 pl-8 text-sm text-sidebar-foreground outline-hidden ring-sidebar-ring placeholder:text-sidebar-foreground/50 focus-visible:ring-2 [&::-webkit-search-cancel-button]:hidden"
-          />
-        </div>
-
-        <SidebarMenu className="hidden group-data-[collapsible=icon]:flex">
-          <RailOnly>
-            <SidebarMenuButton
-              tooltip={t('boards.find')}
-              onClick={() => {
-                setOpen(true);
-                setFindRequested(true);
-              }}
-            >
-              <Search aria-hidden="true" />
-              <span>{t('boards.find')}</span>
-            </SidebarMenuButton>
-          </RailOnly>
-          <li aria-hidden="true" className={cn(railSeparatorClasses, 'my-1')} />
-        </SidebarMenu>
+        {/* Between the rows above and the boards, in the rail only. */}
+        <div aria-hidden="true" className={cn(railSeparatorClasses, 'mb-1')} />
 
         {pinned.length > 0 && (
           <>
-            <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
-              {t('boards.pinned')}
-            </SidebarGroupLabel>
-            <PinnedList
-              boards={pinned}
-              // Dragged only in the full list: a search shows a part of it,
-              // and the rail has no room to aim a drop.
-              reorderable={!needle && !collapsed && renamingId === null}
-              onReorder={state.reorderPins}
-              rowProps={rowProps}
+            <SectionHeading
+              label={t('boards.pinned')}
+              open={isOpen('pinned')}
+              onToggle={() => toggleFolded('pinned')}
+              testId="sidebar-pinned-heading"
             />
+            {isOpen('pinned') && (
+              <>
+                <PinnedList
+                  boards={capped('pinned', pinned)}
+                  // Dragged only in the full list: a search shows a part of it,
+                  // and the rail has no room to aim a drop.
+                  reorderable={!needle && !collapsed && renamingId === null}
+                  onReorder={state.reorderPins}
+                  rowProps={rowProps}
+                />
+                <SidebarMenu>
+                  <ViewAllRow
+                    total={needle ? 0 : pinned.length}
+                    expanded={allShown.has('pinned')}
+                    onToggle={() => toggleAll('pinned')}
+                    testId="sidebar-pinned-view-all"
+                  />
+                </SidebarMenu>
+              </>
+            )}
             <div aria-hidden="true" className={cn(railSeparatorClasses, 'my-1')} />
           </>
         )}
 
-        <div className="flex items-center gap-0.5 pr-1 group-data-[collapsible=icon]:hidden">
-          {entry === undefined || entry.status === 'loading' ? (
-            // Until the list answers this may turn out to be "Shared with you".
-            <div className="flex h-8 flex-1 items-center px-2">
-              <Skeleton className="h-[11px] w-20" />
-            </div>
-          ) : (
-            <>
-              <SidebarGroupLabel className="flex-1">{t('menu.yourBoards')}</SidebarGroupLabel>
-              <button
-                type="button"
-                className={labelActionClasses}
-                aria-label={t('boards.new')}
-                title={t('boards.new')}
-                data-testid="sidebar-new-board"
-                disabled={state.busy}
-                onClick={() => state.createBoard(workspaceId)}
-              >
-                <Plus aria-hidden="true" />
-              </button>
-            </>
-          )}
-        </div>
+        {entry === undefined || entry.status === 'loading' ? (
+          // Until the list answers this may turn out to be "Shared with you".
+          <div className="flex h-8 items-center px-2 group-data-[collapsible=icon]:hidden">
+            <Skeleton className="h-[11px] w-20" />
+          </div>
+        ) : (
+          <SectionHeading
+            label={t('boards.recents')}
+            open={isOpen('recents')}
+            onToggle={() => toggleFolded('recents')}
+            testId="sidebar-recents-heading"
+          />
+        )}
 
-        <SidebarMenu className="relative max-h-[min(40vh,22rem)] overflow-y-auto [scrollbar-width:thin] group-data-[collapsible=icon]:max-h-none group-data-[collapsible=icon]:[scrollbar-width:none]">
-          <BoardGlide />
-          {(entry === undefined || entry.status === 'loading') &&
-            [0, 1, 2].map((key) => (
-              <SidebarMenuItem key={key}>
-                <SidebarMenuSkeleton showIcon />
+        {isOpen('recents') && (
+          <SidebarMenu className="relative">
+            <BoardGlide />
+            {(entry === undefined || entry.status === 'loading') &&
+              [0, 1, 2].map((key) => (
+                <SidebarMenuItem key={key}>
+                  <SidebarMenuSkeleton showIcon />
+                </SidebarMenuItem>
+              ))}
+
+            {entry?.status === 'error' && (
+              <SidebarMenuItem>
+                <SidebarMenuButton
+                  tooltip={t('boards.loadFailed')}
+                  onClick={() => state.browseWorkspace(workspaceId)}
+                  className={menuDangerRowClasses}
+                >
+                  <RotateCw aria-hidden="true" />
+                  <span>{t('boards.loadFailed')}</span>
+                </SidebarMenuButton>
               </SidebarMenuItem>
+            )}
+
+            {entry?.status === 'ready' && liveCount === 0 && !needle && (
+              <li className={`${noteClasses} group-data-[collapsible=icon]:hidden`}>
+                {t('boards.none')}
+              </li>
+            )}
+            {entry?.status === 'ready' && boards.length > 0 && needle && shownCount === 0 && (
+              <li className={`${noteClasses} group-data-[collapsible=icon]:hidden`}>
+                {t('boards.noMatch')}
+              </li>
+            )}
+
+            {capped('recents', listed).map((board) => (
+              <BoardRow key={board.id} {...rowProps(board)} />
             ))}
+            <ViewAllRow
+              total={needle ? 0 : listed.length}
+              expanded={allShown.has('recents')}
+              onToggle={() => toggleAll('recents')}
+              testId="sidebar-recents-view-all"
+            />
 
-          {entry?.status === 'error' && (
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                tooltip={t('boards.loadFailed')}
-                onClick={() => state.browseWorkspace(workspaceId)}
-                className={menuDangerRowClasses}
-              >
-                <RotateCw aria-hidden="true" />
-                <span>{t('boards.loadFailed')}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
-
-          {entry?.status === 'ready' && liveCount === 0 && !needle && (
-            <li className={`${noteClasses} group-data-[collapsible=icon]:hidden`}>
-              {t('boards.none')}
-            </li>
-          )}
-          {entry?.status === 'ready' && boards.length > 0 && needle && shownCount === 0 && (
-            <li className={`${noteClasses} group-data-[collapsible=icon]:hidden`}>
-              {t('boards.noMatch')}
-            </li>
-          )}
-
-          {listed.map((board) => (
-            <BoardRow key={board.id} {...rowProps(board)} />
-          ))}
-
-          <RailOnly>
-            <SidebarMenuButton
-              tooltip={t('boards.new')}
-              disabled={state.busy}
-              onClick={() => state.createBoard(workspaceId)}
-            >
-              <Plus aria-hidden="true" />
-              <span>{t('boards.new')}</span>
-            </SidebarMenuButton>
-          </RailOnly>
-
-          {archived.length > 0 && (
-            <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
-              <SidebarMenuButton
-                aria-expanded={archiveShown}
-                onClick={() => setArchivedOpen(!archiveShown)}
-                data-testid="sidebar-archived-toggle"
-                className="text-sidebar-foreground/70"
-              >
-                <ChevronRight
-                  aria-hidden="true"
-                  className={cn('transition-transform', archiveShown && 'rotate-90')}
+            {archived.length > 0 && (
+              <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
+                <SidebarMenuButton
+                  aria-expanded={archiveShown}
+                  onClick={() => setArchivedOpen(!archiveShown)}
+                  data-testid="sidebar-archived-toggle"
+                  className="text-sidebar-foreground/70"
+                >
+                  <ChevronRight
+                    aria-hidden="true"
+                    className={cn('transition-transform', archiveShown && 'rotate-90')}
+                  />
+                  <span className="flex-1">{t('boards.archived')}</span>
+                  <span className="text-xs text-sidebar-foreground/50 tabular-nums">
+                    {archived.length}
+                  </span>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
+            {archiveShown &&
+              archived.map((board) => (
+                <BoardRow
+                  key={board.id}
+                  {...rowProps(board)}
+                  className="group-data-[collapsible=icon]:hidden"
                 />
-                <span className="flex-1">{t('boards.archived')}</span>
-                <span className="text-xs text-sidebar-foreground/50 tabular-nums">
-                  {archived.length}
-                </span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
-          {archiveShown &&
-            archived.map((board) => (
-              <BoardRow
-                key={board.id}
-                {...rowProps(board)}
-                className="group-data-[collapsible=icon]:hidden"
-              />
-            ))}
-        </SidebarMenu>
+              ))}
+          </SidebarMenu>
+        )}
       </SidebarGroupContent>
 
       {/* The same warning Manage boards gives: the server decides who may
@@ -357,6 +328,78 @@ export function BoardList({ state, portalContainer, theme }: BoardListProps) {
         description={t('boards.deleteWarning')}
       />
     </SidebarGroup>
+  );
+}
+
+/**
+ * A section's heading, which folds it away and back: the name, and a chevron
+ * that points down while the section is open. Not in the rail, which shows
+ * every section.
+ */
+function SectionHeading({
+  label,
+  open,
+  onToggle,
+  testId,
+}: {
+  label: string;
+  open: boolean;
+  onToggle: () => void;
+  testId: string;
+}) {
+  return (
+    <SidebarGroupLabel
+      asChild
+      className="w-fit cursor-pointer gap-1 hover:text-sidebar-foreground group-data-[collapsible=icon]:hidden [&>svg]:size-3.5"
+    >
+      <button type="button" aria-expanded={open} onClick={onToggle} data-testid={testId}>
+        <span>{label}</span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn('transition-transform', !open && '-rotate-90')}
+        />
+      </button>
+    </SidebarGroupLabel>
+  );
+}
+
+/**
+ * The row under a section's first twenty, while there are more: View all, and
+ * how many it would add; once they are all shown, Show less. None for a
+ * section that fits, or while a search shows every match anyway.
+ */
+function ViewAllRow({
+  total,
+  expanded,
+  onToggle,
+  testId,
+}: {
+  total: number;
+  expanded: boolean;
+  onToggle: () => void;
+  testId: string;
+}) {
+  const t = useT();
+  if (total <= SECTION_LIMIT) return null;
+  const label = expanded ? t('boards.showLess') : t('boards.viewAll');
+  return (
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        tooltip={label}
+        aria-expanded={expanded}
+        onClick={onToggle}
+        data-testid={testId}
+        className="text-sidebar-foreground/70"
+      >
+        {expanded ? <ChevronsUp aria-hidden="true" /> : <Ellipsis aria-hidden="true" />}
+        <span className="flex-1">{label}</span>
+        {!expanded && (
+          <span className="text-xs text-sidebar-foreground/50 tabular-nums">
+            {total - SECTION_LIMIT}
+          </span>
+        )}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   );
 }
 
@@ -526,7 +569,7 @@ function PinnedList({
       ref={listRef}
       aria-label={t('boards.pinned')}
       data-testid="sidebar-pinned-boards"
-      className="relative max-h-[min(30vh,16rem)] overflow-y-auto [scrollbar-width:thin] group-data-[collapsible=icon]:max-h-none group-data-[collapsible=icon]:[scrollbar-width:none]"
+      className="relative"
     >
       <BoardGlide />
       {order.map((id) => {
@@ -580,17 +623,7 @@ function moved(ids: readonly string[], from: number, to: number): string[] {
  * workspace's place. Opening one is all there is to do from here: renaming,
  * deleting and making boards belong to the workspaces they live in.
  */
-function SharedList({
-  state,
-  query,
-  setQuery,
-  inputRef,
-}: {
-  state: BoardSwitcherState;
-  query: string;
-  setQuery: (query: string) => void;
-  inputRef: RefObject<HTMLInputElement>;
-}) {
+function SharedList({ state, query }: { state: BoardSwitcherState; query: string }) {
   const t = useT();
   const boards = state.sharedBoards;
   const needle = query.trim().toLowerCase();
@@ -599,39 +632,14 @@ function SharedList({
   );
 
   return (
-    <SidebarGroup className="group-data-[collapsible=icon]:pb-0">
+    <SidebarGroup className="pt-0 group-data-[collapsible=icon]:pb-0">
       <SidebarGroupContent className="flex flex-col gap-1">
-        <div className="relative mb-1 group-data-[collapsible=icon]:hidden">
-          <Search
-            aria-hidden="true"
-            className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-sidebar-foreground/50"
-          />
-          <input
-            ref={inputRef}
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            onKeyDown={(event) => {
-              if (event.key === 'Escape' && query) {
-                event.stopPropagation();
-                setQuery('');
-              }
-            }}
-            placeholder={t('boards.find')}
-            aria-label={t('boards.find')}
-            data-testid="sidebar-find-board"
-            className="h-8 w-full rounded-md bg-sidebar-accent/60 pr-2 pl-8 text-sm text-sidebar-foreground outline-hidden ring-sidebar-ring placeholder:text-sidebar-foreground/50 focus-visible:ring-2 [&::-webkit-search-cancel-button]:hidden"
-          />
-        </div>
-
+        <div aria-hidden="true" className={cn(railSeparatorClasses, 'mb-1')} />
         <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
           {t('boards.sharedWithYou')}
         </SidebarGroupLabel>
 
-        <SidebarMenu
-          data-testid="sidebar-shared-boards"
-          className="relative max-h-[min(40vh,22rem)] overflow-y-auto [scrollbar-width:thin] group-data-[collapsible=icon]:max-h-none group-data-[collapsible=icon]:[scrollbar-width:none]"
-        >
+        <SidebarMenu data-testid="sidebar-shared-boards" className="relative">
           <BoardGlide />
           {boards === null &&
             [0, 1].map((key) => (
@@ -708,15 +716,8 @@ interface BoardListProps {
   portalContainer: HTMLElement | null;
   /** The theme on screen, which the delete warning paints its own surface for. */
   theme: SurfaceTheme;
-}
-
-/** Shown only in the collapsed rail, where the field and the label's buttons are not. */
-function RailOnly({ children }: { children: ReactNode }) {
-  return (
-    <SidebarMenuItem className="hidden group-data-[collapsible=icon]:block">
-      {children}
-    </SidebarMenuItem>
-  );
+  /** What the board search above the lists holds; empty lists everything. */
+  query: string;
 }
 
 interface BoardRowProps {

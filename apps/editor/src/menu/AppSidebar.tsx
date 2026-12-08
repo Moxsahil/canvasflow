@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef, useState, type ReactNode } from 'react';
 import { X } from 'lucide-react';
 import type { Shape } from '@canvasflow/canvas-engine';
 import {
@@ -20,13 +21,20 @@ import {
 import { type PreferencesState } from '../preferences';
 import type { ThemePreference } from '../theme';
 import type { SurfaceTheme } from '../ui/surface-palette';
-import { BoardCard } from './BoardCard';
-import { BoardList, RailSeparator } from './BoardList';
+import { BoardList } from './BoardList';
 import { NavUser, type SidebarUser } from './NavUser';
 import { PhoneDrawer, type PhoneDrawerLibrary } from './PhoneDrawer';
+import { SidebarNav } from './SidebarNav';
 import { type MenuActions } from './menu-items';
 
 const NO_SHAPES: readonly Shape[] = [];
+
+/**
+ * How far down the sidebar was scrolled, for as long as the tab is open. The
+ * sidebar is built again for every board opened from it, and opening one far
+ * down the list would otherwise throw it back to the top.
+ */
+let lastScrollTop = 0;
 
 interface AppSidebarProps {
   /** The board on screen, and the workspaces and boards it can be swapped for. */
@@ -62,13 +70,19 @@ interface AppSidebarProps {
   peopleHere?: number;
   /** The library, which a phone opens from its drawer; left out where it is not one. */
   library?: PhoneDrawerLibrary;
+  /**
+   * The library's row at the top of the sidebar, opening the same panel as
+   * the button over the board. Left out where there is no library: a guest,
+   * the board kept in this browser.
+   */
+  libraryRow?: ReactNode;
 }
 
 /**
- * The editor's sidebar, laid out as a library of the workspace's boards: the
- * workspace at the top, its boards one click apart in the middle with the open
- * board's card under them, and the account at the foot, whose menu holds help,
- * the theme and the preferences.
+ * The editor's sidebar: the workspace at the top and the account at the foot,
+ * whose menu holds help, the theme and the preferences. Between them, in one
+ * scroll, the board search, a new board, the library and the open board's
+ * actions, then the workspace's boards, pinned and recent.
  *
  * Everything in it is drawn from the sidebar's own palette — no chrome tokens,
  * no hand-rolled rows — so it reads as one surface with the popups it opens.
@@ -89,8 +103,16 @@ export function AppSidebar({
   boardShapes = NO_SHAPES,
   peopleHere = 1,
   library,
+  libraryRow,
 }: AppSidebarProps) {
   const { isMobile, setOpenMobile } = useSidebar();
+  // Shared by the search field at the top and the lists it narrows below.
+  const [query, setQuery] = useState('');
+  const scrollRef = useRef<HTMLDivElement>(null);
+  // Back to where it was, before the first paint, so it never shows the top.
+  useLayoutEffect(() => {
+    if (scrollRef.current) scrollRef.current.scrollTop = lastScrollTop;
+  }, []);
   const plan =
     boardSwitcher.workspaces?.find((workspace) => workspace.id === boardSwitcher.listedId)?.plan ??
     null;
@@ -131,17 +153,29 @@ export function AppSidebar({
               <CollapseButton />
             </SidebarHeader>
 
-            <SidebarContent>
+            {/* The one scroll in the sidebar: the rows at the top and every
+                list under them move together, as far as the lists run. The
+                rail scrolls too, with no bar, rather than cutting its dots off. */}
+            <SidebarContent
+              ref={scrollRef}
+              onScroll={(event) => {
+                lastScrollTop = event.currentTarget.scrollTop;
+              }}
+              className="gap-0 [scrollbar-width:thin] group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:[scrollbar-width:none]"
+            >
+              <SidebarNav
+                state={boardSwitcher}
+                actions={actions}
+                portalContainer={portalContainer}
+                query={query}
+                onQueryChange={setQuery}
+                library={libraryRow}
+              />
               <BoardList
                 state={boardSwitcher}
                 portalContainer={portalContainer}
                 theme={surfaceTheme}
-              />
-              <RailSeparator />
-              <BoardCard
-                state={boardSwitcher}
-                actions={actions}
-                portalContainer={portalContainer}
+                query={query}
               />
             </SidebarContent>
 
