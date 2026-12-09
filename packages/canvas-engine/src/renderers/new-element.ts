@@ -49,12 +49,12 @@ export function renderNewElementScene(
   // and is drawn by the static layer instead — anything distinguishing the two
   // would show up as a flicker at that handover, on every shape.
   for (const draft of drafts) {
-    drawSceneShape(ctx, rough, draft, false, { images, darkMode });
+    drawSceneShape(ctx, rough, draft, false, { images, darkMode, inProgress: true });
   }
 
   // Ours last, so it stays on top of a collaborator's while both are in flight.
   if (newElement) {
-    drawSceneShape(ctx, rough, newElement, false, { images, darkMode });
+    drawSceneShape(ctx, rough, newElement, false, { images, darkMode, inProgress: true });
   }
 
   ctx.restore();
