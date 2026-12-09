@@ -107,6 +107,12 @@ export interface SceneShapeContext {
   readonly editingTopicId?: string;
   /** The note whose words are open in the text overlay, if one is — as for a topic. */
   readonly editingNoteId?: string;
+  /**
+   * Still being drawn: a pencil stroke's ink ends where the line so far has
+   * reached rather than at the pen, so nothing it shows is moved by the next
+   * sample. Only the layer for shapes in progress sets it.
+   */
+  readonly inProgress?: boolean;
 }
 
 /**
@@ -220,7 +226,7 @@ export function drawSceneShape(
       }
       const fill = generateFreehandFillDrawable(rc, painted);
       if (fill) drawShape(rc, fill);
-      drawFreehandInk(ctx, painted);
+      drawFreehandInk(ctx, painted, !context.inProgress);
       break;
     }
     case 'text':
