@@ -84,6 +84,8 @@ import {
   type NoteShape,
   type TopicShape,
   isTextContainer,
+  isGeo,
+  geoHasCorners,
   fitShapeToText,
   shapeTextLayout,
   shapeTextOf,
@@ -2992,6 +2994,13 @@ export function Editor({ boardId, local = false }: EditorProps) {
   const propertyHasText =
     selectedShapes.length > 0 &&
     selectedShapes.every((shape) => isTextContainer(shape) && shapeTextOf(shape) !== '');
+
+  // Every outline being edited, or about to be drawn, has no straight corners
+  // — a cloud, a cylinder — so the Corners setting would do nothing to it.
+  const propertyCornerless =
+    selectedShapes.length > 0
+      ? selectedShapes.every((shape) => isGeo(shape) && !geoHasCorners(shape.geo))
+      : activeTool === 'geo' && !geoHasCorners(itemStyle.geo);
 
   const firstSelected = selectedShapes[0];
   // Only notes being edited, selected or about to be put down. The panel
@@ -7480,6 +7489,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     style: propertyStyle,
     shapeKinds: propertyShapeKinds,
     hasText: propertyHasText,
+    cornerless: propertyCornerless,
     canReorder: selectedIds.length === 1,
     onStyleChange: handleStyleChange,
     layerActions: {

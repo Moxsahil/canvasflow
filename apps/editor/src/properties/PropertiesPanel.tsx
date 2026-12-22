@@ -77,6 +77,8 @@ export interface StyleSurfaceProps {
   bucket?: boolean;
   /** Every selected shape has words written inside it, whose font can be set. */
   hasText?: boolean;
+  /** Every shape being edited has no straight corners to round — see `styleSections`. */
+  cornerless?: boolean;
 }
 
 /** Which popover is open, and where to anchor it. */
@@ -105,6 +107,7 @@ export function PropertiesPanel({
   darkMode,
   bucket = false,
   hasText = false,
+  cornerless = false,
 }: StyleSurfaceProps) {
   const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -122,7 +125,7 @@ export function PropertiesPanel({
   // Opens inward, into the board: the panel sits against the right edge.
   const popoverPosition = popover ? { top: popover.top, right: 'calc(100% + 0.5rem)' } : {};
 
-  const show = styleSections(shapeKinds, style, bucket, hasText);
+  const show = styleSections(shapeKinds, style, bucket, hasText, cornerless);
   // A note's ink is drawn as stored on either board, so it is shown that way.
   const paintStroke = (colour: string) => (show.note ? colour : strokeColorFor(colour, darkMode));
 

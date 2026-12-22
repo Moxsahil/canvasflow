@@ -78,6 +78,11 @@ export function styleSections(
   bucket = false,
   /** Every shape being edited has words written inside it. */
   hasText = false,
+  /**
+   * Every shape being edited is an outline with no straight corners — a
+   * cloud, a cylinder — so rounding them would change nothing.
+   */
+  cornerless = false,
 ): StyleSections {
   if (bucket) {
     return {
@@ -134,7 +139,7 @@ export function styleSections(
     pressure: freehandOnly,
     fill,
     fillPattern: fill && style.fillColor !== null && !anyTopic,
-    corners: every((k) => EDGED_KINDS.has(k)),
+    corners: every((k) => EDGED_KINDS.has(k)) && !cornerless,
     arrow: every((k) => k === 'arrow'),
     mindMap: every((k) => k === 'topic'),
     note,

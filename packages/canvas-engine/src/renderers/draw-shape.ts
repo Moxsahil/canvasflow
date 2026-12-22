@@ -19,6 +19,7 @@ import {
   generateEllipseDrawable,
   generateDiamondDrawable,
   generateGeoDrawable,
+  generateGeoDetailDrawables,
   generateLineDrawable,
   generateArrowDrawable,
   generateFreehandFillDrawable,
@@ -192,6 +193,7 @@ export function drawSceneShape(
       ctx.lineCap = outlineCap(painted) ?? 'butt';
       drawShape(rc, generateGeoDrawable(rc, painted));
       ctx.lineCap = 'butt';
+      for (const detail of generateGeoDetailDrawables(rc, painted)) drawShape(rc, detail);
       drawShapeText(ctx, painted, context);
       break;
     case 'line':

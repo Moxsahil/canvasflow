@@ -126,6 +126,7 @@ export function StyleHalo({
   darkMode,
   bucket = false,
   hasText = false,
+  cornerless = false,
   anchor,
   board,
   hidden,
@@ -175,7 +176,7 @@ export function StyleHalo({
 
   if (hidden) return null;
 
-  const show = styleSections(shapeKinds, style, bucket, hasText);
+  const show = styleSections(shapeKinds, style, bucket, hasText, cornerless);
   // A note's ink is its words, as text's is, and it takes the same type controls.
   const inkIsText = show.textOnly || show.note;
   // A note's ink is drawn as stored on either board, so it is shown that way.
