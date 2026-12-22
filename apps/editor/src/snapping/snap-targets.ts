@@ -65,10 +65,12 @@ export function boundsSnapPoints(bounds: Rect, options: SnapPointOptions): Point
  * something to one of those corners lines it up with empty space. Both offer
  * the centre of each edge instead — the four points their outline actually
  * passes through — whatever the midpoint preference says, since for them those
- * points are not an extra but the only honest answer.
+ * points are not an extra but the only honest answer. A geo outline is the
+ * same: few of them reach all four corners, and lining up on the middle of
+ * each side keeps a row of triangles or arrows centred on one another.
  */
 export function shapeSnapPoints(shape: Shape, midpoints: boolean): Point[] {
-  const pointed = shape.kind === 'ellipse' || shape.kind === 'diamond';
+  const pointed = shape.kind === 'ellipse' || shape.kind === 'diamond' || shape.kind === 'geo';
   return boundsSnapPoints(shapeBounds(shape), {
     corners: !pointed,
     midpoints: midpoints || pointed,

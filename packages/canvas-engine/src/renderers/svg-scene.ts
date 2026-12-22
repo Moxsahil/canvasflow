@@ -40,6 +40,7 @@ import {
   freehandDotPoints,
   generateArrowDrawable,
   generateDiamondDrawable,
+  generateGeoDrawable,
   generateEllipseDrawable,
   generateFreehandFillDrawable,
   generateLineDrawable,
@@ -369,6 +370,10 @@ function shapeToSvg(
       break;
     case 'diamond':
       content = drawableToSvg(generator, generateDiamondDrawable(source, shape), outlineCap(shape));
+      content += shapeTextToSvg(shape);
+      break;
+    case 'geo':
+      content = drawableToSvg(generator, generateGeoDrawable(source, shape), outlineCap(shape));
       content += shapeTextToSvg(shape);
       break;
     case 'line':

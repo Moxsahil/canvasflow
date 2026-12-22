@@ -10,6 +10,7 @@ const FILLABLE_KINDS: ReadonlySet<Shape['kind']> = new Set([
   'rectangle',
   'ellipse',
   'diamond',
+  'geo',
   'line',
   'freehand',
   'topic',
@@ -20,7 +21,13 @@ const FILLABLE_KINDS: ReadonlySet<Shape['kind']> = new Set([
  * bends, which a curved arrow has none of — it still offers the choice, which
  * waits for it to be made elbow or straight again.
  */
-const EDGED_KINDS: ReadonlySet<Shape['kind']> = new Set(['rectangle', 'diamond', 'line', 'arrow']);
+const EDGED_KINDS: ReadonlySet<Shape['kind']> = new Set([
+  'rectangle',
+  'diamond',
+  'geo',
+  'line',
+  'arrow',
+]);
 
 /** Which groups of style controls apply to what is being edited. */
 export interface StyleSections {

@@ -40,11 +40,13 @@ describe('phoneRowTools', () => {
     expect(row).toContain('arrow');
     expect(row).not.toContain('diamond');
     expect(row).not.toContain('ellipse');
+    expect(row).not.toContain('geo');
     expect(row).not.toContain('line');
   });
 
   it('knows which tools share a slot', () => {
-    expect(phoneFamilyOf('ellipse')).toEqual(['rectangle', 'diamond', 'ellipse']);
+    expect(phoneFamilyOf('ellipse')).toEqual(['rectangle', 'diamond', 'ellipse', 'geo']);
+    expect(phoneFamilyOf('geo')).toEqual(['rectangle', 'diamond', 'ellipse', 'geo']);
     expect(phoneFamilyOf('line')).toEqual(['arrow', 'line']);
     expect(phoneFamilyOf('text')).toBeNull();
   });

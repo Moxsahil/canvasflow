@@ -18,6 +18,7 @@ import {
   outlineCap,
   generateEllipseDrawable,
   generateDiamondDrawable,
+  generateGeoDrawable,
   generateLineDrawable,
   generateArrowDrawable,
   generateFreehandFillDrawable,
@@ -184,6 +185,12 @@ export function drawSceneShape(
     case 'diamond':
       ctx.lineCap = outlineCap(painted) ?? 'butt';
       drawShape(rc, generateDiamondDrawable(rc, painted));
+      ctx.lineCap = 'butt';
+      drawShapeText(ctx, painted, context);
+      break;
+    case 'geo':
+      ctx.lineCap = outlineCap(painted) ?? 'butt';
+      drawShape(rc, generateGeoDrawable(rc, painted));
       ctx.lineCap = 'butt';
       drawShapeText(ctx, painted, context);
       break;

@@ -4,6 +4,7 @@ import {
   createEllipse,
   createFrame,
   createFreehand,
+  createGeo,
   createImage,
   createLine,
   createRectangle,
@@ -24,7 +25,7 @@ import { createNote } from '../shapes/note.js';
 import { createTopic, readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { readLink } from '../shapes/link.js';
 import { currentFontFamily } from '../shapes/text.js';
-import type { Shape } from '../shapes/shape.js';
+import { isGeoKind, type Shape } from '../shapes/shape.js';
 
 /**
  * Rebuilds shapes from untrusted JSON.
@@ -197,7 +198,8 @@ function rebuildShape(
   switch (candidate.kind) {
     case 'rectangle':
     case 'ellipse':
-    case 'diamond': {
+    case 'diamond':
+    case 'geo': {
       const width = finite(candidate.width);
       const height = finite(candidate.height);
       if (width === undefined || height === undefined) return null;
@@ -212,6 +214,20 @@ function rebuildShape(
       };
       if (candidate.kind === 'ellipse') {
         return createEllipse({ ...common, width, height, ...words });
+      }
+      if (candidate.kind === 'geo') {
+        // An outline this build does not know is dropped, as an unknown kind is.
+        if (!isGeoKind(candidate.geo)) return null;
+        return createGeo({
+          ...common,
+          geo: candidate.geo,
+          width,
+          height,
+          edges,
+          flipX: candidate.flipX === true,
+          flipY: candidate.flipY === true,
+          ...words,
+        });
       }
       const create = candidate.kind === 'rectangle' ? createRectangle : createDiamond;
       return create({ ...common, width, height, edges, ...words });

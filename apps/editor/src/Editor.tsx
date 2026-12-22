@@ -118,6 +118,7 @@ import {
   unionRect,
   type Camera,
   type FlipAxis,
+  type GeoKind,
   type Rect,
   type Shape,
   type ShapeUpdate,
@@ -496,6 +497,7 @@ const DRAWS_FROM_POINTER = new Set<Tool>([
   'rectangle',
   'ellipse',
   'diamond',
+  'geo',
   'frame',
   'line',
   'arrow',
@@ -5268,6 +5270,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
     },
     [actorRef, handlePickImage, readOnly, viewMode, preferences, local, cancelEmbedPlacement],
   );
+  /** The shapes tool taken up with an outline picked from its grid, which it then keeps. */
+  const handlePickGeo = useCallback(
+    (geo: GeoKind) => {
+      actorRef.send({ type: 'SET_ITEM_STYLE', style: { geo } });
+      handleToolChange('geo');
+    },
+    [actorRef, handleToolChange],
+  );
   /**
    * A tool's letter. B again, with the bucket already in hand, steps it on to
    * its next colour rather than picking it up a second time — the quickest way
@@ -8111,6 +8121,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   <Toolbar
                     activeTool={activeTool}
                     onToolChange={handleToolChange}
+                    geo={itemStyle.geo}
+                    onPickGeo={handlePickGeo}
                     readOnly={readOnly}
                     portalContainer={editorRoot}
                   />
@@ -8136,7 +8148,13 @@ export function Editor({ boardId, local = false }: EditorProps) {
             {!chromeHidden && phone && !typingOnPhone && (
               <div className="cf-bottom-dock cf-bottom-dock--phone" ref={measurePhoneDock}>
                 {!readOnly && (
-                  <PhoneToolTray activeTool={activeTool} onToolChange={handleToolChange} />
+                  <PhoneToolTray
+                    activeTool={activeTool}
+                    onToolChange={handleToolChange}
+                    geo={itemStyle.geo}
+                    onPickGeo={handlePickGeo}
+                    portalContainer={editorRoot}
+                  />
                 )}
                 <PhoneActionRow
                   zoom={camera.zoom}
@@ -8175,6 +8193,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                     <Toolbar
                       activeTool={activeTool}
                       onToolChange={handleToolChange}
+                      geo={itemStyle.geo}
+                      onPickGeo={handlePickGeo}
                       readOnly={readOnly}
                       portalContainer={editorRoot}
                       phoneFitWidth={width - 16}

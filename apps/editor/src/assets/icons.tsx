@@ -43,6 +43,16 @@ export const DiamondIcon = createIcon(<path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z" 
 
 export const EllipseIcon = createIcon(<circle cx="12" cy="12" r="8.5" />);
 
+/** The shapes tool where no one outline stands for it: a triangle, a square and a circle. */
+export const ShapesIcon = createIcon(
+  <>
+    <path d="M8 3.5l4.5 7.5h-9z" />
+    <rect x="13.5" y="4" width="7" height="7" rx="1" />
+    <circle cx="8" cy="17" r="3.5" />
+    <path d="M17 13.5l3.5 3.5-3.5 3.5-3.5-3.5z" />
+  </>,
+);
+
 export const ArrowIcon = createIcon(
   <>
     <path d="M4 12h15" />

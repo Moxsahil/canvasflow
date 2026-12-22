@@ -3,6 +3,8 @@ import { isLockableTool } from '@/tools/tool';
 import {
   createArrow,
   createDiamond,
+  createGeo,
+  geoDefaultSize,
   createEllipse,
   createFrame,
   createFreehand,
@@ -333,6 +335,16 @@ const TAPPED_SIZE = {
   frame: [320, 220],
 } as const;
 
+/**
+ * The size a shape is put down at by a tap, at 100%, or null for one that is
+ * only ever drawn out. A geo outline takes its own proportions, so a tapped
+ * hexagon or star comes out regular.
+ */
+function tappedSize(shape: Shape): readonly [number, number] | null {
+  if (shape.kind === 'geo') return geoDefaultSize(shape.geo);
+  return shape.kind in TAPPED_SIZE ? TAPPED_SIZE[shape.kind as keyof typeof TAPPED_SIZE] : null;
+}
+
 export const toolMachine = setup({
   types: {
     context: {} as ToolMachineContext,
@@ -405,6 +417,18 @@ export const toolMachine = setup({
             width: 1,
             height: 1,
             ...style,
+            scale,
+          });
+          break;
+        case 'geo':
+          newElement = createGeo({
+            id: genId(),
+            x: p.x,
+            y: p.y,
+            width: 1,
+            height: 1,
+            ...style,
+            geo: style.geo,
             scale,
           });
           break;
@@ -556,6 +580,7 @@ export const toolMachine = setup({
         case 'rectangle':
         case 'ellipse':
         case 'diamond':
+        case 'geo':
         case 'frame':
         case 'note':
           return {
@@ -702,7 +727,9 @@ export const toolMachine = setup({
       const shape = context.newElement;
       const start = context.pointerDownAt;
       if (!shape || !start) return {};
-      const [width, height] = TAPPED_SIZE[shape.kind as keyof typeof TAPPED_SIZE];
+      const size = tappedSize(shape);
+      if (!size) return {};
+      const [width, height] = size;
       const scale = newShapeScale(context.camera, context.dynamicSize);
       return {
         newElement: {
@@ -827,6 +854,7 @@ export const toolMachine = setup({
         t === 'rectangle' ||
         t === 'ellipse' ||
         t === 'diamond' ||
+        t === 'geo' ||
         t === 'line' ||
         t === 'arrow' ||
         t === 'frame' ||
@@ -878,7 +906,7 @@ export const toolMachine = setup({
       return (
         shape !== null &&
         start !== null &&
-        shape.kind in TAPPED_SIZE &&
+        tappedSize(shape) !== null &&
         Math.hypot(event.point.x - start.x, event.point.y - start.y) <= 3
       );
     },

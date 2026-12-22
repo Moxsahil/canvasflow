@@ -198,7 +198,8 @@ function uprightHitAt(shape: Shape, x: number, y: number, reach: number): ShapeH
     }
     case 'rectangle':
     case 'ellipse':
-    case 'diamond': {
+    case 'diamond':
+    case 'geo': {
       const outline = shapeExactOutline(shape) ?? [];
       if (nearPath(outline, true, x, y, tolerance)) return 'on';
       if (!shapeContainsPoint(shape, x, y)) return null;

@@ -15,6 +15,7 @@ export function isRotatable(shape: Shape): boolean {
     case 'rectangle':
     case 'ellipse':
     case 'diamond':
+    case 'geo':
     case 'text':
     case 'image':
       return true;

@@ -9,7 +9,7 @@ const noop = () => {};
 function render(props: Partial<Parameters<typeof Toolbar>[0]> = {}) {
   return renderToString(
     <GlassDock aria-label="Editor dock">
-      <Toolbar activeTool="select" onToolChange={noop} {...props} />
+      <Toolbar activeTool="select" onToolChange={noop} geo="triangle" onPickGeo={noop} {...props} />
     </GlassDock>,
   );
 }
@@ -58,6 +58,19 @@ describe('Toolbar', () => {
     expect(tagFor(render({ activeTool: 'select' }), 'toolbar-overflow')).not.toContain(
       'data-active',
     );
+  });
+
+  it('shows the shapes slot as the outline it draws, marked while the tool is in hand', () => {
+    const picked = tagFor(render({ activeTool: 'geo', geo: 'star' }), 'toolbar-geo');
+    expect(picked).toContain('data-active');
+    expect(tagFor(render({ activeTool: 'select' }), 'toolbar-geo')).not.toContain('data-active');
+    // The outline's own icon, not the generic one, so the slot says what a
+    // press on the board will draw.
+    expect(render({ geo: 'star' })).not.toEqual(render({ geo: 'hexagon' }));
+  });
+
+  it('leaves a viewer without the shapes slot', () => {
+    expect(render({ readOnly: true })).not.toContain('data-testid="toolbar-geo"');
   });
 
   it('drops the chevron when a viewer is left with one tool behind it', () => {
