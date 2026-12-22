@@ -221,7 +221,7 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
       await palm(cdp, 'touchMove', { x: 700 + i * 10, y: 300 + i * 4 });
     await penStroke(cdp, 300, { x: 780, y: 332 });
     await palm(cdp, 'touchEnd');
-    await expect(page.getByText('Pen mode on: only the pen draws')).toBeVisible();
+    await expect(page.getByTestId('exit-pen-mode')).toBeVisible();
     await expect(shapeCount(page)).toHaveText('2');
   });
 
@@ -416,13 +416,14 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
     await expect(shapeCount(page)).toHaveText('6');
   });
 
-  await test.step('turned off in Preferences, a finger draws again and the next pen leaves it off', async () => {
+  await test.step('Exit pen mode lets a finger draw again, until the next pen turns it back on', async () => {
+    await page.getByTestId('exit-pen-mode').click();
+    await expect(page.getByTestId('exit-pen-mode')).toHaveCount(0);
+    // Set by the pen and the button alone: there is no row for it in Preferences.
     await page.getByTestId('menu-account').click();
     await page.getByTestId('menu-preferences').click();
-    const row = page.getByTestId('preference-penMode');
-    await expect(row).toHaveAttribute('aria-checked', 'true');
-    await row.click();
-    await expect(row).toHaveAttribute('aria-checked', 'false');
+    await expect(page.getByTestId('preference-snapToObjects')).toBeVisible();
+    await expect(page.getByTestId('preference-penMode')).toHaveCount(0);
     await page.keyboard.press('Escape');
 
     await pickTool('freehand');
@@ -430,8 +431,17 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
     // stats strip at the bottom left takes the touch instead of the canvas.
     await fingerStroke(cdp, 400);
     await expect(shapeCount(page)).toHaveText('7');
+    await expect(page.getByTestId('exit-pen-mode')).toHaveCount(0);
     await penStroke(cdp, 440);
     await expect(shapeCount(page)).toHaveText('8');
+    await expect(page.getByTestId('exit-pen-mode')).toBeVisible();
+    const stored = await page.evaluate(() => localStorage.getItem('cf:preferences'));
+    expect(JSON.parse(stored!).penMode).toBe(true);
+  });
+
+  await test.step('the button at the top left turns pen mode off again', async () => {
+    await page.getByTestId('exit-pen-mode').click();
+    await expect(page.getByTestId('exit-pen-mode')).toHaveCount(0);
     const stored = await page.evaluate(() => localStorage.getItem('cf:preferences'));
     expect(JSON.parse(stored!).penMode).toBe(false);
   });

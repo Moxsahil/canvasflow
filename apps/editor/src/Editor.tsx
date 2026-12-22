@@ -221,6 +221,7 @@ import { usePeerTyping, withPeerTyping } from './collab/peer-typing';
 import { ZoomPanel } from './zoom-panel/ZoomPanel';
 import { useBackToContent } from './zoom-panel/back-to-content';
 import { BackToContentButton } from './zoom-panel/BackToContentButton';
+import { ExitPenModeButton } from './pointer/ExitPenModeButton';
 import { zoomPanelLayout } from './zoom-panel/zoom-layout';
 import { PhoneActionRow, PhoneDoneButton } from './zoom-panel/PhoneActionRow';
 import { PhoneBanner, type PhoneBannerMessage } from './ui/PhoneBanner';
@@ -407,7 +408,7 @@ import {
   type WorkspaceSettingsSource,
 } from './settings';
 import { warmAccountSecurity } from './settings/account-security-api';
-import { readPenSeen, storePenSeen, usePreferences } from './preferences';
+import { usePreferences } from './preferences';
 import { useAvatar, useAvatarUrls, useProfile } from './profile';
 import { VerificationNotice } from './profile/VerificationNotice';
 import { TermsNotice } from './profile/TermsNotice';
@@ -4782,20 +4783,18 @@ export function Editor({ boardId, local = false }: EditorProps) {
   );
 
   /**
-   * The first pen this device has seen puts pen mode on, and says so: from
-   * then on a finger on the board does nothing, which would read as broken if
-   * it came unannounced. Once only — turned off after that, it stays off.
+   * A pen pressed onto the screen itself puts pen mode on, every time it is
+   * off: from then on a finger moves the board rather than drawing on it. The
+   * button that shows at the top left while it is on turns it off again, until
+   * the pen is next pressed down.
    */
   useBoardItemTouchGuard(containerRef, preferences.values.penMode);
-  const penSeenRef = useRef(readPenSeen());
+  const penModeOn = preferences.values.penMode;
+  const { set: setPreference } = preferences;
   const handlePenDetected = useCallback(() => {
-    if (penSeenRef.current) return;
-    penSeenRef.current = true;
-    storePenSeen();
-    if (preferences.values.penMode) return;
-    preferences.set('penMode', true);
-    showToast(translate('notices.penModeOn'));
-  }, [preferences, showToast]);
+    if (!penModeOn) setPreference('penMode', true);
+  }, [penModeOn, setPreference]);
+  const exitPenMode = useCallback(() => setPreference('penMode', false), [setPreference]);
 
   const handlePointerUp = useCallback(
     (point: Point, screenPoint: Point) => {
@@ -7911,6 +7910,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 theme={presenceTheme}
                 onStop={follow.stop}
               />
+            )}
+
+            {/* The way out of pen mode, top left while it is on. */}
+            {!chromeHidden && penModeOn && (
+              <ExitPenModeButton onExit={exitPenMode} belowTopRow={phone} />
             )}
 
             {/* The way back to what is drawn, top centre while all of it is
