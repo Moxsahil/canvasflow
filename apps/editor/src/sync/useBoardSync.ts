@@ -32,6 +32,12 @@ interface UseBoardSyncResult {
    * complete, so a shape absent from it can be called gone.
    */
   synced: boolean;
+  /**
+   * The copy kept on this device has been read back into the document, or
+   * there is none to read. Until then an empty document says nothing about
+   * whether the board is.
+   */
+  hydrated: boolean;
   error: Error | null;
   notifyActivity: () => void;
   /**
@@ -200,5 +206,13 @@ export function useBoardSync(
     wsRef.current?.notifyActivity();
   }, []);
 
-  return { status, synced, error, notifyActivity, awareness, purgeCache };
+  return {
+    status,
+    synced,
+    hydrated: cacheHydrated,
+    error,
+    notifyActivity,
+    awareness,
+    purgeCache,
+  };
 }

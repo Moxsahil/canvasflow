@@ -1665,5 +1665,15 @@
   "drawer.upgrade.teamHint": "Pro 的全部功能，供整个团队使用",
   "drawer.tile.share": "共享",
   "drawer.tile.copyLink": "复制链接",
-  "drawer.tile.export": "导出"
+  "drawer.tile.export": "导出",
+  "welcome.menuHint": "导出、分享、打开等…",
+  "welcome.helpHint": "偏好设置、语言和快捷键",
+  "welcome.topHint": "搜索、问 AI、实时分享",
+  "welcome.toolbarHint": "选择一个工具开始绘图",
+  "welcome.local.saved": "此白板仅保存在这个浏览器中。",
+  "welcome.local.cleared": "清除浏览数据会将其一并删除。",
+  "welcome.local.signUp": "创建账户即可安全保存并分享。",
+  "welcome.board.saves": "你画的一切都会随时保存。",
+  "welcome.board.share": "分享白板，一起实时绘图。",
+  "hints.canvasPanning": "{{scroll}} 或 {{spaceDrag}} 移动白板，或使用抓手工具"
 }

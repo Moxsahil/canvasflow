@@ -1714,5 +1714,15 @@
   "drawer.upgrade.teamHint": "Pro की हर चीज़, पूरी टीम के लिए",
   "drawer.tile.share": "शेयर करें",
   "drawer.tile.copyLink": "लिंक कॉपी करें",
-  "drawer.tile.export": "एक्सपोर्ट"
+  "drawer.tile.export": "एक्सपोर्ट",
+  "welcome.menuHint": "एक्सपोर्ट, शेयर, खोलें और बहुत कुछ…",
+  "welcome.helpHint": "पसंद, भाषाएँ और शॉर्टकट",
+  "welcome.topHint": "खोजें, AI से पूछें और लाइव शेयर करें",
+  "welcome.toolbarHint": "ड्रॉ करना शुरू करने के लिए कोई टूल चुनें",
+  "welcome.local.saved": "यह बोर्ड सिर्फ़ इसी ब्राउज़र में रखा है।",
+  "welcome.local.cleared": "ब्राउज़िंग डेटा साफ़ करने पर यह मिट जाएगा।",
+  "welcome.local.signUp": "इसे सुरक्षित रखने और शेयर करने के लिए अकाउंट बनाएँ।",
+  "welcome.board.saves": "आप जो भी ड्रॉ करते हैं, वह साथ-साथ सेव होता जाता है।",
+  "welcome.board.share": "साथ मिलकर लाइव ड्रॉ करने के लिए बोर्ड शेयर करें।",
+  "hints.canvasPanning": "बोर्ड पर घूमने के लिए {{scroll}} या {{spaceDrag}} करें, या हाथ टूल इस्तेमाल करें"
 }

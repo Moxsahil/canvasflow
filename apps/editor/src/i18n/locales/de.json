@@ -1714,5 +1714,15 @@
   "drawer.upgrade.teamHint": "Alles aus Pro, für das ganze Team",
   "drawer.tile.share": "Teilen",
   "drawer.tile.copyLink": "Link kopieren",
-  "drawer.tile.export": "Exportieren"
+  "drawer.tile.export": "Exportieren",
+  "welcome.menuHint": "Exportieren, teilen, öffnen und mehr…",
+  "welcome.helpHint": "Voreinstellungen, Sprachen & Tastenkürzel",
+  "welcome.topHint": "Suchen, KI fragen & live teilen",
+  "welcome.toolbarHint": "Wähle ein Werkzeug und fang an zu zeichnen",
+  "welcome.local.saved": "Dieses Board liegt nur in diesem Browser.",
+  "welcome.local.cleared": "Wenn du deine Browserdaten löschst, ist es weg.",
+  "welcome.local.signUp": "Erstelle ein Konto, um es sicher aufzubewahren und zu teilen.",
+  "welcome.board.saves": "Alles, was du zeichnest, wird sofort gespeichert.",
+  "welcome.board.share": "Teile das Board, um gemeinsam live zu zeichnen.",
+  "hints.canvasPanning": "{{scroll}} oder {{spaceDrag}}, um dich auf dem Board zu bewegen, oder nutze das Hand-Werkzeug"
 }

@@ -1665,5 +1665,15 @@
   "drawer.upgrade.teamHint": "Pro의 모든 기능을 팀 전체에",
   "drawer.tile.share": "공유",
   "drawer.tile.copyLink": "링크 복사",
-  "drawer.tile.export": "내보내기"
+  "drawer.tile.export": "내보내기",
+  "welcome.menuHint": "내보내기, 공유, 열기 등…",
+  "welcome.helpHint": "환경설정, 언어, 단축키",
+  "welcome.topHint": "검색, AI에게 묻기, 실시간 공유",
+  "welcome.toolbarHint": "도구를 골라 그리기를 시작하세요",
+  "welcome.local.saved": "이 보드는 이 브라우저에만 저장됩니다.",
+  "welcome.local.cleared": "브라우저 데이터를 지우면 함께 사라집니다.",
+  "welcome.local.signUp": "계정을 만들면 안전하게 보관하고 공유할 수 있습니다.",
+  "welcome.board.saves": "그리는 모든 것이 바로 저장됩니다.",
+  "welcome.board.share": "보드를 공유해 함께 실시간으로 그려 보세요.",
+  "hints.canvasPanning": "{{scroll}} 또는 {{spaceDrag}}로 보드를 이동하거나 손 도구를 사용하세요"
 }

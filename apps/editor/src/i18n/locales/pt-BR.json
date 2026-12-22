@@ -1714,5 +1714,15 @@
   "drawer.upgrade.teamHint": "Tudo do Pro, para toda a equipe",
   "drawer.tile.share": "Compartilhar",
   "drawer.tile.copyLink": "Copiar link",
-  "drawer.tile.export": "Exportar"
+  "drawer.tile.export": "Exportar",
+  "welcome.menuHint": "Exportar, compartilhar, abrir e mais…",
+  "welcome.helpHint": "Preferências, idiomas e atalhos",
+  "welcome.topHint": "Pesquise, pergunte à IA e compartilhe ao vivo",
+  "welcome.toolbarHint": "Escolha uma ferramenta para começar a desenhar",
+  "welcome.local.saved": "Este quadro fica salvo só neste navegador.",
+  "welcome.local.cleared": "Limpar os dados de navegação apagaria o quadro.",
+  "welcome.local.signUp": "Crie uma conta para guardá-lo com segurança e compartilhar.",
+  "welcome.board.saves": "Tudo o que você desenha é salvo na hora.",
+  "welcome.board.share": "Compartilhe o quadro para desenhar junto ao vivo.",
+  "hints.canvasPanning": "{{scroll}} ou {{spaceDrag}} para se mover pelo quadro, ou use a ferramenta mão"
 }

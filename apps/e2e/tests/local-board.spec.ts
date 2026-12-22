@@ -83,6 +83,54 @@ test('draws without an account and keeps the drawing across a reload', async ({ 
   await expect(page.getByText('1/1')).toBeVisible();
 });
 
+test('welcomes an empty board until something is put on it', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  const welcome = page.getByTestId('welcome-screen');
+  await expect(welcome).toBeVisible();
+  await expect(welcome).toContainText('This board is kept in this browser only.');
+  await expect(page.getByText('Export, share, open and more…')).toBeVisible();
+  await expect(page.getByText('Preferences, languages & shortcuts')).toBeVisible();
+  await expect(page.getByText('Search, Ask AI & share live')).toBeVisible();
+  await expect(page.getByText('Pick a tool to start drawing')).toBeVisible();
+  await expect(page.getByTestId('panning-hint')).toBeVisible();
+
+  // Its rows do what the menu's do.
+  await page.getByTestId('welcome-help').click();
+  await expect(page.getByTestId('shortcuts-dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('shortcuts-dialog')).toHaveCount(0);
+  await page.getByTestId('welcome-live-collaboration').click();
+  await expect(page.getByTestId('sign-up-prompt')).toBeVisible();
+  await page.keyboard.press('Escape');
+  // Gone, rather than closing: until then the page takes no pointer.
+  await expect(page.getByTestId('sign-up-prompt')).toHaveCount(0);
+
+  // Another tool puts it away; back on the selection tool, the board is still empty.
+  await page.keyboard.press('r');
+  await expect(welcome).toHaveCount(0);
+  await expect(page.getByTestId('panning-hint')).toHaveCount(0);
+  await page.keyboard.press('v');
+  await expect(welcome).toBeVisible();
+
+  // Drawing sends it away for good, even once the drawing is deleted.
+  await page.keyboard.press('r');
+  await page.mouse.move(300, 250);
+  await page.mouse.down();
+  await page.mouse.move(420, 340, { steps: 8 });
+  await page.mouse.up();
+  await expect(welcome).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+a');
+  await page.keyboard.press('Delete');
+  await page.keyboard.press('v');
+  await expect(page.getByTestId('panning-hint')).toBeVisible();
+  await expect(welcome).toHaveCount(0);
+
+  // Opened empty, the board starts with it again.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(welcome).toBeVisible();
+});
+
 test('tells search engines what the editor is, and where to find it', async ({ page, request }) => {
   await page.goto(`${EDITOR}/`);
   await expect(page).toHaveTitle('CanvasFlow Whiteboard');
@@ -254,5 +302,22 @@ test.describe('signed in', () => {
     await page.waitForTimeout(3000);
     expect(page.url().split('#')[0]).toBe(moved);
     await expect(page.getByTestId('toast')).toHaveCount(0);
+  });
+
+  test("an account's new, empty board is welcomed with the account's own ways in", async ({
+    page,
+  }) => {
+    await signIn(page);
+    const lastBoard = page.url().split('#')[0];
+    await page.getByTestId('sidebar-new-board').click();
+    await page.waitForURL(
+      (url) => /\/boards\//.test(url.pathname) && url.href.split('#')[0] !== lastBoard,
+      { timeout: 30_000 },
+    );
+    const welcome = page.getByTestId('welcome-screen');
+    await expect(welcome).toBeVisible({ timeout: 15_000 });
+    await expect(welcome).toContainText('Everything you draw is saved as you go.');
+    await expect(page.getByTestId('welcome-ask-ai')).toBeVisible();
+    await expect(page.getByTestId('welcome-sign-up')).toHaveCount(0);
   });
 });

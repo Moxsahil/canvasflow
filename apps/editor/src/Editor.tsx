@@ -288,6 +288,15 @@ import {
 } from './frames/frame-ops';
 import { useUndoState } from './document/useUndoState';
 import { useBoardSync } from './sync/useBoardSync';
+import {
+  PanningHint,
+  WelcomeScreen,
+  WelcomeToolbarHint,
+  WelcomeTopHint,
+  shouldShowPanningHint,
+  shouldShowWelcome,
+  useHadContent,
+} from './welcome';
 import { forgetOfflineCopies } from './sync/useOfflineCache';
 import { useAuthToken } from './auth/useAuthToken';
 import { SignOutDialog } from './auth/SignOutDialog';
@@ -1496,6 +1505,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
   const {
     status: syncStatus,
     synced: boardSynced,
+    hydrated: boardHydrated,
     notifyActivity,
     awareness,
     purgeCache,
@@ -1814,6 +1824,26 @@ export function Editor({ boardId, local = false }: EditorProps) {
   // A phone-sized canvas gathers the chrome along its top and bottom edges;
   // anything larger keeps the desktop layout untouched.
   const phone = isPhoneCanvas(width, height);
+
+  // The welcome over an empty board, and the line over the dock on moving
+  // around it. The welcome waits for the board to load, so one with content
+  // never flashes it, and leaves for good once anything is put on the board.
+  const hadContent = useHadContent(boardId, shapes.length > 0 || comments.threads.length > 0);
+  const showWelcome = shouldShowWelcome({
+    ready: boardHydrated && !waitingForBoard,
+    hadContent,
+    activeTool,
+    chromeHidden,
+    readOnly,
+    editingText: textEditingAt !== null || editingTextShapeId !== null,
+  });
+  const showPanningHint = shouldShowPanningHint({
+    phone,
+    chromeHidden,
+    activeTool,
+    selectedCount: selectedIds.length,
+  });
+
   // The drawer's Library row counts what is in it before it is opened.
   const { load: loadLibrary } = library;
   useEffect(() => {
@@ -7820,6 +7850,22 @@ export function Editor({ boardId, local = false }: EditorProps) {
               />
             )}
 
+            {/* Before the chrome it points at, which paints over it where
+                the two meet on a small screen. */}
+            {showWelcome && (
+              <WelcomeScreen
+                phone={phone}
+                local={local}
+                signedIn={signedIn}
+                onOpen={openBoardFile}
+                onHelp={handleShowHelp}
+                onLiveCollaboration={showShare}
+                onAskAi={local ? undefined : toggleDiagrams}
+                onSignUp={local && !signedIn ? () => leaveForAccount('signUp') : undefined}
+                onYourBoards={local && signedIn ? () => leaveForAccount('yourBoards') : undefined}
+              />
+            )}
+
             {/* Top-right chrome shares one axis; the dock places them so neither
           child has to know the other's width.
 
@@ -7828,6 +7874,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
           time. ⌘F still has to land somewhere, so the search comes up on its
           own for as long as it is in use and leaves on Escape like the rest. */}
             <div className="cf-top-right-dock">
+              {/* Under the buttons, out of their row: the dock is laid out
+                  the same with or without it. */}
+              {showWelcome && !phone && <WelcomeTopHint />}
               {!chromeHidden && libraryEnabled && !phone && (
                 <LibraryMenu
                   library={library}
@@ -7969,6 +8018,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 do not — every one keeps its key, see useKeyboardShortcuts. */}
             {!chromeHidden && !phone && (
               <div className="cf-bottom-dock">
+                {/* Over the bar, out of its flow: the dock stays where it is
+                    with or without them. */}
+                {showPanningHint && <PanningHint theme={presenceTheme} />}
+                {showWelcome && <WelcomeToolbarHint />}
                 {/* Above the bar, and not for viewers: it governs what happens
                     after a tool draws, and a viewer's tools never do. */}
                 {!readOnly && (

@@ -1665,5 +1665,15 @@
   "drawer.upgrade.teamHint": "Pro のすべてをチーム全員に",
   "drawer.tile.share": "共有",
   "drawer.tile.copyLink": "リンクをコピー",
-  "drawer.tile.export": "書き出し"
+  "drawer.tile.export": "書き出し",
+  "welcome.menuHint": "エクスポート、共有、開く など…",
+  "welcome.helpHint": "環境設定、言語、ショートカット",
+  "welcome.topHint": "検索、AI に聞く、ライブで共有",
+  "welcome.toolbarHint": "ツールを選んで描き始めましょう",
+  "welcome.local.saved": "このボードはこのブラウザにだけ保存されています。",
+  "welcome.local.cleared": "閲覧データを消去すると、ボードも消えます。",
+  "welcome.local.signUp": "アカウントを作成すると、安全に保管して共有できます。",
+  "welcome.board.saves": "描いたものはその場で保存されます。",
+  "welcome.board.share": "ボードを共有すれば、ライブで一緒に描けます。",
+  "hints.canvasPanning": "{{scroll}} または {{spaceDrag}} でボードを移動、または手のひらツールを使います"
 }
