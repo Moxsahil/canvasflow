@@ -1,3 +1,5 @@
+import { DEFAULT_FONT_FAMILY } from '@canvasflow/canvas-engine';
+
 export const STROKE_SWATCHES = [
   { value: '#1e1e1e', labelKey: 'color.black' },
   { value: '#e03131', labelKey: 'color.red' },
@@ -108,7 +110,7 @@ export const STROKE_WIDTHS = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 /** Font stacks offered by the Font family row, keyed by the label shown. */
 export const FONT_FAMILIES = [
-  { value: '"Caveat", "Comic Sans MS", system-ui, sans-serif', labelKey: 'style.font.handDrawn' },
+  { value: DEFAULT_FONT_FAMILY, labelKey: 'style.font.handDrawn' },
   { value: 'Helvetica, Arial, system-ui, sans-serif', labelKey: 'style.font.normal' },
   { value: '"JetBrains Mono", "Fira Code", monospace', labelKey: 'style.font.code' },
 ] as const;

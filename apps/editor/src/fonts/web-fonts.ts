@@ -5,6 +5,8 @@
  * something on the page is set in it, so a board pays for the fonts it uses
  * and nothing more. Only the regular weight — the board has no bold.
  */
+// The hand-drawn font, served from the editor itself; see excalifont.css.
+import './excalifont.css';
 import '@fontsource/kalam/400.css';
 import '@fontsource/patrick-hand/400.css';
 import '@fontsource/indie-flower/400.css';

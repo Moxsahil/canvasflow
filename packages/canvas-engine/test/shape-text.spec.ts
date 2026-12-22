@@ -51,7 +51,7 @@ describe('shapeTextFont', () => {
     const font = shapeTextFont(box({ scale: 2 }));
     expect(font.fontSize).toBe(40);
     expect(font.textAlign).toBe('center');
-    expect(font.fontFamily).toContain('Caveat');
+    expect(font.fontFamily).toContain('Excalifont');
   });
 });
 

@@ -3,7 +3,7 @@ import { readLink } from '../shapes/link.js';
 import { readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { DEFAULT_NOTE_FONT_SIZE, DEFAULT_NOTE_SIZE } from '../shapes/note.js';
 import { shapeTextFields } from '../shapes/shape-text.js';
-import { DEFAULT_FONT_FAMILY } from '../shapes/text.js';
+import { DEFAULT_FONT_FAMILY, currentFontFamily } from '../shapes/text.js';
 import type { ArrowBinding, Shape, ShapeText } from '../shapes/shape.js';
 import { DEFAULT_STROKE_COLOR } from '../shapes/style.js';
 import type {
@@ -208,6 +208,11 @@ function writeShapeText(map: Y.Map<unknown>, shape: ShapeText): void {
   if (fields.textColor !== undefined) map.set('textColor', fields.textColor);
 }
 
+/** A stored font stack as it is drawn today, or nothing where none is stored. */
+function readFontFamily(value: unknown): string | undefined {
+  return typeof value === 'string' ? currentFontFamily(value) : undefined;
+}
+
 /**
  * A shape's own words and their style, as stored, each checked: the words
  * through the same coercion a text shape's are, the rest dropped back to the
@@ -218,7 +223,7 @@ function readShapeText(map: Y.Map<unknown>): ShapeText {
   return shapeTextFields({
     label: label === undefined ? undefined : readTextValue(label),
     fontSize: map.get('fontSize') as number | undefined,
-    fontFamily: map.get('fontFamily') as string | undefined,
+    fontFamily: readFontFamily(map.get('fontFamily')),
     textAlign: map.get('textAlign') as 'left' | 'center' | 'right' | undefined,
     textColor: map.get('textColor') as string | undefined,
   });
@@ -406,7 +411,7 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
         kind: 'text',
         text: readTextValue(map.get('text')),
         fontSize: (map.get('fontSize') as number) ?? 20,
-        fontFamily: (map.get('fontFamily') as string) ?? 'system-ui',
+        fontFamily: readFontFamily(map.get('fontFamily')) ?? 'system-ui',
         textAlign: (map.get('textAlign') as 'left' | 'center' | 'right') ?? 'left',
       } as Shape);
     case 'image': {
@@ -492,7 +497,7 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
         kind: 'topic',
         text: readTextValue(map.get('text')),
         fontSize: (map.get('fontSize') as number) ?? 20,
-        fontFamily: (map.get('fontFamily') as string) ?? 'system-ui',
+        fontFamily: readFontFamily(map.get('fontFamily')) ?? 'system-ui',
         // Anything but a usable id reads as the centre of a map, which keeps
         // the topic on the board rather than hanging it off nothing.
         parentId: typeof parentId === 'string' && parentId !== '' ? parentId : null,
@@ -526,7 +531,7 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
         height: positive(map.get('height'), DEFAULT_NOTE_SIZE),
         text: readTextValue(map.get('text')),
         fontSize: positive(map.get('fontSize'), DEFAULT_NOTE_FONT_SIZE),
-        fontFamily: typeof fontFamily === 'string' ? fontFamily : DEFAULT_FONT_FAMILY,
+        fontFamily: readFontFamily(fontFamily) ?? DEFAULT_FONT_FAMILY,
         textAlign: textAlign === 'left' || textAlign === 'right' ? textAlign : 'center',
         ...(typeof author === 'string' && author !== '' && { author }),
       } as Shape);

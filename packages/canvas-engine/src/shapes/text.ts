@@ -3,7 +3,23 @@ import type { Rect } from '../math.js';
 import { measureTextWidth } from '../utils/text-measure.js';
 import { resolveBaseStyle, type BaseStyleInput } from './style.js';
 
-export const DEFAULT_FONT_FAMILY = '"Caveat", "Comic Sans MS", system-ui, sans-serif';
+/** The board's hand-drawn font, which new words are written in unless told otherwise. */
+export const DEFAULT_FONT_FAMILY = '"Excalifont", "Comic Sans MS", system-ui, sans-serif';
+
+/**
+ * What the hand-drawn font was stored as before it was Excalifont. The font it
+ * named was never served, so words set in it were drawn in whatever stood in.
+ */
+const FORMER_HAND_DRAWN_FONT_FAMILY = '"Caveat", "Comic Sans MS", system-ui, sans-serif';
+
+/**
+ * A stored font stack as it is drawn today: the former hand-drawn font reads
+ * as the hand-drawn font, and every other stack as itself. Applied where
+ * shapes are read, so nothing stored is rewritten until the words are edited.
+ */
+export function currentFontFamily(stack: string): string {
+  return stack === FORMER_HAND_DRAWN_FONT_FAMILY ? DEFAULT_FONT_FAMILY : stack;
+}
 export const DEFAULT_FONT_SIZE = 20;
 
 export function createText(

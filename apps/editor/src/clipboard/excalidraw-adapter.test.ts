@@ -244,6 +244,6 @@ describe('excalidrawElementsToShapes, for whole drawings', () => {
       genId,
     );
     expect(text).toMatchObject({ kind: 'text', x: 50, text: 'Wrapped text', textAlign: 'center' });
-    expect((text as { fontFamily: string }).fontFamily).toContain('Caveat');
+    expect((text as { fontFamily: string }).fontFamily).toContain('Excalifont');
   });
 });
