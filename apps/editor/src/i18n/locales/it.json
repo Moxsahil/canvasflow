@@ -1714,5 +1714,15 @@
   "drawer.upgrade.teamHint": "Tutto di Pro, per tutto il team",
   "drawer.tile.share": "Condividi",
   "drawer.tile.copyLink": "Copia link",
-  "drawer.tile.export": "Esporta"
+  "drawer.tile.export": "Esporta",
+  "welcome.menuHint": "Esporta, condividi, apri e altro…",
+  "welcome.helpHint": "Preferenze, lingue e scorciatoie",
+  "welcome.topHint": "Cerca, chiedi all’IA e condividi dal vivo",
+  "welcome.toolbarHint": "Scegli uno strumento per iniziare a disegnare",
+  "welcome.local.saved": "Questa lavagna è salvata solo in questo browser.",
+  "welcome.local.cleared": "Cancellando i dati di navigazione andrebbe persa.",
+  "welcome.local.signUp": "Crea un account per tenerla al sicuro e condividerla.",
+  "welcome.board.saves": "Tutto ciò che disegni viene salvato mentre lavori.",
+  "welcome.board.share": "Condividi la lavagna per disegnare insieme dal vivo.",
+  "hints.canvasPanning": "{{scroll}} o {{spaceDrag}} per muoverti sulla lavagna, oppure usa lo strumento mano"
 }

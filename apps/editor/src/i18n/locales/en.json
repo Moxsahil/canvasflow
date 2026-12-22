@@ -2025,5 +2025,15 @@
   "ps.kb.touch.textHow": "Double-tap a shape or a text",
   "ps.kb.touch.textGesture": "Double-tap",
   "ps.kb.touch.note": "No keyboard? These do the most-used shortcuts by touch.",
-  "ps.archivedBoards": "Archived boards"
+  "ps.archivedBoards": "Archived boards",
+  "welcome.menuHint": "Export, share, open and more…",
+  "welcome.helpHint": "Preferences, languages & shortcuts",
+  "welcome.topHint": "Search, Ask AI & share live",
+  "welcome.toolbarHint": "Pick a tool to start drawing",
+  "welcome.local.saved": "This board is kept in this browser only.",
+  "welcome.local.cleared": "Clearing your browsing data would erase it.",
+  "welcome.local.signUp": "Create an account to keep it safe and share it.",
+  "welcome.board.saves": "Everything you draw is saved as you go.",
+  "welcome.board.share": "Share the board to draw together live.",
+  "hints.canvasPanning": "{{scroll}} or {{spaceDrag}} to move around the board, or use the hand tool"
 }
