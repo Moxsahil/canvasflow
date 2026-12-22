@@ -23,6 +23,13 @@ const items = PREFERENCE_GROUPS.flatMap((group) => group.items);
 const HELD_BACK: readonly PreferenceId[] = ['snapToMidpoints'];
 
 /**
+ * Kept with the preferences, but set from the board rather than the menu: a
+ * pen pressed onto the screen puts pen mode on, and its own button at the top
+ * left of the board takes it off.
+ */
+const SET_ON_THE_BOARD: readonly PreferenceId[] = ['penMode'];
+
+/**
  * The menu itself is a popup, and this suite runs without a DOM, so what is
  * pinned here is the table it renders from: every preference reaches the menu,
  * once, saying something.
@@ -31,7 +38,7 @@ describe('preference groups', () => {
   it('puts every preference in the menu, so none is declared and then unreachable', () => {
     const listed = items.map((item) => item.id).sort();
     const declared = (Object.keys(DEFAULT_PREFERENCES) as PreferenceId[])
-      .filter((id) => !HELD_BACK.includes(id))
+      .filter((id) => !HELD_BACK.includes(id) && !SET_ON_THE_BOARD.includes(id))
       .sort();
     expect(listed).toEqual(declared);
   });

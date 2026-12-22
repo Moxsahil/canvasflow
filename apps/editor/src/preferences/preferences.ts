@@ -95,31 +95,6 @@ export function storePreferences(values: EditorPreferences): void {
   }
 }
 
-export const PEN_SEEN_STORAGE_KEY = 'cf:pen-seen';
-
-/**
- * Whether a pen has touched this device's screen before.
- *
- * Kept apart from the preferences because it is not a choice: it is what lets
- * the first pen put pen mode on by itself, once, and then leave it to the
- * person. Turned off after that, pen mode stays off.
- */
-export function readPenSeen(): boolean {
-  try {
-    return localStorage.getItem(PEN_SEEN_STORAGE_KEY) === '1';
-  } catch {
-    return false;
-  }
-}
-
-export function storePenSeen(): void {
-  try {
-    localStorage.setItem(PEN_SEEN_STORAGE_KEY, '1');
-  } catch {
-    // The next pen will put pen mode on again, which is the right way round.
-  }
-}
-
 export interface PreferenceItemMeta {
   readonly id: PreferenceId;
   readonly labelKey: TranslationKey;
@@ -195,11 +170,6 @@ export const PREFERENCE_GROUPS: readonly PreferenceGroupMeta[] = [
         id: 'pasteAtCursor',
         labelKey: 'preferences.pasteAtCursor',
         hintKey: 'preferences.pasteAtCursor.hint',
-      },
-      {
-        id: 'penMode',
-        labelKey: 'preferences.penMode',
-        hintKey: 'preferences.penMode.hint',
       },
     ],
   },
