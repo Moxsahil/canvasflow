@@ -5,6 +5,7 @@ export * from './ellipse.js';
 export * from './diamond.js';
 export * from './geo.js';
 export * from './geo-geometry.js';
+export * from './reshape.js';
 export * from './line.js';
 export * from './arrow.js';
 export * from './arrow-binding.js';

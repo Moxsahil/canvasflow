@@ -1,6 +1,12 @@
 import type { FC, SVGProps } from 'react';
-import { GEO_KINDS, geoIconPath, type GeoKind, type Shape } from '@canvasflow/canvas-engine';
-import { createIcon } from '../assets/icons';
+import {
+  GEO_KINDS,
+  geoIconPath,
+  type BoxOutline,
+  type GeoKind,
+  type Shape,
+} from '@canvasflow/canvas-engine';
+import { createIcon, DiamondIcon, EllipseIcon, RectangleIcon } from '../assets/icons';
 import type { TranslationKey } from '../i18n';
 
 /** What each outline the shapes tool draws is called. */
@@ -45,4 +51,32 @@ export function shapeNameKey(
   kindNames: Readonly<Record<Shape['kind'], TranslationKey>>,
 ): TranslationKey {
   return shape.kind === 'geo' ? GEO_NAMES[shape.geo] : kindNames[shape.kind];
+}
+
+/** What each outline a box can be turned into is called: the three boxes, then the geo outlines. */
+export function boxOutlineNameKey(outline: BoxOutline): TranslationKey {
+  switch (outline) {
+    case 'rectangle':
+      return 'shapes.rectangle';
+    case 'diamond':
+      return 'shapes.diamond';
+    case 'ellipse':
+      return 'shapes.ellipse';
+    default:
+      return GEO_NAMES[outline];
+  }
+}
+
+/** Each outline's icon: the toolbar's own for the three boxes, the geo outline's for the rest. */
+export function boxOutlineIcon(outline: BoxOutline): FC<SVGProps<SVGSVGElement>> {
+  switch (outline) {
+    case 'rectangle':
+      return RectangleIcon;
+    case 'diamond':
+      return DiamondIcon;
+    case 'ellipse':
+      return EllipseIcon;
+    default:
+      return GEO_ICONS[outline];
+  }
 }

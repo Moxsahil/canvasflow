@@ -506,6 +506,34 @@ export class BoardDocument {
     }, 'local');
   }
 
+  /**
+   * Put a new version of a shape in the place of the one with its id — the
+   * same layer, the same place on the board — when what changes is its kind,
+   * which `updateShape` never writes: a box turned into a cloud.
+   *
+   * The shape is written whole rather than patched, so nothing of the old
+   * kind is left on it. Refused for a locked shape, as any edit is, and for
+   * one that is no longer on the board.
+   */
+  replaceShape(shape: Shape): void {
+    if (this.readOnly || this.lockedIds().has(shape.id)) return;
+    this.yDoc.transact(() => {
+      for (let i = 0; i < this.yShapes.length; i++) {
+        const old = this.yShapes.get(i);
+        if (old.get('id') !== shape.id) continue;
+        const zIndex = old.get('zIndex');
+        const { zIndex: _stale, ...rest } = shape as Shape & { zIndex?: string };
+        const yMap = shapeToYMap(
+          (typeof zIndex === 'string' ? { ...rest, zIndex } : rest) as Shape,
+        );
+        this.setAttribution(yMap);
+        this.yShapes.delete(i, 1);
+        this.yShapes.insert(i, [yMap]);
+        return;
+      }
+    }, 'local');
+  }
+
   /** Locked shapes are not deleted: a lock is there to keep the shape. */
   deleteShapes(ids: readonly string[]): void {
     if (this.readOnly) return;

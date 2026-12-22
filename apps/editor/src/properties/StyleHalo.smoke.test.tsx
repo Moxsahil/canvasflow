@@ -20,7 +20,11 @@ afterAll(() => vi.restoreAllMocks());
 function render(
   shapeKinds: Shape['kind'][],
   style: Partial<ItemStyle> = {},
-  options: { canReorder?: boolean; hidden?: boolean } = {},
+  options: {
+    canReorder?: boolean;
+    hidden?: boolean;
+    shapeOutline?: 'rectangle' | 'cloud' | null;
+  } = {},
 ): string {
   return renderToString(
     <StyleHalo
@@ -38,6 +42,8 @@ function render(
       anchor={{ x: 400, y: 300, width: 200, height: 100 }}
       board={{ width: 1200, height: 800 }}
       hidden={options.hidden ?? false}
+      shapeOutline={options.shapeOutline ?? null}
+      onReshape={noop}
     />,
   );
 }
@@ -55,6 +61,19 @@ describe('StyleHalo', () => {
     expect(chips(render(['rectangle']))).toEqual([
       'Stroke colour',
       'Fill colour',
+      'Line',
+      'Look',
+      'Rounded corners',
+      'Opacity',
+      'Arrange',
+    ]);
+  });
+
+  it('offers a selected box another outline, after its colours', () => {
+    expect(chips(render(['rectangle'], {}, { shapeOutline: 'rectangle' }))).toEqual([
+      'Stroke colour',
+      'Fill colour',
+      'Shape type',
       'Line',
       'Look',
       'Rounded corners',

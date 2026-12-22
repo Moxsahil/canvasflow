@@ -1301,6 +1301,7 @@
   "style.pattern": "Muster",
   "style.fillPattern": "Füllmuster",
   "style.shape": "Form",
+  "style.shapeType": "Formtyp",
   "style.look": "Stil",
   "style.corners": "Ecken",
   "style.arrow": "Pfeil",

@@ -1301,6 +1301,7 @@
   "style.pattern": "पैटर्न",
   "style.fillPattern": "भराव का पैटर्न",
   "style.shape": "आकृति",
+  "style.shapeType": "आकृति का प्रकार",
   "style.look": "रूप",
   "style.corners": "कोने",
   "style.arrow": "तीर",
