@@ -269,15 +269,28 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
     await expect((await tab).url()).toBe(LINK);
   });
 
-  await test.step('in pen mode one finger moves the board instead of drawing', async () => {
+  await test.step('in pen mode one finger neither draws nor moves the board; two move it', async () => {
     await pickTool('freehand');
     await page.waitForTimeout(PEN_GRACE);
     const before = await camera(page);
     await drag(cdp, [{ x: 300, y: 450 }], [{ x: 500, y: 450 }]);
+    await page.waitForTimeout(300);
+    expect(await camera(page)).toEqual(before);
+    await expect(shapeCount(page)).toHaveText('3');
+
+    const left = [
+      { x: 300, y: 450 },
+      { x: 300, y: 550 },
+    ];
+    const right = [
+      { x: 500, y: 450 },
+      { x: 500, y: 550 },
+    ];
+    await drag(cdp, left, right);
     await expect
       .poll(async () => (await camera(page)).x)
       .toBeCloseTo(before.x - 200 / before.zoom, 0);
-    await drag(cdp, [{ x: 500, y: 450 }], [{ x: 300, y: 450 }]);
+    await drag(cdp, right, left);
     await expect.poll(async () => (await camera(page)).x).toBeCloseTo(before.x, 0);
     await expect(shapeCount(page)).toHaveText('3');
   });
@@ -296,8 +309,16 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
   await test.step('a hand moving the board when the pen lands puts it back', async () => {
     await page.waitForTimeout(PEN_GRACE);
     const before = await camera(page);
-    await fingers(cdp, 'touchStart', [{ x: 900, y: 500 }]);
-    for (let x = 920; x <= 1000; x += 20) await fingers(cdp, 'touchMove', [{ x, y: 500 }]);
+    await fingers(cdp, 'touchStart', [
+      { x: 900, y: 500 },
+      { x: 900, y: 600 },
+    ]);
+    for (let x = 920; x <= 1000; x += 20) {
+      await fingers(cdp, 'touchMove', [
+        { x, y: 500 },
+        { x, y: 600 },
+      ]);
+    }
     await expect.poll(async () => (await camera(page)).x).not.toBeCloseTo(before.x, 0);
     await penStroke(cdp, 680);
     await fingers(cdp, 'touchEnd', []);

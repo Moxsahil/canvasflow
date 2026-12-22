@@ -279,9 +279,8 @@ interface UsePointerEventsOptions {
   onPointerHover?: (point: Point | null) => void;
   /**
    * Touches never reach the board's tools: only a pen, a mouse or a trackpad
-   * draws, and fingers move the board instead — one is enough to pan. With it
-   * off, one finger is a tool like any pointer, and it takes two to move the
-   * board.
+   * draws. One finger does nothing at all; two move the board, as they do with
+   * it off, where one finger is a tool like any pointer.
    */
   penMode?: boolean;
   /** Fingers moving the board, and tapping for undo and redo. */
@@ -495,7 +494,7 @@ export function usePointerEvents(
           return;
         }
         if (penMode || fingers.active()) {
-          fingers.down(e.pointerId, eventToCanvasScreen(e), e.timeStamp, penMode);
+          fingers.down(e.pointerId, eventToCanvasScreen(e), e.timeStamp);
           return;
         }
         const finger = followedRef.current;
@@ -510,7 +509,7 @@ export function usePointerEvents(
           finishPress(last, true);
           canvas.setPointerCapture(finger.pointerId);
           fingers.adopt(finger.pointerId, eventToCanvasScreen(last), press.timeStamp, travelled);
-          fingers.down(e.pointerId, eventToCanvasScreen(e), e.timeStamp, false);
+          fingers.down(e.pointerId, eventToCanvasScreen(e), e.timeStamp);
           return;
         }
       }

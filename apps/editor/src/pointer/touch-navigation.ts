@@ -42,8 +42,6 @@ interface Session {
   /** Any finger past the slop: no longer a tap, and free to move the board. */
   moved: boolean;
   navigating: boolean;
-  /** Whether one finger alone may move the board, or it takes two. */
-  oneFinger: boolean;
 }
 
 interface Frame {
@@ -53,8 +51,8 @@ interface Frame {
 }
 
 /**
- * Fingers moving the board: one or two dragging pan it, two pinching zoom it,
- * and a quick tap of two or three is undo or redo.
+ * Fingers moving the board: two dragging pan it, two pinching zoom it, and a
+ * quick tap of two or three is undo or redo. One finger alone never moves it.
  *
  * Kept apart from the pointer hook, like the double-press recogniser, so the
  * rules can be driven touch by touch in a test. It hears only the touches the
@@ -76,8 +74,8 @@ export function createTouchNavigator(nav: TouchNavigation) {
     };
   };
 
-  const start = (oneFinger: boolean, startedAt: number): Session =>
-    (session ??= { startedAt, most: 0, moved: false, navigating: false, oneFinger });
+  const start = (startedAt: number): Session =>
+    (session ??= { startedAt, most: 0, moved: false, navigating: false });
 
   const settle = (time: number) => {
     const ended = session;
@@ -110,12 +108,9 @@ export function createTouchNavigator(nav: TouchNavigation) {
     /** Whether any finger is down here. */
     active: () => touches.size > 0,
 
-    /**
-     * A finger landing. `oneFinger` is read from the first of a gesture: it is
-     * what pen mode decides, and it holds until every finger is off again.
-     */
-    down(id: number, at: Point, time: number, oneFinger: boolean): void {
-      const current = start(oneFinger, time);
+    /** A finger landing. */
+    down(id: number, at: Point, time: number): void {
+      const current = start(time);
       touches.set(id, { start: at, at });
       current.most = Math.max(current.most, touches.size);
       // Another finger moves the centre and the spread at once; measuring the
@@ -129,7 +124,7 @@ export function createTouchNavigator(nav: TouchNavigation) {
      * it is now, so the board doesn't jump by however far it had come.
      */
     adopt(id: number, at: Point, startedAt: number, moved: boolean): void {
-      const current = start(false, startedAt);
+      const current = start(startedAt);
       touches.set(id, { start: at, at });
       current.most = Math.max(current.most, touches.size);
       current.moved ||= moved;
@@ -144,7 +139,8 @@ export function createTouchNavigator(nav: TouchNavigation) {
       }
 
       if (!session.navigating) {
-        if (!session.moved || (touches.size === 1 && !session.oneFinger)) return;
+        // It takes two: one finger alone never moves the board.
+        if (!session.moved || touches.size === 1) return;
         session.navigating = true;
         nav.begin();
         // From where the fingers landed, so the slop they crossed first still
