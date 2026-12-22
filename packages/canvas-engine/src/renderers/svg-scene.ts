@@ -41,6 +41,7 @@ import {
   generateArrowDrawable,
   generateDiamondDrawable,
   generateGeoDrawable,
+  generateGeoDetailDrawables,
   generateEllipseDrawable,
   generateFreehandFillDrawable,
   generateLineDrawable,
@@ -374,6 +375,9 @@ function shapeToSvg(
       break;
     case 'geo':
       content = drawableToSvg(generator, generateGeoDrawable(source, shape), outlineCap(shape));
+      for (const detail of generateGeoDetailDrawables(source, shape)) {
+        content += drawableToSvg(generator, detail);
+      }
       content += shapeTextToSvg(shape);
       break;
     case 'line':

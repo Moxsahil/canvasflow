@@ -157,13 +157,20 @@ export const GEO_KINDS = [
   'arrow-left',
   'arrow-up',
   'arrow-down',
+  'cylinder',
+  'cube',
+  'cloud',
+  'heart',
+  'speech-bubble',
+  'document',
+  'pill',
 ] as const;
 
 export type GeoKind = (typeof GEO_KINDS)[number];
 
 /**
  * A closed shape whose outline is one of `GEO_KINDS`: a triangle, a star, a
- * block arrow and the like.
+ * block arrow, a cylinder, a cloud and the like.
  *
  * One kind for all of them, with the outline named in `geo`, rather than a
  * kind for each: every path a shape goes through — saved, synced, drawn,
@@ -180,7 +187,8 @@ export interface GeoShape extends BaseShape, ShapeText {
   readonly edges: Edges;
   /**
    * Mirrored within its box, left to right or top to bottom — how a flip
-   * turns a parallelogram or a block arrow the other way. Absent means false.
+   * turns a parallelogram, a block arrow or a speech bubble's tail the other
+   * way. Absent means false.
    */
   readonly flipX?: boolean;
   readonly flipY?: boolean;

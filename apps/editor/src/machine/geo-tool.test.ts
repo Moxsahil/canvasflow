@@ -66,6 +66,20 @@ describe('the shapes tool', () => {
     expect(shape.y + shape.height / 2).toBe(100);
   });
 
+  it('draws a curved outline the same way', () => {
+    const { actor, committed } = shapesTool('cloud');
+    press(actor, 0, 0);
+    actor.send({ type: 'POINTER_MOVE', point: { x: 180, y: 120 }, screenDelta: { x: 0, y: 0 } });
+    actor.send({ type: 'POINTER_UP', point: { x: 180, y: 120 } });
+    expect(committed[0]).toMatchObject({ kind: 'geo', geo: 'cloud', width: 180, height: 120 });
+  });
+
+  it('leaves the Corners setting out where there are no corners to round', () => {
+    const kinds = [TOOL_TO_SHAPE_KIND.geo];
+    expect(styleSections(kinds, { fillColor: null }, false, false, true).corners).toBe(false);
+    expect(styleSections(kinds, { fillColor: null }, false, false, false).corners).toBe(true);
+  });
+
   it('is offered a fill and corners, as a diamond is', () => {
     const sections = styleSections([TOOL_TO_SHAPE_KIND.geo], { fillColor: '#ffcc00' });
     expect(sections.fill).toBe(true);

@@ -19,6 +19,13 @@ export const GEO_NAMES: Readonly<Record<GeoKind, TranslationKey>> = {
   'arrow-left': 'shapes.geo.arrowLeft',
   'arrow-up': 'shapes.geo.arrowUp',
   'arrow-down': 'shapes.geo.arrowDown',
+  cylinder: 'shapes.geo.cylinder',
+  cube: 'shapes.geo.cube',
+  cloud: 'shapes.geo.cloud',
+  heart: 'shapes.geo.heart',
+  'speech-bubble': 'shapes.geo.speechBubble',
+  document: 'shapes.geo.document',
+  pill: 'shapes.geo.pill',
 };
 
 /**

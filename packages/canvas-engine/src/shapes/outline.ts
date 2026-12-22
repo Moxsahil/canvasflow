@@ -1,6 +1,6 @@
 import type { Segment, Vec2 } from '../geometry/segment.js';
 import { diamondPoints } from './diamond.js';
-import { geoPoints } from './geo-geometry.js';
+import { geoCurveOutline, geoPoints } from './geo-geometry.js';
 import { shapeBox, toShapeFrame } from './bounds.js';
 import { rectCentre, rotatePoint, shapeAngle } from './rotation.js';
 import { isPathALoop } from '../utils/simplify.js';
@@ -177,6 +177,9 @@ function uprightExactOutline(shape: Shape): Vec2[] | null {
       return shape.edges === 'round' ? roundedPolygon(points, polygonCornerCut) : points;
     }
     case 'geo': {
+      // An outline with curves is measured along the very path it is drawn on.
+      const curve = geoCurveOutline(shape, shape.edges === 'round');
+      if (curve) return curve;
       const points = geoPoints(shape);
       return shape.edges === 'round' ? roundedPolygon(points, polygonCornerCut) : points;
     }

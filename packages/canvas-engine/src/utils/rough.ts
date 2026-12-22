@@ -18,7 +18,7 @@ import { polygonCornerCut, roundedRectRadius } from '../shapes/corners.js';
 import type { Arrowhead, StrokeStyle } from '../shapes/style.js';
 import { ARROWHEAD_GEOMETRY, circleArrowheadRadius } from '../shapes/style.js';
 import { diamondPoints } from '../shapes/diamond.js';
-import { geoPoints } from '../shapes/geo-geometry.js';
+import { geoCurvePath, geoDetailPaths, geoPoints } from '../shapes/geo-geometry.js';
 import { isPathALoop, simplifyPoints } from './simplify.js';
 
 /**
@@ -203,11 +203,21 @@ export function generateDiamondDrawable(rc: RoughDrawableSource, shape: DiamondS
 }
 
 export function generateGeoDrawable(rc: RoughDrawableSource, shape: GeoShape): Drawable {
+  const round = shape.edges === 'round';
+  const curve = geoCurvePath(shape, round);
+  if (curve) return rc.generator.path(curve, baseOptions(shape));
   const points = geoPoints(shape);
-  if (shape.edges === 'round') {
-    return rc.generator.path(roundedPolygonPath(points), baseOptions(shape));
-  }
+  if (round) return rc.generator.path(roundedPolygonPath(points), baseOptions(shape));
   return rc.generator.polygon(points as Array<[number, number]>, baseOptions(shape));
+}
+
+/**
+ * The lines drawn inside a geo shape — a cylinder's lid, a cube's edges — in
+ * its stroke and with no fill, to be drawn over the shape. None for most.
+ */
+export function generateGeoDetailDrawables(rc: RoughDrawableSource, shape: GeoShape): Drawable[] {
+  const options: Options = { ...baseOptions(shape), fill: undefined, fillStyle: undefined };
+  return geoDetailPaths(shape, shape.edges === 'round').map((d) => rc.generator.path(d, options));
 }
 
 /**
@@ -238,8 +248,11 @@ export function generateOutlineDrawable(rc: RoughDrawableSource, shape: Shape): 
         : rc.generator.polygon(points as Array<[number, number]>, clean);
     }
     case 'geo': {
+      const round = shape.edges === 'round';
+      const curve = geoCurvePath(shape, round);
+      if (curve) return rc.generator.path(curve, clean);
       const points = geoPoints(shape);
-      return shape.edges === 'round'
+      return round
         ? rc.generator.path(roundedPolygonPath(points), clean)
         : rc.generator.polygon(points as Array<[number, number]>, clean);
     }

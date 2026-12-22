@@ -7,7 +7,16 @@ import { sanitizeShape } from '../src/sanitize/sanitize-shape.js';
 import { canBindTo } from '../src/shapes/arrow-binding.js';
 import { flipShape } from '../src/shapes/flip.js';
 import { createGeo } from '../src/shapes/geo.js';
-import { geoDefaultSize, geoIconPath, geoPoints, geoTextBox } from '../src/shapes/geo-geometry.js';
+import {
+  geoCurvePath,
+  geoDefaultSize,
+  geoDetailPaths,
+  geoHasCorners,
+  geoIconPath,
+  geoIsCurved,
+  geoPoints,
+  geoTextBox,
+} from '../src/shapes/geo-geometry.js';
 import { shapeContainsPoint, shapeExactOutline } from '../src/shapes/outline.js';
 import { isRotatable } from '../src/shapes/rotation.js';
 import { fitShapeToText, shapeTextArea } from '../src/shapes/shape-text.js';
@@ -55,10 +64,13 @@ describe('geo outlines', () => {
         const points = geoPoints(shape);
         const xs = points.map(([x]) => x);
         const ys = points.map(([, y]) => y);
-        expect(Math.min(...xs)).toBeCloseTo(100);
-        expect(Math.max(...xs)).toBeCloseTo(100 + width);
-        expect(Math.min(...ys)).toBeCloseTo(50);
-        expect(Math.max(...ys)).toBeCloseTo(50 + height);
+        // A curve is measured at points along it, which can fall a hair short
+        // of where it turns back; a polygon's corners are exact.
+        const digits = geoIsCurved(kind) ? 0 : 2;
+        expect(Math.min(...xs)).toBeCloseTo(100, digits);
+        expect(Math.max(...xs)).toBeCloseTo(100 + width, digits);
+        expect(Math.min(...ys)).toBeCloseTo(50, digits);
+        expect(Math.max(...ys)).toBeCloseTo(50 + height, digits);
       }
     });
 
@@ -87,8 +99,15 @@ describe('geo outlines', () => {
       }
     });
 
-    it(`gives a ${kind} an icon drawn from its own corners`, () => {
-      expect(geoIconPath(kind)).toMatch(/^M[\d.]+ [\d.]+( L[\d.]+ [\d.]+)+ Z$/);
+    it(`gives a ${kind} an icon drawn from its own outline`, () => {
+      const icon = geoIconPath(kind);
+      expect(icon).toMatch(/^M [\d.]+ [\d.]+ /);
+      expect(icon).toContain(' Z');
+      // Inside the icon's square: a curve's handles may stray past the
+      // padding, never past the edge.
+      const numbers = icon.match(/-?[\d.]+/g)!.map(Number);
+      expect(Math.min(...numbers)).toBeGreaterThanOrEqual(0);
+      expect(Math.max(...numbers)).toBeLessThanOrEqual(24);
     });
   }
 
@@ -120,6 +139,83 @@ describe('geo outlines', () => {
     const round = shapeExactOutline(geo('star', { edges: 'round' }))!;
     expect(sharp).toHaveLength(10);
     expect(round.length).toBeGreaterThan(10);
+  });
+});
+
+describe('geo outlines with curves and inner lines', () => {
+  it('draws a cylinder along its curves, with the near edge of its lid inside', () => {
+    const cylinder = geo('cylinder', { x: 0, y: 0, width: 120, height: 150 });
+    expect(geoIsCurved('cylinder')).toBe(true);
+    expect(geoCurvePath(cylinder, false)).toMatch(/^M .* C .* L .* C .* Z$/);
+    const [lid] = geoDetailPaths(cylinder, false);
+    // From the right of the lid, round its near side, to its left.
+    expect(lid).toMatch(/^M 120 18 C /);
+    const [endX, endY] = lid!.split(' ').slice(-2).map(Number);
+    expect(endX).toBeCloseTo(0);
+    expect(endY).toBeCloseTo(18);
+  });
+
+  it('draws a cube’s edges, stopping on its rounded corners when they are rounded', () => {
+    const cube = geo('cube', { x: 0, y: 0, width: 100, height: 100 });
+    expect(geoIsCurved('cube')).toBe(false);
+    const sharp = geoDetailPaths(cube, false);
+    expect(sharp).toEqual(['M 0 25 L 75 25 L 75 100', 'M 75 25 L 100 0']);
+    const round = geoDetailPaths(cube, true);
+    expect(round[0]).not.toEqual(sharp[0]);
+    // The corner where the edges meet is inside the outline and stays put.
+    expect(round[1]!.startsWith('M 75 25')).toBe(true);
+  });
+
+  it('has nothing for most outlines to draw inside', () => {
+    expect(geoDetailPaths(geo('cloud'), false)).toEqual([]);
+    expect(geoDetailPaths(geo('star'), false)).toEqual([]);
+  });
+
+  it('offers the Corners setting only where two straight sides meet', () => {
+    expect(geoHasCorners('triangle')).toBe(true);
+    expect(geoHasCorners('speech-bubble')).toBe(true);
+    expect(geoHasCorners('document')).toBe(true);
+    expect(geoHasCorners('cloud')).toBe(false);
+    expect(geoHasCorners('heart')).toBe(false);
+    expect(geoHasCorners('cylinder')).toBe(false);
+    expect(geoHasCorners('pill')).toBe(false);
+  });
+
+  it('rounds a document’s top corners and leaves its wavy foot alone', () => {
+    const doc = geo('document', { x: 0, y: 0, width: 160, height: 110 });
+    const sharp = geoCurvePath(doc, false)!;
+    const round = geoCurvePath(doc, true)!;
+    expect(sharp.startsWith('M 0 0 L 160 0')).toBe(true);
+    expect(round.startsWith('M 0 0')).toBe(false);
+    expect(round.match(/ C /g)!.length).toBeGreaterThan(sharp.match(/ C /g)!.length);
+  });
+
+  it('lands an arrow on a curve where it is drawn', () => {
+    const pill = geo('pill', { x: 0, y: 0, width: 180, height: 72 });
+    const outline = shapeExactOutline(pill)!;
+    // The round right end, half way down, is at the very right of the box.
+    const right = outline.reduce((best, p) => (p[0] > best[0] ? p : best));
+    expect(right[0]).toBeCloseTo(180, 1);
+    expect(right[1]).toBeCloseTo(36, 0);
+  });
+
+  it('is pressed inside a cloud and not in the corner of its box', () => {
+    const cloud = geo('cloud', { x: 0, y: 0, width: 180, height: 120, fillColor: '#ffffff' });
+    expect(at([cloud], 90, 70)).toBe('cloud');
+    expect(at([cloud], 3, 3)).toBeNull();
+  });
+
+  it('turns a speech bubble’s tail the other way when flipped across', () => {
+    const bubble = geo('speech-bubble', { x: 0, y: 0, width: 160, height: 120 });
+    const tip = (shape: GeoShape) => geoPoints(shape).reduce((low, p) => (p[1] > low[1] ? p : low));
+    expect(tip(bubble)[0]).toBeLessThan(80);
+    expect(tip({ ...bubble, flipX: true })[0]).toBeGreaterThan(80);
+  });
+
+  it('exports a cube with its edges', () => {
+    const svg = renderSceneToSvgString([geo('cube', { roughness: 0 })], { padding: 10 });
+    // The outline and the two inner lines.
+    expect(svg.match(/<path /g)!.length).toBeGreaterThanOrEqual(3);
   });
 });
 
