@@ -2,29 +2,60 @@
 
 [![CI](https://github.com/Moxsahil/canvasflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Moxsahil/canvasflow/actions/workflows/ci.yml)
 
-A collaborative whiteboard. Sketch diagrams on an infinite canvas, and edit the
-same board with other people in real time, with live cursors.
+A collaborative whiteboard. Sketch diagrams, mind maps and notes on an infinite
+canvas, turn a description into a diagram with AI, and edit the same board with
+other people in real time, with live cursors and comments.
 
-Live at [canvasflowapp.com](https://canvasflowapp.com).
+Live at [canvasflowapp.com](https://canvasflowapp.com). The editor is at
+[app.canvasflowapp.com](https://app.canvasflowapp.com), and works without an
+account.
 
 ## Features
 
-- **Canvas**: rectangles, diamonds, ellipses, arrows (bound to shapes, with
-  labels), lines, freehand drawing, text, images and frames, drawn in a
-  hand-sketched style. Selection, snapping, undo, the eraser and a laser
-  pointer for presenting.
+- **Canvas**: rectangles, diamonds, ellipses, arrows, lines, freehand drawing,
+  text, images, frames and sticky notes, drawn in a hand-sketched style. Text
+  goes inside shapes, with a font picker and text colour. Arrows attach
+  anywhere on a shape's outline, straight or as elbow connectors with routed,
+  rounded bends and draggable segments. A bucket fill tool fills closed areas.
+- **Shapes**: rotate, resize from any edge, flip, snap, reorder, lock, hide and
+  add links to shapes, then copy a link that opens the board framed on them.
+  Undo, an eraser and a laser pointer for presenting.
+- **Mind maps**: grown from the keyboard and laid out automatically, with
+  lists pasted in and copied out.
+- **AI**: describe a diagram and get laid-out shapes, from a CanvasFlow AI panel
+  that keeps chats and versions. It can also start a mind map or expand a topic.
+  Use is counted against the plan.
+- **Embeds**: videos, designs and documents play on the board, other pages
+  become link cards, and a board can be embedded on another website.
+- **Library**: save shapes to a personal library, place them on any board,
+  browse packs in a catalogue, and import or export them.
 - **Real-time collaboration**: boards sync through Yjs, so edits from everyone
   merge without conflicts, with live cursors and presence. Boards keep working
   offline and catch up when the connection returns.
-- **Sharing**: workspaces, board members with owner, editor and viewer roles,
-  share links, and guests who join by link without an account.
-- **Files**: export to PNG or SVG, copy to the clipboard, and save or open
-  `.canvasflow` board files.
-- **Editor**: a command palette, search across the board, focus and view-only
-  modes, and light and dark themes.
-- **Accounts**: email and password, Google or GitHub, email verification,
-  password recovery by email link, and sessions that can be ended everywhere at
-  once.
+- **Comments**: threads pinned to the board, with replies, emoji reactions and
+  @mentions by username.
+- **Sharing and workspaces**: workspaces with email invites, member roles and
+  ownership hand-over; board members with owner, editor and viewer roles; a
+  live share session with links; and guests who join by link without an
+  account. Boards can be pinned, archived and renamed in place.
+- **Without an account**: draw at the editor's own address. The board stays in
+  the browser until you sign up.
+- **Export**: PNG or SVG, copy as PNG, SVG, text, Mermaid or JSON, save or
+  open `.canvasflow` board files, and download every board you own as a zip.
+- **Editor**: a command palette, search across the board, a context menu, a
+  docked or floating style panel, canvas stats, focus and view-only modes,
+  light and dark themes with an accent colour, and ten languages.
+- **Phones, tablets and pens**: a phone layout with bottom sheets; a pen mode
+  that ignores a resting hand, fingers to pan and pinch-zoom, two- and
+  three-finger taps to undo and redo, and hold to open the menu.
+- **Notifications**: emails for mentions, people joining and access changes,
+  and a weekly digest of what others changed on your boards.
+- **Plans**: Free, Pro and Team, billed through Polar.
+- **Accounts and privacy**: email and password, Google or GitHub, usernames,
+  email verification, password recovery by email link, and sessions that can be
+  ended everywhere at once. Data & Privacy shows storage used, exports
+  everything, and holds the opt-in usage analytics switch. Deleting an account
+  has a 7-day grace period.
 
 ## How it fits together
 
@@ -41,20 +72,23 @@ flowchart LR
     SY --> PG
     GW --> R2[("Cloudflare R2<br/>images")]
     GW --> RS["Resend<br/>email"]
+    GW --> AI["Anthropic<br/>AI diagrams"]
+    GW --> PO["Polar<br/>billing"]
 ```
 
-| Part                     | What it does                                                                                                 |
-| ------------------------ | ------------------------------------------------------------------------------------------------------------ |
-| `apps/web`               | Marketing site, sign-in and sign-up pages, password recovery, invites, and the workspace and sharing APIs.   |
-| `apps/editor`            | The canvas application. Runs on its own origin and holds only short-lived, board-scoped tokens.              |
-| `services/api-gateway`   | All authentication (accounts, sessions, OAuth, email verification, password reset), boards, images, avatars. |
-| `services/sync-server`   | Real-time document sync and persistence over WebSocket, with live permission checks.                         |
-| `packages/canvas-engine` | Rendering, geometry, hit-testing and the board document model. No React, no DOM coupling.                    |
-| `packages/db`            | Drizzle schema, migrations, shared data access, and maintenance scripts.                                     |
-| `packages/ui`            | Shared design system components.                                                                             |
-| `packages/types`         | Shared TypeScript types.                                                                                     |
-| `packages/config`        | Shared ESLint, TypeScript and Prettier configuration.                                                        |
-| `apps/e2e`               | Playwright end-to-end tests.                                                                                 |
+| Part                     | What it does                                                                                                                                  |
+| ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/web`               | Website, pricing and upgrade pages, legal pages, sign-in and sign-up, password recovery, invites, and the remaining workspace and board APIs. |
+| `apps/editor`            | The canvas application. Runs on its own origin and holds only short-lived, board-scoped tokens.                                               |
+| `services/api-gateway`   | Authentication, boards, workspaces, images, notifications and emails, AI diagrams, link previews, embeds and billing.                         |
+| `services/sync-server`   | Real-time document sync and persistence over WebSocket, with live permission checks. Redis is optional, for running more than one instance.   |
+| `packages/canvas-engine` | Rendering, geometry, hit-testing, arrow routing and the board document model. No React, no DOM coupling.                                      |
+| `packages/db`            | Drizzle schema, migrations, shared data access, and maintenance scripts.                                                                      |
+| `packages/ui`            | Shared design system components.                                                                                                              |
+| `packages/types`         | Shared TypeScript types, including the plan limits and prices.                                                                                |
+| `packages/config`        | Shared ESLint, TypeScript and Prettier configuration.                                                                                         |
+| `apps/e2e`               | Playwright end-to-end tests.                                                                                                                  |
+| `infra/scaling`          | A local lab for running the sync server as several instances behind a load balancer.                                                          |
 
 **Stack:** TypeScript throughout · Next.js 15 · React 18 · Vite · NestJS 10 ·
 Hocuspocus and Yjs · Drizzle ORM · PostgreSQL · Tailwind CSS 4 · Turborepo and
@@ -91,8 +125,9 @@ cp services/sync-server/.env.example services/sync-server/.env
   files.
 - Put the **same `AUTH_SECRET`** (at least 32 characters) in the web, gateway
   and sync-server files. Generate one with `openssl rand -base64 32`.
-- Everything else has a working local default. Email, Google/GitHub sign-in and
-  image uploads are optional locally; each example explains what it needs.
+- Everything else has a working local default. Email, Google/GitHub sign-in,
+  image uploads, AI diagrams, billing and usage analytics are optional locally;
+  each example explains what it needs.
 
 ### 3. Create the database tables
 
@@ -134,8 +169,13 @@ pnpm --filter @canvasflow/db db:migrate    # apply migrations
 pnpm --filter @canvasflow/db db:studio     # browse the data
 ```
 
-Expired and spent rows (verification links, reset links, sign-in failures) are
-pruned nightly by `.github/workflows/prune-verification-tokens.yml`.
+Scheduled jobs in `.github/workflows`:
+
+- `prune-verification-tokens.yml` removes expired and spent rows (verification
+  links, reset links, sign-in failures) every night.
+- `purge-deleted-accounts.yml` erases accounts whose 7-day grace period is over,
+  every night.
+- `weekly-digest.yml` sends the weekly digest email on Mondays.
 
 ### End-to-end checks
 
@@ -202,13 +242,16 @@ forwarding. Results are written to `scripts/metrics/scaling/results/`.
 
 ## Deployment
 
-| Part                     | Hosted on                            |
-| ------------------------ | ------------------------------------ |
-| Web app and editor       | Vercel, deployed on merge to `main`  |
-| API gateway, sync server | Fly.io (Singapore), deployed by hand |
-| Database                 | Neon Postgres                        |
-| DNS, edge proxy, images  | Cloudflare (proxy, rate limits, R2)  |
-| Email                    | Resend                               |
+| Part                     | Hosted on                                          |
+| ------------------------ | -------------------------------------------------- |
+| Web app and editor       | Vercel, deployed on merge to `main`                |
+| API gateway, sync server | Fly.io (Singapore), deployed by hand               |
+| Database                 | Neon Postgres                                      |
+| DNS, edge proxy, images  | Cloudflare (proxy, rate limits, R2)                |
+| Email                    | Resend                                             |
+| AI diagrams              | Anthropic                                          |
+| Payments                 | Polar                                              |
+| Analytics                | Vercel (website), PostHog EU (opt-in editor usage) |
 
 Database migrations run by hand before a gateway deploy, and the gateway is
 deployed before merging any change the web app or editor depends on. The Fly
