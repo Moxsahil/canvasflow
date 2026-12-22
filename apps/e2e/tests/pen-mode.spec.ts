@@ -173,7 +173,11 @@ const camera = (page: Page) =>
 /** Past the moment after a pen stroke when any touch is taken for the hand holding it. */
 const PEN_GRACE = 500;
 
-const shapeCount = (page: Page) => page.getByLabel('Shapes', { exact: true });
+/**
+ * The stats panel's shape count. Asked for as the status it is, since the
+ * toolbar's Shapes button carries the same name.
+ */
+const shapeCount = (page: Page) => page.getByRole('status', { name: 'Shapes', exact: true });
 
 /** How long a press has to be held still to open the board's menu. */
 const HOLD = 500;
