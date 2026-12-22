@@ -1,3 +1,5 @@
+import type { Rect } from '../math.js';
+import { shapeBounds } from '../shapes/bounds.js';
 import { isFrame, type FrameShape, type Shape } from '../shapes/shape.js';
 import { clearCanvas } from '../utils/canvas.js';
 import { createRoughCanvas } from '../utils/rough.js';
@@ -40,6 +42,56 @@ export interface StaticSceneOptions extends SceneShapeContext {
    * to lay the background down itself (or not, for a transparent image).
    */
   readonly backgroundColor?: string | null;
+  /**
+   * Paint only what is on screen, give or take a margin. For the live board,
+   * where most of a large drawing is out of sight and painting it all again
+   * for every step of a pan is what makes the pan stutter. An export paints
+   * everything it was asked to.
+   */
+  readonly cull?: boolean;
+  /**
+   * Repaint only this part of the canvas, in screen pixels, leaving the rest
+   * as it is: the strip a pan has just brought into view, the rest having
+   * been moved across already. Cleared, clipped to and culled to.
+   */
+  readonly region?: Rect;
+}
+
+/**
+ * How far past the screen's edge a shape still counts as on it, in screen
+ * pixels: enough for what is drawn outside a shape's bounds — a thick
+ * stroke's edge, an arrowhead, a frame's name over its top, a note's shadow.
+ */
+const CULL_MARGIN_PX = 120;
+
+/**
+ * Bounds worked out already, by shape. A shape is never changed in place —
+ * an edit makes a new one — so a pan or zoom over a still board measures
+ * nothing again.
+ */
+const boundsByShape = new WeakMap<Shape, Rect>();
+
+function cachedBounds(shape: Shape): Rect {
+  let bounds = boundsByShape.get(shape);
+  if (!bounds) {
+    bounds = shapeBounds(shape);
+    boundsByShape.set(shape, bounds);
+  }
+  return bounds;
+}
+
+/** Whether a shape's bounds reach into the board area being painted. */
+function inView(shape: Shape, view: Rect): boolean {
+  const b = cachedBounds(shape);
+  // A shape whose bounds are not numbers is painted, as it always was,
+  // rather than vanishing on a guess.
+  if (![b.x, b.y, b.width, b.height].every(Number.isFinite)) return true;
+  return (
+    b.x <= view.x + view.width &&
+    b.x + b.width >= view.x &&
+    b.y <= view.y + view.height &&
+    b.y + b.height >= view.y
+  );
 }
 
 /**
@@ -71,13 +123,26 @@ export function renderStaticScene(
   // every export draw through here.
   const shapes = visibleShapes(opts.shapes);
 
-  clearCanvas(ctx, width, height);
+  const region = opts.region;
+  if (region) {
+    ctx.clearRect(region.x, region.y, region.width, region.height);
+  } else {
+    clearCanvas(ctx, width, height);
+  }
+
+  ctx.save();
+  if (region) {
+    ctx.beginPath();
+    ctx.rect(region.x, region.y, region.width, region.height);
+    ctx.clip();
+  }
 
   // Before the camera transform, so it covers the canvas rather than a
   // camera-sized rectangle somewhere in world space.
   if (backgroundColor) {
     ctx.fillStyle = backgroundColor;
-    ctx.fillRect(0, 0, width, height);
+    if (region) ctx.fillRect(region.x, region.y, region.width, region.height);
+    else ctx.fillRect(0, 0, width, height);
   }
 
   ctx.save();
@@ -97,9 +162,24 @@ export function renderStaticScene(
     if (isFrame(shape)) frames.set(shape.id, shape);
   }
 
+  // The part of the board being painted, in board units, widened by the
+  // margin: the screen, or just the region asked for.
+  const margin = CULL_MARGIN_PX / zoom;
+  const painted = region ?? { x: 0, y: 0, width, height };
+  const view: Rect | null =
+    (opts.cull || region) && camera
+      ? {
+          x: camera.x + painted.x / zoom - margin,
+          y: camera.y + painted.y / zoom - margin,
+          width: painted.width / zoom + margin * 2,
+          height: painted.height / zoom + margin * 2,
+        }
+      : null;
+
   drawMindMapBranches(ctx, shapes, darkMode ?? false);
 
   for (const shape of shapes) {
+    if (view && !inView(shape, view)) continue;
     // A member is cropped at its frame's edge — the thing that makes a frame a
     // frame rather than a drawn rectangle. Clipping per shape rather than
     // grouping members under one clip keeps the document's z-order the only
@@ -137,8 +217,11 @@ export function renderStaticScene(
   // paint over the name of the frame holding it.
   for (const frame of frames.values()) {
     if (editingFrameIds?.has(frame.id)) continue;
+    if (view && !inView(frame, view)) continue;
     drawFrameLabel(ctx, frame, zoom, darkMode ?? false);
   }
 
+  ctx.restore();
+  // The region's clip.
   ctx.restore();
 }

@@ -1,13 +1,13 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import {
   renderInteractiveScene,
-  setupCanvas,
   type BindingHint,
   type Rect,
   type Shape,
   type SnapGuide,
 } from '@canvasflow/canvas-engine';
 import type { Camera } from '../../machine/tool-machine.types';
+import { canvasSurface, type CanvasSurface } from './canvas-surface';
 
 interface UseInteractiveRenderOptions {
   width: number;
@@ -62,11 +62,14 @@ export function useInteractiveRender(
     fontRevision,
   } = options;
 
+  const surface = useRef<CanvasSurface | null>(null);
+
   useEffect(() => {
     const canvas = canvasRef.current;
     if (!canvas || width === 0 || height === 0) return;
 
-    const ctx = setupCanvas(canvas, { width, height, devicePixelRatio });
+    const { ctx } = canvasSurface(surface, canvas, width, height, devicePixelRatio);
+    ctx.save();
     renderInteractiveScene(ctx, canvas, {
       width,
       height,
@@ -84,6 +87,7 @@ export function useInteractiveRender(
       handleSize,
       selectionColor,
     });
+    ctx.restore();
   }, [
     canvasRef,
     width,
