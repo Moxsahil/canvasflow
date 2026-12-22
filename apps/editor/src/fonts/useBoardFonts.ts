@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { forgetTextLayouts, type Shape } from '@canvasflow/canvas-engine';
+import { DEFAULT_FONT_FAMILY, forgetTextLayouts, type Shape } from '@canvasflow/canvas-engine';
 import './web-fonts';
 
 /**
@@ -31,6 +31,12 @@ export function useBoardFonts(shapes: readonly Shape[]): number {
     const fonts = typeof document !== 'undefined' ? document.fonts : undefined;
     if (!fonts) return;
     const asked = askedRef.current;
+    // Asked for whatever the board holds: arrow labels and words in shapes
+    // are set in it without naming it.
+    if (!asked.has(DEFAULT_FONT_FAMILY)) {
+      asked.add(DEFAULT_FONT_FAMILY);
+      void fonts.load(`16px ${DEFAULT_FONT_FAMILY}`).catch(() => {});
+    }
     for (const shape of shapes) {
       const stack = 'fontFamily' in shape ? shape.fontFamily : undefined;
       if (typeof stack !== 'string' || asked.has(stack)) continue;

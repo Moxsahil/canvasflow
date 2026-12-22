@@ -23,6 +23,7 @@ import { createEmbed, resolveEmbed } from '../shapes/embed.js';
 import { createNote } from '../shapes/note.js';
 import { createTopic, readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { readLink } from '../shapes/link.js';
+import { currentFontFamily } from '../shapes/text.js';
 import type { Shape } from '../shapes/shape.js';
 
 /**
@@ -74,6 +75,11 @@ function finite(value: unknown): number | undefined {
 
 function text(value: unknown): string | undefined {
   return typeof value === 'string' ? value : undefined;
+}
+
+/** A font stack, as it is drawn today. */
+function fontStack(value: unknown): string | undefined {
+  return typeof value === 'string' ? currentFontFamily(value) : undefined;
 }
 
 function oneOf<const T extends readonly string[]>(
@@ -200,7 +206,7 @@ function rebuildShape(
       const words = {
         label: text(candidate.label),
         fontSize: finite(candidate.fontSize),
-        fontFamily: text(candidate.fontFamily),
+        fontFamily: fontStack(candidate.fontFamily),
         textAlign: oneOf(candidate.textAlign, TEXT_ALIGNS),
         textColor: text(candidate.textColor),
       };
@@ -253,7 +259,7 @@ function rebuildShape(
         ...common,
         text: value,
         fontSize: finite(candidate.fontSize),
-        fontFamily: text(candidate.fontFamily),
+        fontFamily: fontStack(candidate.fontFamily),
         textAlign: oneOf(candidate.textAlign, TEXT_ALIGNS),
       });
     }
@@ -270,7 +276,7 @@ function rebuildShape(
         ...common,
         text: value,
         fontSize: finite(candidate.fontSize),
-        fontFamily: text(candidate.fontFamily),
+        fontFamily: fontStack(candidate.fontFamily),
         parentId: parentId || null,
         side: candidate.side === 'left' ? 'left' : 'right',
         order: finite(candidate.order),
@@ -294,7 +300,7 @@ function rebuildShape(
         height,
         text: value,
         fontSize: fontSize !== undefined && fontSize > 0 ? fontSize : undefined,
-        fontFamily: text(candidate.fontFamily),
+        fontFamily: fontStack(candidate.fontFamily),
         textAlign: oneOf(candidate.textAlign, TEXT_ALIGNS),
         author: text(candidate.author),
       });

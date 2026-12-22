@@ -8,6 +8,8 @@ import { useT } from '../i18n';
 import { MENU_ITEMS } from '../menu';
 import { LOGO_PATH } from '../ui/CornerMark';
 import { HelpArrow, MenuArrow } from './arrows';
+// The board's hand-drawn font, which the welcome's words are written in.
+import '../fonts/excalifont.css';
 import './welcome.css';
 
 export interface WelcomeScreenProps {

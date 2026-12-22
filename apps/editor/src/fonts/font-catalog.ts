@@ -41,10 +41,11 @@ function served(name: string, category: FontCategory): FontChoice {
 /**
  * Every font the Font row offers.
  *
- * The first three are the stacks shapes have always been written with, kept
- * exactly as they were so a board drawn before the list grew still finds its
- * fonts in it. The fonts named first in those stacks are deliberately not
- * served here: loading them would change how every existing board reads.
+ * The first three are the editor's own. Hand-drawn is Excalifont, served
+ * from the editor itself; words stored in the font it named before are read
+ * as it. Normal and Code are the stacks shapes have always been written with,
+ * kept exactly as they were, and the fonts they name first are deliberately
+ * not served: loading them would change how every existing board reads.
  *
  * The rest are served from the editor itself (see `web-fonts.ts`) rather than
  * left to whatever is installed, so everyone on a board sees the same letters.
