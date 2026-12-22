@@ -8,6 +8,7 @@ import {
   type ArrowType,
   type Edges,
   type FillStyle,
+  type GeoKind,
   type MindMapLayout,
   type MindMapLines,
   type TopicLook,
@@ -114,6 +115,8 @@ export interface ItemStyle {
   readonly noteTextAlign: 'left' | 'center' | 'right';
   // a shape's own words: their colour, or null to take the stroke's
   readonly textColor: string | null;
+  // the outline the shapes tool draws: the one last picked from its grid
+  readonly geo: GeoKind;
 }
 
 /** strokeColor matches the first swatch in the panel, so it opens with a selection. */
@@ -142,6 +145,7 @@ export const DEFAULT_ITEM_STYLE: ItemStyle = {
   noteFontSize: 28,
   noteTextAlign: 'center',
   textColor: null,
+  geo: 'triangle',
 };
 
 export interface ToolMachineContext {

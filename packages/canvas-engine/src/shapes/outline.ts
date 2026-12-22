@@ -1,5 +1,6 @@
 import type { Segment, Vec2 } from '../geometry/segment.js';
 import { diamondPoints } from './diamond.js';
+import { geoPoints } from './geo-geometry.js';
 import { shapeBox, toShapeFrame } from './bounds.js';
 import { rectCentre, rotatePoint, shapeAngle } from './rotation.js';
 import { isPathALoop } from '../utils/simplify.js';
@@ -55,6 +56,8 @@ function uprightOutlineSegments(shape: Shape): Segment[] {
     }
     case 'diamond':
       return polylineSegments(diamondPoints(shape) as Vec2[], true);
+    case 'geo':
+      return polylineSegments(geoPoints(shape), true);
     case 'ellipse': {
       const cx = shape.x + shape.width / 2;
       const cy = shape.y + shape.height / 2;
@@ -173,6 +176,10 @@ function uprightExactOutline(shape: Shape): Vec2[] | null {
       const points = diamondPoints(shape) as Vec2[];
       return shape.edges === 'round' ? roundedPolygon(points, polygonCornerCut) : points;
     }
+    case 'geo': {
+      const points = geoPoints(shape);
+      return shape.edges === 'round' ? roundedPolygon(points, polygonCornerCut) : points;
+    }
     case 'ellipse': {
       const cx = shape.x + shape.width / 2;
       const cy = shape.y + shape.height / 2;
@@ -237,6 +244,7 @@ export function shapeHasSolidInterior(shape: Shape): boolean {
     case 'rectangle':
     case 'ellipse':
     case 'diamond':
+    case 'geo':
       return shape.fillColor !== null;
     case 'line':
     case 'freehand':
@@ -280,6 +288,10 @@ function uprightContainsPoint(shape: Shape, x: number, y: number): boolean {
 
   if (shape.kind === 'diamond') {
     return polygonContains(diamondPoints(shape) as Vec2[], x, y);
+  }
+
+  if (shape.kind === 'geo') {
+    return polygonContains(geoPoints(shape), x, y);
   }
 
   return polygonContains(absolutePoints(shape), x, y);

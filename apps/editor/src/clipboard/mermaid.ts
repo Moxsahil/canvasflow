@@ -7,6 +7,7 @@ import {
   isEllipse,
   isEmbed,
   isFrame,
+  isGeo,
   isImage,
   isNote,
   isRectangle,
@@ -16,15 +17,16 @@ import {
   type ArrowShape,
   type DiamondShape,
   type EllipseShape,
+  type GeoShape,
   type RectangleShape,
   type Shape,
 } from '@canvasflow/canvas-engine';
 
 /** The shapes a flowchart's nodes are drawn from. */
-type Box = RectangleShape | EllipseShape | DiamondShape;
+type Box = RectangleShape | EllipseShape | DiamondShape | GeoShape;
 
 function isBox(shape: Shape): shape is Box {
-  return isRectangle(shape) || isEllipse(shape) || isDiamond(shape);
+  return isRectangle(shape) || isEllipse(shape) || isDiamond(shape) || isGeo(shape);
 }
 
 /**
@@ -143,6 +145,7 @@ function nodeLine(id: string, shape: Shape, words: string): string {
     const label = quoted(words);
     if (shape.kind === 'ellipse') return `${id}((${label}))`;
     if (shape.kind === 'diamond') return `${id}{${label}}`;
+    // A geo outline as a box until each has its own Mermaid form.
     return shape.edges === 'round' ? `${id}(${label})` : `${id}[${label}]`;
   }
   if (isText(shape) || isNote(shape)) return `${id}[${quoted(shape.text)}]`;

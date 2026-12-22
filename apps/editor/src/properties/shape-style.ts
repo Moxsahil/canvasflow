@@ -1,6 +1,7 @@
 import {
   isArrow,
   isFreehand,
+  isGeo,
   isNote,
   isText,
   isTextContainer,
@@ -62,5 +63,6 @@ export function itemStyleFromShape(shape: Shape, fallback: ItemStyle): ItemStyle
     noteFontSize: isNote(shape) ? shape.fontSize : fallback.noteFontSize,
     noteTextAlign: isNote(shape) ? shape.textAlign : fallback.noteTextAlign,
     textColor: isTextContainer(shape) ? (shape.textColor ?? null) : fallback.textColor,
+    geo: isGeo(shape) ? shape.geo : fallback.geo,
   };
 }

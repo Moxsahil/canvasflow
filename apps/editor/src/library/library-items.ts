@@ -18,6 +18,7 @@ import {
 } from '@canvasflow/canvas-engine';
 import { withFrameMembers } from '../frames/frame-ops';
 import { t, type TranslationKey, type WordKey } from '../i18n';
+import { shapeNameKey } from '../tools/geo-shapes';
 
 /** The gateway's limit on a name. */
 export const LIBRARY_NAME_MAX = 80;
@@ -34,6 +35,7 @@ const KIND_NAMES: Readonly<Record<Shape['kind'], TranslationKey>> = {
   rectangle: 'shapes.rectangle',
   ellipse: 'shapes.ellipse',
   diamond: 'shapes.diamond',
+  geo: 'shapes.geo',
   line: 'shapes.line',
   arrow: 'shapes.arrow',
   freehand: 'shapes.freehand',
@@ -51,6 +53,7 @@ const KIND_COUNTS: Readonly<Record<Shape['kind'], WordKey>> = {
   rectangle: 'library.count.rectangle',
   ellipse: 'library.count.ellipse',
   diamond: 'library.count.diamond',
+  geo: 'library.count.geo',
   line: 'library.count.line',
   arrow: 'library.count.arrow',
   freehand: 'library.count.freehand',
@@ -129,7 +132,7 @@ export function libraryItemName(shapes: readonly Shape[]): string {
   const worded = wordedItemName(shapes);
   if (worded !== null) return worded;
 
-  if (shapes.length === 1) return t(KIND_NAMES[shapes[0]!.kind]);
+  if (shapes.length === 1) return t(shapeNameKey(shapes[0]!, KIND_NAMES));
   const kinds = new Set(shapes.map((shape) => shape.kind));
   if (kinds.size === 1 && shapes[0]) {
     return t(KIND_COUNTS[shapes[0].kind], { count: shapes.length });

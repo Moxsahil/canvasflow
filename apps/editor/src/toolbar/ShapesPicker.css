@@ -1,0 +1,112 @@
+/*
+ * The shapes tool's slot and the grid it opens.
+ *
+ * The slot is built from the tool buttons' tokens so it reads as one more of
+ * them; the grid's cells are tool buttons too, laid seven to a row.
+ */
+
+.cf-shapes-picker__trigger {
+  position: relative;
+  box-sizing: border-box;
+  width: var(--default-button-size);
+  height: var(--default-button-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-md);
+  background: none;
+  color: var(--icon-fill-color);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 100ms ease;
+}
+
+.cf-shapes-picker__trigger svg {
+  width: var(--default-icon-size);
+  height: var(--default-icon-size);
+}
+
+.cf-shapes-picker__trigger:hover,
+.cf-shapes-picker__trigger[data-open] {
+  background-color: var(--button-hover-bg);
+}
+
+.cf-shapes-picker__trigger:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-highlight-color);
+}
+
+.cf-shapes-picker__trigger[data-active] {
+  background-color: var(--color-surface-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+/* A small filled corner, bottom right: the mark a slot with more behind it
+   carries in most drawing tools. Drawn in the icon's own colour. */
+.cf-shapes-picker__more {
+  position: absolute;
+  right: 3px;
+  bottom: 3px;
+  width: 0;
+  height: 0;
+  border-style: solid;
+  border-width: 0 0 4px 4px;
+  border-color: transparent transparent currentColor transparent;
+  opacity: 0.7;
+}
+
+.cf-shapes-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(7, var(--default-button-size));
+  gap: 0.25rem;
+}
+
+.cf-shapes-picker__item {
+  box-sizing: border-box;
+  width: var(--default-button-size);
+  height: var(--default-button-size);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 0;
+  border: 1px solid transparent;
+  border-radius: var(--border-radius-md);
+  background: none;
+  color: var(--icon-fill-color);
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  transition: background-color 100ms ease;
+}
+
+.cf-shapes-picker__item svg {
+  width: var(--default-icon-size);
+  height: var(--default-icon-size);
+}
+
+.cf-shapes-picker__item:hover {
+  background-color: var(--button-hover-bg);
+}
+
+.cf-shapes-picker__item:focus-visible {
+  outline: none;
+  box-shadow: 0 0 0 2px var(--focus-highlight-color);
+}
+
+.cf-shapes-picker__item[data-active] {
+  background-color: var(--color-surface-primary-container);
+  color: var(--color-on-primary-container);
+}
+
+/* The name of the outline under the pointer, or of the one picked: a grid of
+   icons says nothing to someone who does not know a trapezoid on sight. */
+.cf-shapes-picker__name {
+  margin: 0;
+  padding: 0.125rem 0.375rem 0.25rem;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  color: var(--keybinding-color);
+  white-space: nowrap;
+}

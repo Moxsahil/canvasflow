@@ -1,10 +1,12 @@
 import type { Rect } from '../math.js';
 import { measureTextWidth, registerTextLayoutCache } from '../utils/text-measure.js';
+import { geoTextBox } from './geo-geometry.js';
 import { shapeScale, type ShapeText, type TextContainerShape } from './shape.js';
 import { DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE } from './text.js';
 
 /**
- * Words written inside a box, an ellipse or a diamond — see `ShapeText`.
+ * Words written inside a box, an ellipse, a diamond or a geo outline — see
+ * `ShapeText`.
  *
  * One layout, shared by the canvas renderer, the SVG exporter, the text
  * overlay and search, so the words drawn, the words exported and the words
@@ -132,9 +134,22 @@ function boxOf(shape: TextContainerShape): Rect {
  * sides, half its width by half its height.
  */
 export function shapeTextArea(shape: TextContainerShape): Rect {
-  const box = boxOf(shape);
-  const fraction = shape.kind === 'ellipse' ? Math.SQRT1_2 : shape.kind === 'diamond' ? 0.5 : 1;
   const pad = SHAPE_TEXT_PADDING * shapeScale(shape);
+  // A geo outline says where in its box its words go, which is seldom the
+  // middle: the lower half of a triangle, the shaft of an arrow.
+  if (shape.kind === 'geo') {
+    const room = geoTextBox(shape);
+    const width = Math.max(0, room.width - pad * 2);
+    const height = Math.max(0, room.height - pad * 2);
+    return {
+      x: room.x + (room.width - width) / 2,
+      y: room.y + (room.height - height) / 2,
+      width,
+      height,
+    };
+  }
+  const box = boxOf(shape);
+  const fraction = boxFraction(shape);
   const width = Math.max(0, box.width * fraction - pad * 2);
   const height = Math.max(0, box.height * fraction - pad * 2);
   return {
@@ -145,10 +160,36 @@ export function shapeTextArea(shape: TextContainerShape): Rect {
   };
 }
 
-/** The other way round: the size of shape whose text area is this size. */
-function shapeSizeFor(shape: TextContainerShape, area: number): number {
-  const fraction = shape.kind === 'ellipse' ? Math.SQRT1_2 : shape.kind === 'diamond' ? 0.5 : 1;
-  return (area + SHAPE_TEXT_PADDING * shapeScale(shape) * 2) / fraction;
+/** The share of a box, each way, that a rectangle, an ellipse or a diamond gives its words. */
+function boxFraction(shape: TextContainerShape): number {
+  return shape.kind === 'ellipse' ? Math.SQRT1_2 : shape.kind === 'diamond' ? 0.5 : 1;
+}
+
+/** Rounds of `shapeSizeFor` a geo outline gets to settle: plenty for outlines this simple. */
+const GEO_FIT_ROUNDS = 6;
+
+/**
+ * The other way round: the width (or the height) of shape whose text area is
+ * `area` across (or tall).
+ *
+ * For a geo outline, whose room for words is not one share of its box — a
+ * parallelogram's lean stops growing once it is wide enough — found by
+ * growing the box in proportion to how much room is still missing, until it
+ * is there.
+ */
+function shapeSizeFor(shape: TextContainerShape, area: number, axis: 'width' | 'height'): number {
+  const padded = area + SHAPE_TEXT_PADDING * shapeScale(shape) * 2;
+  if (shape.kind !== 'geo') return padded / boxFraction(shape);
+
+  const box = boxOf(shape);
+  let size = box[axis];
+  for (let round = 0; round < GEO_FIT_ROUNDS; round++) {
+    const room = geoTextBox({ ...shape, ...box, [axis]: size })[axis];
+    if (room >= padded - 0.01) break;
+    // A box with no room at all yet is grown by what is missing outright.
+    size = room > 0 ? size * (padded / room) : size + padded;
+  }
+  return size;
 }
 
 // Wrapping measures every word of every label on every paint, and the answers
@@ -263,6 +304,13 @@ export function shapeTextLayout(
  * Grown from its top-left, which stays where it is.
  */
 export function fitShapeToText<T extends TextContainerShape>(shape: T): T {
+  const fitted = fitOnce(shape);
+  // A geo outline's room for words can move as it grows — a parallelogram
+  // taller leans further in — so it is looked at once more, grown to fit.
+  return fitted.kind === 'geo' && fitted !== shape ? fitOnce(fitted) : fitted;
+}
+
+function fitOnce<T extends TextContainerShape>(shape: T): T {
   const text = shapeTextOf(shape);
   if (text.trim() === '') return shape;
 
@@ -273,12 +321,14 @@ export function fitShapeToText<T extends TextContainerShape>(shape: T): T {
   let width = box.width;
   const widestWord = Math.max(...text.split(/\s+/).map((word) => measureTextWidth(word, font)));
   const wordRoom = Math.min(widestWord, MAX_WORD_WIDTH * shapeScale(shape));
-  if (shapeTextArea(shape).width < wordRoom) width = Math.ceil(shapeSizeFor(shape, wordRoom));
+  if (shapeTextArea(shape).width < wordRoom) {
+    width = Math.ceil(shapeSizeFor(shape, wordRoom, 'width'));
+  }
 
   const widened = width === box.width ? shape : { ...shape, x: box.x, width };
   const layout = shapeTextLayout(widened);
   if (!layout) return widened;
-  const height = Math.ceil(shapeSizeFor(widened, layout.height));
+  const height = Math.ceil(shapeSizeFor(widened, layout.height, 'height'));
   if (height <= box.height) return widened;
   return { ...widened, y: box.y, height };
 }

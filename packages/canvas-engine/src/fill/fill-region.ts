@@ -19,7 +19,8 @@ import { isPathALoop, simplifyPoints } from '../utils/simplify.js';
  * exports and undoes like any other.
  *
  * The OWNER is the topmost closed, visible shape containing the click: a
- * rectangle, diamond, ellipse, frame, closed line or looped freehand stroke.
+ * rectangle, diamond, ellipse, geo outline, frame, closed line or looped
+ * freehand stroke.
  * It is not the fill's boundary as such. It anchors the common case — only
  * outlines near its bounds are considered — and the editor takes the fill's
  * frame from it. With no owner (an area formed by open lines, or by a line
@@ -442,6 +443,7 @@ function paintsFillColor(shape: Shape): boolean {
     case 'rectangle':
     case 'ellipse':
     case 'diamond':
+    case 'geo':
     case 'frame':
     case 'line':
       return true;
@@ -468,6 +470,7 @@ function closedRing(shape: Shape, byFill = false): Vec2[] | null {
     case 'rectangle':
     case 'diamond':
     case 'ellipse':
+    case 'geo':
       return shapeExactOutline(shape);
     case 'frame': {
       const b = shapeBounds(shape);
@@ -499,6 +502,7 @@ const BOUNDARY_KINDS = new Set<Shape['kind']>([
   'rectangle',
   'diamond',
   'ellipse',
+  'geo',
   'frame',
   'line',
   'freehand',

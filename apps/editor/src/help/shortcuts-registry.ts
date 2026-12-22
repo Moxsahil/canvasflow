@@ -26,6 +26,7 @@ export const SHORTCUTS: ShortcutCategory[] = [
       { keys: 'r', descriptionKey: 'shortcuts.rectangle' },
       { keys: 'c', descriptionKey: 'shortcuts.ellipse' },
       { keys: 'd', descriptionKey: 'shortcuts.diamond' },
+      { keys: 'g', descriptionKey: 'shortcuts.shapes' },
       { keys: 'l', descriptionKey: 'shortcuts.line' },
       { keys: 'a', descriptionKey: 'shortcuts.arrow' },
       { keys: 'p', descriptionKey: 'shortcuts.freehand' },

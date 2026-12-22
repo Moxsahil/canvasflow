@@ -2,6 +2,7 @@ import type { Point, Rect } from '../math.js';
 import { arrowBounds } from './arrow.js';
 import { diamondBounds } from './diamond.js';
 import { ellipseBounds } from './ellipse.js';
+import { geoBounds } from './geo.js';
 import { frameBounds } from './frame.js';
 import { freehandBounds } from './freehand.js';
 import { bookmarkBounds } from './bookmark.js';
@@ -28,6 +29,8 @@ export function shapeBox(shape: Shape): Rect {
       return ellipseBounds(shape);
     case 'diamond':
       return diamondBounds(shape);
+    case 'geo':
+      return geoBounds(shape);
     case 'line':
       return lineBounds(shape);
     case 'arrow':

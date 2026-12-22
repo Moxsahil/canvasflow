@@ -4,7 +4,7 @@ import { readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { DEFAULT_NOTE_FONT_SIZE, DEFAULT_NOTE_SIZE } from '../shapes/note.js';
 import { shapeTextFields } from '../shapes/shape-text.js';
 import { DEFAULT_FONT_FAMILY, currentFontFamily } from '../shapes/text.js';
-import type { ArrowBinding, Shape, ShapeText } from '../shapes/shape.js';
+import { isGeoKind, type ArrowBinding, type Shape, type ShapeText } from '../shapes/shape.js';
 import { DEFAULT_STROKE_COLOR } from '../shapes/style.js';
 import type {
   Arrowhead,
@@ -88,6 +88,15 @@ export function shapeToYMap(shape: Shape): Y.Map<unknown> {
     case 'ellipse':
       map.set('width', shape.width);
       map.set('height', shape.height);
+      writeShapeText(map, shape);
+      break;
+    case 'geo':
+      map.set('geo', shape.geo);
+      map.set('width', shape.width);
+      map.set('height', shape.height);
+      map.set('edges', shape.edges);
+      if (shape.flipX === true) map.set('flipX', true);
+      if (shape.flipY === true) map.set('flipY', true);
       writeShapeText(map, shape);
       break;
     case 'line':
@@ -374,6 +383,24 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
         edges,
         ...readShapeText(map),
       } as Shape);
+    case 'geo': {
+      // An outline this build does not know — one added since — is left
+      // alone, as an unknown kind is: not drawn, and not written over.
+      const geo = map.get('geo');
+      if (!isGeoKind(geo)) return null;
+      return withZ({
+        ...base,
+        kind: 'geo',
+        geo,
+        width: map.get('width') as number,
+        height: map.get('height') as number,
+        edges,
+        // Only `true` mirrors; a flip turned back is written as false.
+        ...(map.get('flipX') === true && { flipX: true }),
+        ...(map.get('flipY') === true && { flipY: true }),
+        ...readShapeText(map),
+      } as Shape);
+    }
     case 'line':
       return withZ({
         ...base,

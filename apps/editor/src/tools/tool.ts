@@ -6,6 +6,7 @@ import {
   RectangleIcon,
   EllipseIcon,
   DiamondIcon,
+  ShapesIcon,
   LineIcon,
   ArrowIcon,
   FreehandIcon,
@@ -29,6 +30,7 @@ export type Tool =
   // | 'circle'
   | 'ellipse'
   | 'diamond'
+  | 'geo'
   | 'line'
   | 'arrow'
   | 'freehand'
@@ -49,6 +51,9 @@ export const TOOL_TO_SHAPE_KIND = {
   // circle: 'circle',
   ellipse: 'ellipse',
   diamond: 'diamond',
+  // Whichever outline was last picked from its grid: they all take the same
+  // style controls, so the kind answers for every one of them.
+  geo: 'geo',
   line: 'line',
   arrow: 'arrow',
   freehand: 'freehand',
@@ -114,6 +119,10 @@ export const TOOLS: readonly ToolMeta[] = [
   },
   { id: 'diamond', labelKey: 'tools.diamond', icon: DiamondIcon, shortcut: 'D', numericKey: '3' },
   { id: 'ellipse', labelKey: 'tools.ellipse', icon: EllipseIcon, shortcut: 'C', numericKey: '4' },
+  // In the row rather than the overflow: a triangle or a block arrow is
+  // reached for while drawing, like the three boxes beside it. Every digit is
+  // taken, so it has a letter only.
+  { id: 'geo', labelKey: 'tools.geo', icon: ShapesIcon, shortcut: 'G', numericKey: null },
   { id: 'arrow', labelKey: 'tools.arrow', icon: ArrowIcon, shortcut: 'A', numericKey: '5' },
   { id: 'line', labelKey: 'tools.line', icon: LineIcon, shortcut: 'L', numericKey: '6' },
   {

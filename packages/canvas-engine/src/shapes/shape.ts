@@ -137,8 +137,57 @@ export interface DiamondShape extends BaseShape, ShapeText {
   readonly edges: Edges;
 }
 
+/**
+ * The outlines a geo shape can take, in the order they are offered. Each is
+ * described once, in `geo-geometry.ts`: its outline, where its words go, and
+ * the proportions it is put down in.
+ */
+export const GEO_KINDS = [
+  'triangle',
+  'right-triangle',
+  'pentagon',
+  'hexagon',
+  'octagon',
+  'star',
+  'cross',
+  'parallelogram',
+  'trapezoid',
+  'chevron',
+  'arrow-right',
+  'arrow-left',
+  'arrow-up',
+  'arrow-down',
+] as const;
+
+export type GeoKind = (typeof GEO_KINDS)[number];
+
+/**
+ * A closed shape whose outline is one of `GEO_KINDS`: a triangle, a star, a
+ * block arrow and the like.
+ *
+ * One kind for all of them, with the outline named in `geo`, rather than a
+ * kind for each: every path a shape goes through — saved, synced, drawn,
+ * exported, pressed, attached to, turned, flipped — asks the one geometry
+ * module about it, so a new outline is a new entry there and nothing else.
+ *
+ * Drawn in its box as a rectangle is, and holds words as a rectangle does.
+ */
+export interface GeoShape extends BaseShape, ShapeText {
+  readonly kind: 'geo';
+  readonly geo: GeoKind;
+  readonly width: number;
+  readonly height: number;
+  readonly edges: Edges;
+  /**
+   * Mirrored within its box, left to right or top to bottom — how a flip
+   * turns a parallelogram or a block arrow the other way. Absent means false.
+   */
+  readonly flipX?: boolean;
+  readonly flipY?: boolean;
+}
+
 /** The shapes that can have words written inside them. */
-export type TextContainerShape = RectangleShape | EllipseShape | DiamondShape;
+export type TextContainerShape = RectangleShape | EllipseShape | DiamondShape | GeoShape;
 
 // --- Linear shapes (defined by points, no closed area) ---
 
@@ -450,6 +499,7 @@ export type Shape =
   | RectangleShape
   | EllipseShape
   | DiamondShape
+  | GeoShape
   | LineShape
   | ArrowShape
   | FreehandShape
@@ -504,9 +554,18 @@ export function isDiamond(s: Shape): s is DiamondShape {
   return s.kind === 'diamond';
 }
 
-/** Whether this shape can hold text of its own: a box, an ellipse or a diamond. */
+export function isGeo(s: Shape): s is GeoShape {
+  return s.kind === 'geo';
+}
+
+/** Whether a value read from storage, a file or another client names an outline this build knows. */
+export function isGeoKind(value: unknown): value is GeoKind {
+  return typeof value === 'string' && (GEO_KINDS as readonly string[]).includes(value);
+}
+
+/** Whether this shape can hold text of its own: a box, an ellipse, a diamond or a geo outline. */
 export function isTextContainer(s: Shape): s is TextContainerShape {
-  return s.kind === 'rectangle' || s.kind === 'ellipse' || s.kind === 'diamond';
+  return s.kind === 'rectangle' || s.kind === 'ellipse' || s.kind === 'diamond' || s.kind === 'geo';
 }
 
 export function isArrow(s: Shape): s is ArrowShape {

@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import type { GeoKind } from '@canvasflow/canvas-engine';
 import { GlassDock, GlassDockGroup, GlassDockItem } from '@/components/ui/glass-dock';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useT } from '../i18n';
+import { GEO_ICONS } from '../tools/geo-shapes';
 import { TOOLS, VIEW_ONLY_TOOLS, type Tool, type ToolMeta } from '../tools/tool';
+import { ShapesPicker } from './ShapesPicker';
 import { ToolButton } from './ToolButton';
 import { ToolOverflow } from './ToolOverflow';
 
@@ -23,7 +26,7 @@ const PHONE_ROW_TOOLS: ReadonlySet<Tool> = new Set<Tool>([
  * use a tray above the toolbar holds them all, to switch between.
  */
 export const PHONE_TOOL_FAMILIES: readonly (readonly Tool[])[] = [
-  ['rectangle', 'diamond', 'ellipse'],
+  ['rectangle', 'diamond', 'ellipse', 'geo'],
   ['arrow', 'line'],
 ];
 
@@ -52,6 +55,7 @@ const PHONE_PRIORITY: readonly Tool[] = [
   'note',
   'ellipse',
   'diamond',
+  'geo',
   'line',
   'image',
   'frame',
@@ -93,7 +97,20 @@ export function phoneRowTools(
   return row;
 }
 
-interface ToolbarProps {
+/** What the shapes tool needs from the board: the outline it draws, and a way to pick another. */
+export interface GeoToolProps {
+  /** The outline the shapes tool draws. */
+  geo: GeoKind;
+  /** Take up the shapes tool with this outline. */
+  onPickGeo: (geo: GeoKind) => void;
+}
+
+/** The shapes tool's slot, drawn as the outline it is set to. */
+function withGeoIcon(meta: ToolMeta, geo: GeoKind): ToolMeta {
+  return meta.id === 'geo' ? { ...meta, icon: GEO_ICONS[geo] } : meta;
+}
+
+interface ToolbarProps extends GeoToolProps {
   activeTool: Tool;
   onToolChange: (tool: Tool) => void;
   /** Viewers keep only the tools that move the view, not the drawing. */
@@ -111,6 +128,8 @@ interface ToolbarProps {
 export function Toolbar({
   activeTool,
   onToolChange,
+  geo,
+  onPickGeo,
   readOnly = false,
   portalContainer = null,
   phoneFitWidth,
@@ -179,7 +198,7 @@ export function Toolbar({
     const family = phoneFamilyOf(meta.id);
     if (!family) return meta;
     const shown = family.includes(activeTool) ? activeTool : (picks[meta.id] ?? meta.id);
-    return TOOLS.find((candidate) => candidate.id === shown) ?? meta;
+    return withGeoIcon(TOOLS.find((candidate) => candidate.id === shown) ?? meta, geo);
   };
 
   return (
@@ -192,6 +211,23 @@ export function Toolbar({
     >
       {rowTools.map((slot) => {
         const meta = slotMeta(slot);
+        if (meta.id === 'geo' && !fitted) {
+          return (
+            <GlassDockItem
+              key={slot.id}
+              id={`tool-${slot.id}`}
+              label={`${t(meta.labelKey)} · ${meta.shortcut}`}
+            >
+              <ShapesPicker
+                geo={geo}
+                active={activeTool === 'geo'}
+                onSelectTool={() => onToolChange('geo')}
+                onPick={onPickGeo}
+                container={portalContainer}
+              />
+            </GlassDockItem>
+          );
+        }
         return (
           <GlassDockItem
             key={slot.id}
@@ -250,9 +286,14 @@ export function Toolbar({
 export function PhoneToolTray({
   activeTool,
   onToolChange,
-}: {
+  geo,
+  onPickGeo,
+  portalContainer = null,
+}: GeoToolProps & {
   activeTool: Tool;
   onToolChange: (tool: Tool) => void;
+  /** Where the shapes grid portals. Outside `.cf-editor` its tokens are empty. */
+  portalContainer?: HTMLElement | null;
 }) {
   const t = useT();
   const family = phoneFamilyOf(activeTool);
@@ -305,12 +346,22 @@ export function PhoneToolTray({
                 id={`tray-${meta.id}`}
                 label={`${t(meta.labelKey)} · ${meta.shortcut}`}
               >
-                <ToolButton
-                  meta={meta}
-                  active={activeTool === meta.id}
-                  group={`${TOOL_GROUP}-tray`}
-                  onSelect={onToolChange}
-                />
+                {meta.id === 'geo' ? (
+                  <ShapesPicker
+                    geo={geo}
+                    active={activeTool === 'geo'}
+                    onSelectTool={() => onToolChange('geo')}
+                    onPick={onPickGeo}
+                    container={portalContainer}
+                  />
+                ) : (
+                  <ToolButton
+                    meta={meta}
+                    active={activeTool === meta.id}
+                    group={`${TOOL_GROUP}-tray`}
+                    onSelect={onToolChange}
+                  />
+                )}
               </GlassDockItem>
             ))}
           </GlassDockGroup>

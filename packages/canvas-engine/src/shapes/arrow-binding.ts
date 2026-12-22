@@ -53,6 +53,7 @@ function strokeOutside(shape: Shape): number {
     case 'rectangle':
     case 'ellipse':
     case 'diamond':
+    case 'geo':
       return strokeWidthOf(shape) / 2;
     default:
       return 0;
@@ -86,6 +87,7 @@ export function canBindTo(shape: Shape): boolean {
     case 'rectangle':
     case 'ellipse':
     case 'diamond':
+    case 'geo':
     case 'image':
     case 'embed':
     case 'bookmark':
@@ -752,6 +754,7 @@ function isObstacle(shape: Shape): boolean {
     case 'rectangle':
     case 'ellipse':
     case 'diamond':
+    case 'geo':
     case 'text':
     case 'image':
     case 'embed':

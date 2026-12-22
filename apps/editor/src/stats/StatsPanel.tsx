@@ -3,6 +3,7 @@ import { X } from 'lucide-react';
 import type { Shape } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { useT, type TranslationKey } from '../i18n';
+import { shapeNameKey } from '../tools/geo-shapes';
 import { ScrubField } from './ScrubField';
 import {
   applyStatsEdit,
@@ -32,6 +33,7 @@ const KIND_NAMES: Record<Shape['kind'], TranslationKey> = {
   rectangle: 'shapes.rectangle',
   ellipse: 'shapes.ellipse',
   diamond: 'shapes.diamond',
+  geo: 'shapes.geo',
   line: 'shapes.line',
   arrow: 'shapes.arrow',
   freehand: 'shapes.freehand',
@@ -151,7 +153,7 @@ export function StatsPanel({
           >
             <span className="px-1.5 font-medium">
               {only
-                ? t(KIND_NAMES[only.kind])
+                ? t(shapeNameKey(only, KIND_NAMES))
                 : t('stats.shapeCount', { count: selectedShapes.length })}
             </span>
             {FIELDS.map((field) => (

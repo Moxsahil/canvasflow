@@ -111,6 +111,7 @@ export function flipShape(shape: Shape, axis: FlipAxis, center: Point): Shape {
     case 'rectangle':
     case 'ellipse':
     case 'diamond':
+    case 'geo':
     case 'text':
     case 'image':
     case 'embed':
@@ -136,7 +137,10 @@ export function flipShape(shape: Shape, axis: FlipAxis, center: Point): Shape {
       const angle = shapeAngle(shape);
       const turn = angle === 0 ? {} : { rotation: normalizeAngle(-angle) };
 
-      if (shape.kind === 'image') {
+      // A geo outline is mirrored in its box as a picture is: most of them
+      // look the same either way round, but a parallelogram, a right
+      // triangle or a block arrow is turned to face the other way.
+      if (shape.kind === 'image' || shape.kind === 'geo') {
         return horizontal
           ? { ...shape, x, y, ...turn, flipX: !shape.flipX }
           : { ...shape, x, y, ...turn, flipY: !shape.flipY };

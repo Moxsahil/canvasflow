@@ -492,7 +492,9 @@ html:not([data-input='keyboard']) :focus-visible:not(input, textarea, select, [c
 
 html:not([data-input='keyboard']) .cf-tool-button__input:focus-visible + .cf-tool-button__icon,
 html:not([data-input='keyboard']) .cf-tool-overflow__trigger:focus-visible,
-html:not([data-input='keyboard']) .cf-tool-overflow__item:focus-visible {
+html:not([data-input='keyboard']) .cf-tool-overflow__item:focus-visible,
+html:not([data-input='keyboard']) .cf-shapes-picker__trigger:focus-visible,
+html:not([data-input='keyboard']) .cf-shapes-picker__item:focus-visible {
   box-shadow: none !important;
 }
 

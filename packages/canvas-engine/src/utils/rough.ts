@@ -6,6 +6,7 @@ import type {
   RectangleShape,
   EllipseShape,
   DiamondShape,
+  GeoShape,
   LineShape,
   ArrowShape,
   FreehandShape,
@@ -17,6 +18,7 @@ import { polygonCornerCut, roundedRectRadius } from '../shapes/corners.js';
 import type { Arrowhead, StrokeStyle } from '../shapes/style.js';
 import { ARROWHEAD_GEOMETRY, circleArrowheadRadius } from '../shapes/style.js';
 import { diamondPoints } from '../shapes/diamond.js';
+import { geoPoints } from '../shapes/geo-geometry.js';
 import { isPathALoop, simplifyPoints } from './simplify.js';
 
 /**
@@ -200,6 +202,14 @@ export function generateDiamondDrawable(rc: RoughDrawableSource, shape: DiamondS
   return rc.generator.polygon(points as Array<[number, number]>, baseOptions(shape));
 }
 
+export function generateGeoDrawable(rc: RoughDrawableSource, shape: GeoShape): Drawable {
+  const points = geoPoints(shape);
+  if (shape.edges === 'round') {
+    return rc.generator.path(roundedPolygonPath(points), baseOptions(shape));
+  }
+  return rc.generator.polygon(points as Array<[number, number]>, baseOptions(shape));
+}
+
 /**
  * A closed shape's outline as one clean pass: the very path the shape is drawn
  * along — its rounded corners, its ellipse — with none of the wobble, for
@@ -223,6 +233,12 @@ export function generateOutlineDrawable(rc: RoughDrawableSource, shape: Shape): 
       );
     case 'diamond': {
       const points = diamondPoints(shape);
+      return shape.edges === 'round'
+        ? rc.generator.path(roundedPolygonPath(points), clean)
+        : rc.generator.polygon(points as Array<[number, number]>, clean);
+    }
+    case 'geo': {
+      const points = geoPoints(shape);
       return shape.edges === 'round'
         ? rc.generator.path(roundedPolygonPath(points), clean)
         : rc.generator.polygon(points as Array<[number, number]>, clean);
@@ -424,10 +440,11 @@ export function traceArrowheadMark(
 /**
  * The cap a straight-edged outline needs. Rough draws each edge as its own line,
  * so flat ends leave a notch at every corner, plain on a thick stroke or close
- * up. Square ends meet exactly at a right angle; a diamond's slanted ones need
- * round. A dash keeps its flat ends, or its gaps would close up.
+ * up. Square ends meet exactly at a right angle; a diamond's slanted ones, and
+ * a geo outline's of every angle, need round. A dash keeps its flat ends, or
+ * its gaps would close up.
  */
-export function outlineCap(shape: RectangleShape | DiamondShape): CanvasLineCap | null {
+export function outlineCap(shape: RectangleShape | DiamondShape | GeoShape): CanvasLineCap | null {
   if (shape.edges === 'round' || shape.strokeStyle !== 'solid') return null;
   return shape.kind === 'rectangle' ? 'square' : 'round';
 }
