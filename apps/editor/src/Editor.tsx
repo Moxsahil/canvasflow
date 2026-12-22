@@ -219,6 +219,9 @@ import {
 } from './notes/note-neighbours';
 import { usePeerTyping, withPeerTyping } from './collab/peer-typing';
 import { ZoomPanel } from './zoom-panel/ZoomPanel';
+import { useBackToContent } from './zoom-panel/back-to-content';
+import { BackToContentButton } from './zoom-panel/BackToContentButton';
+import { zoomPanelLayout } from './zoom-panel/zoom-layout';
 import { PhoneActionRow, PhoneDoneButton } from './zoom-panel/PhoneActionRow';
 import { PhoneBanner, type PhoneBannerMessage } from './ui/PhoneBanner';
 import { PhoneLibrarySheet } from './library/PhoneLibrarySheet';
@@ -512,6 +515,17 @@ const PHONE_HANDLE_SIZE = 16;
 
 /** How long the board takes to slide aside by itself, as for the phone's style panel. */
 const CAMERA_GLIDE_MS = 450;
+
+/** The zoom panel's inset from the board's left edge, and the gap it keeps from the toolbar. */
+const ZOOM_PANEL_INSET = 16;
+const ZOOM_PANEL_GAP = 12;
+
+/**
+ * How wide the board must be for the way back to content to sit in the top
+ * row, centred, clear of the buttons at the top right with faces among them;
+ * narrower, it sits just under that row.
+ */
+const BACK_TO_CONTENT_TOP_ROW_WIDTH = 1100;
 
 /**
  * How tightly a drag follows the pointer, per second. Higher is snappier;
@@ -2657,6 +2671,18 @@ export function Editor({ boardId, local = false }: EditorProps) {
   // button size and when the actions row wraps on the narrowest phones.
   const phoneDockObserver = useRef<ResizeObserver | null>(null);
   const [phoneDockHeight, setPhoneDockHeight] = useState(0);
+  // The desktop dock's width, which the zoom panel beside it folds to keep clear of.
+  const [dockWidth, setDockWidth] = useState<number | null>(null);
+  const dockObserver = useRef<ResizeObserver | null>(null);
+  const measureDock = useCallback((dock: HTMLDivElement | null) => {
+    dockObserver.current?.disconnect();
+    dockObserver.current = null;
+    if (!dock) return;
+    const observer = new ResizeObserver(() => setDockWidth(dock.offsetWidth));
+    observer.observe(dock);
+    dockObserver.current = observer;
+  }, []);
+
   const measurePhoneDock = useCallback((dock: HTMLDivElement | null) => {
     phoneDockObserver.current?.disconnect();
     phoneDockObserver.current = null;
@@ -5223,7 +5249,13 @@ export function Editor({ boardId, local = false }: EditorProps) {
         }
       }
       cancelEmbedPlacement();
+      // Any tool but the selection tool lets the selection go: what comes next
+      // is drawing, pouring, erasing or pointing, never something done to the
+      // shapes picked before. The style panel then shows what the tool will
+      // make, rather than restyling a shape left selected behind it.
+      const letGo = tool !== 'select';
       if (isPickerTool(tool)) {
+        if (letGo) actorRef.send({ type: 'DESELECT' });
         handlePickImage();
         return;
       }
@@ -5233,10 +5265,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
         preferences.set('showComments', true);
       }
       actorRef.send({ type: 'SELECT_TOOL', tool });
-      // The bucket lets the selection go: the panel then sets what it pours,
-      // where a selection kept would have it restyling that shape instead.
-      // The hand only moves the view, so nothing stays picked up behind it.
-      if (tool === 'bucket' || tool === 'hand') actorRef.send({ type: 'DESELECT' });
+      if (letGo) actorRef.send({ type: 'DESELECT' });
     },
     [actorRef, handlePickImage, readOnly, viewMode, preferences, local, cancelEmbedPlacement],
   );
@@ -5591,7 +5620,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
    * than allowed to throw the whole frame off.
    */
   const cameraFraming = useCallback(
-    (target: readonly Shape[]) => {
+    (target: readonly Shape[], fit?: { maxZoom?: number }) => {
       const finite = target.filter((shape) => {
         const b = shapeBounds(shape);
         return [b.x, b.y, b.width, b.height].every(Number.isFinite);
@@ -5604,7 +5633,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
           ? { width: box.width, height: box.height }
           : { width, height };
       if (viewport.width <= 0 || viewport.height <= 0) return null;
-      return fitRectToViewport(rect, viewport);
+      return fitRectToViewport(rect, viewport, fit);
     },
     [width, height],
   );
@@ -5621,6 +5650,40 @@ export function Editor({ boardId, local = false }: EditorProps) {
     const newCamera = cameraFraming(target);
     if (newCamera) actorRef.send({ type: 'SET_CAMERA', camera: newCamera });
   }, [actorRef, shownShapes, selectedIds, cameraFraming]);
+
+  // The way back to what is drawn, offered once all of it has been off the
+  // screen for a moment. Not while words are being typed, which keeps the
+  // view where the typing is.
+  const backToContent = useBackToContent(
+    shownShapes,
+    camera,
+    width,
+    height,
+    textEditingAt !== null || editingTextShapeId !== null,
+  );
+  const { dismiss: dismissBackToContent } = backToContent;
+  /**
+   * Glides back to the board's content: all of it framed, zoomed out as far
+   * as it takes to fit and never further in than it was, or than 100%, so
+   * coming back does not leap in close on a small drawing.
+   */
+  const handleBackToContent = useCallback(() => {
+    dismissBackToContent();
+    const next = cameraFraming(shownShapes, { maxZoom: Math.min(1, cameraRef.current.zoom) });
+    if (next) glideCamera(next);
+  }, [dismissBackToContent, cameraFraming, shownShapes, glideCamera]);
+
+  // Folded to the zoom level alone wherever the whole panel would reach the
+  // toolbar centred beside it: the room is what is left of half the board
+  // once half the toolbar, the panel's own inset and a gap are taken off.
+  const zoomLayout = zoomPanelLayout({
+    room:
+      dockWidth === null
+        ? Number.POSITIVE_INFINITY
+        : (width - dockWidth) / 2 - ZOOM_PANEL_INSET - ZOOM_PANEL_GAP,
+    boardWidth: width,
+    history: !readOnly,
+  });
 
   // --- edits that also move the viewport ------------------------------------
   /**
@@ -7850,6 +7913,15 @@ export function Editor({ boardId, local = false }: EditorProps) {
               />
             )}
 
+            {/* The way back to what is drawn, top centre while all of it is
+                off screen. */}
+            {!chromeHidden && backToContent.shown && (
+              <BackToContentButton
+                onSelect={handleBackToContent}
+                belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+              />
+            )}
+
             {/* Before the chrome it points at, which paints over it where
                 the two meet on a small screen. */}
             {showWelcome && (
@@ -8017,7 +8089,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
             {/* The dock goes with the rest of the chrome. The tools themselves
                 do not — every one keeps its key, see useKeyboardShortcuts. */}
             {!chromeHidden && !phone && (
-              <div className="cf-bottom-dock">
+              <div className="cf-bottom-dock" ref={measureDock}>
                 {/* Over the bar, out of its flow: the dock stays where it is
                     with or without them. */}
                 {showPanningHint && <PanningHint theme={presenceTheme} />}
@@ -8238,6 +8310,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
             {!chromeHidden && !phone && (
               <ZoomPanel
                 zoom={camera.zoom}
+                layout={zoomLayout}
+                onZoomToFit={handleZoomToFit}
                 syncStatus={syncStatus}
                 onZoomIn={handleZoomIn}
                 onZoomOut={handleZoomOut}

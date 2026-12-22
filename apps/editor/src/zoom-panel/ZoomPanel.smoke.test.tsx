@@ -14,6 +14,7 @@ function render(props: Partial<Parameters<typeof ZoomPanel>[0]> = {}) {
         onZoomIn={noop}
         onZoomOut={noop}
         onResetZoom={noop}
+        onZoomToFit={noop}
         {...props}
       />
     </TooltipProvider>,
@@ -61,5 +62,21 @@ describe('ZoomPanel smoke', () => {
     expect(buttonTag(render({ zoom: 5 }), 'Zoom in')).toContain('disabled=""');
     expect(buttonTag(render({ zoom: 1 }), 'Zoom out')).not.toContain('disabled=""');
     expect(buttonTag(render({ zoom: 1 }), 'Zoom in')).not.toContain('disabled=""');
+  });
+
+  it('folds to the zoom level alone where the whole panel would reach the toolbar', () => {
+    const html = render({
+      layout: { kind: 'folded', opens: 'row' },
+      history: { canUndo: true, canRedo: true, onUndo: noop, onRedo: noop },
+    });
+    expect(html).toContain('data-testid="zoom-folded"');
+    expect(html).toContain('aria-expanded="false"');
+    expect(html).toContain('>100%</span>');
+    // Folded shut, nothing else is drawn until it opens.
+    expect(html).not.toContain('aria-label="Undo"');
+  });
+
+  it('offers zoom to fit beside zoom in', () => {
+    expect(buttonTag(render(), 'Zoom to fit')).not.toBe('');
   });
 });

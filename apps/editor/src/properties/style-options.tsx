@@ -88,9 +88,10 @@ export const LOOK_OPTIONS: SegmentOption<ItemStyle['roughness']>[] = [
   { value: 2, labelKey: 'style.look.cartoonist', icon: <CartoonistIcon /> },
 ];
 
+/** Round first: it is what a new shape starts with. */
 export const CORNER_OPTIONS: SegmentOption<ItemStyle['edges']>[] = [
-  { value: 'sharp', labelKey: 'style.corner.sharp', icon: <SharpEdgeIcon /> },
   { value: 'round', labelKey: 'style.corner.round', icon: <RoundEdgeIcon /> },
+  { value: 'sharp', labelKey: 'style.corner.sharp', icon: <SharpEdgeIcon /> },
 ];
 
 export const ARROW_TYPE_OPTIONS: SegmentOption<ItemStyle['arrowType']>[] = [
