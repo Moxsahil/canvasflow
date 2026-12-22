@@ -131,6 +131,70 @@ test('welcomes an empty board until something is put on it', async ({ page }) =>
   await expect(welcome).toBeVisible();
 });
 
+test('picking another tool lets the selection go', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  await page.keyboard.press('r');
+  await page.mouse.move(300, 250);
+  await page.mouse.down();
+  await page.mouse.move(460, 360, { steps: 8 });
+  await page.mouse.up();
+  // Drawn and selected: the style panel offers to reorder it.
+  const arrange = page.getByTestId('properties-panel').getByText('Arrange');
+  await expect(arrange).toBeVisible();
+
+  await page.getByTestId('toolbar-ellipse').check({ force: true });
+  await expect(arrange).toHaveCount(0);
+
+  // Back on the selection tool, nothing is still picked up.
+  await page.keyboard.press('v');
+  await expect(arrange).toHaveCount(0);
+});
+
+test('offers the way back once everything drawn is off screen', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  await page.keyboard.press('r');
+  await page.mouse.move(560, 300);
+  await page.mouse.down();
+  await page.mouse.move(720, 400, { steps: 8 });
+  await page.mouse.up();
+  const back = page.getByTestId('back-to-content');
+  await expect(back).toHaveCount(0);
+
+  // Scrolled well past it: after a moment, the zoom panel offers the way back.
+  await page.mouse.move(640, 360);
+  for (let i = 0; i < 6; i++) await page.mouse.wheel(0, 600);
+  await expect(back).toBeVisible();
+
+  // Taken, the board glides back and the offer goes, for good while the
+  // drawing stays in sight.
+  await back.click();
+  await expect(back).toHaveCount(0);
+  await page.waitForTimeout(1500);
+  await expect(back).toHaveCount(0);
+});
+
+test('folds the zoom panel where it would reach the toolbar, and opens it on hover', async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 838, height: 720 });
+  await page.goto(`${EDITOR}/`);
+  const folded = page.getByTestId('zoom-folded');
+  await expect(folded).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toHaveCount(0);
+
+  await folded.hover();
+  await expect(page.getByTestId('zoom-unfolded')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+
+  await page.mouse.move(600, 200);
+  await expect(page.getByTestId('zoom-unfolded')).toHaveCount(0);
+
+  // Wide enough again, it is one bar beside the toolbar.
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(folded).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Undo' })).toBeVisible();
+});
+
 test('tells search engines what the editor is, and where to find it', async ({ page, request }) => {
   await page.goto(`${EDITOR}/`);
   await expect(page).toHaveTitle('CanvasFlow Whiteboard');

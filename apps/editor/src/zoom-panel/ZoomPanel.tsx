@@ -1,4 +1,5 @@
-import { Redo2, Undo2, Minus, Plus } from 'lucide-react';
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Redo2, Scan, Undo2, Minus, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Toolbar,
@@ -6,11 +7,19 @@ import {
   ToolbarGroup,
   ToolbarSeparator,
 } from '@/components/ui/cnippet-toolbar';
+import {
+  MenuShortcut,
+  menuButtonRowClasses,
+  menuSeparatorClasses,
+  menuSurfaceClasses,
+} from '@/components/ui/menu-look';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { cn } from '@/lib/utils';
 import { formatShortcut } from '../help/platform';
 import { t as translate, useT } from '../i18n';
 import { MAX_ZOOM, MIN_ZOOM } from '../machine/tool-machine.types';
 import type { SyncStatus } from '../sync/sync-status';
+import type { ZoomPanelLayout } from './zoom-layout';
 
 interface ZoomPanelProps {
   zoom: number;
@@ -30,6 +39,10 @@ interface ZoomPanelProps {
   onZoomIn: () => void;
   onZoomOut: () => void;
   onResetZoom: () => void;
+  /** Frames everything drawn; beside zoom in, and in a folded panel's list. */
+  onZoomToFit: () => void;
+  /** How much of the panel fits beside the toolbar; see `zoomPanelLayout`. */
+  layout?: ZoomPanelLayout;
 }
 
 /** Zoom multiplies by 1.2 a step, so it lands near a limit rather than on it. */
@@ -43,19 +56,32 @@ const ZOOM_EPSILON = 0.001;
 const BUTTON_CLASS = 'size-(--default-button-size)';
 
 /**
- * View controls, bottom-left: the zoom readout with the actions that move it,
- * then undo and redo.
+ * Surface, radius, padding, gap and row alignment are the dock's, class for
+ * class (see GlassDock) — including the shadow it does not have — so the bars
+ * along this edge read as one bar broken in two rather than as two panels of
+ * slightly different build. `px-1.5 py-1` replace the p-1 the toolbar ships
+ * with; they merge, so neither is left to stylesheet order to settle.
+ */
+const SURFACE =
+  'items-center gap-1 rounded-card border-(--dock-border-color) bg-(--dock-bg-color) px-1.5 py-1 backdrop-blur-xl backdrop-saturate-150';
+
+/** The panel's corner of the board. */
+const CORNER = 'absolute bottom-2 left-4 z-(--zIndex-layerUI)';
+
+/** `my-0` and `self-center` correct the divider's own margin and stretch. */
+const DIVIDER = 'mx-1 h-4 self-center bg-(--dock-separator-color) data-[orientation=vertical]:my-0';
+
+/** Long enough to cross from the zoom level to what it opened without it closing. */
+const FOLD_CLOSE_DELAY_MS = 180;
+
+/**
+ * View controls, bottom-left: the zoom readout with the actions that move it
+ * and zoom to fit, then undo and redo.
  *
- * It shares this edge with the dock, which is centred on it and, at some 27rem
- * of buttons, much the wider of the two. So the panel gives way as the canvas
- * narrows rather than being painted over: below DESKTOP everything but the
- * readout goes, and below TABLET the panel goes with it. Those are a rung
- * higher than the shape of the panel alone would need, because what it has to
- * clear is half the dock plus the gap, not its own width.
- *
- * Nothing is lost with it: every action here keeps its keyboard shortcut at
- * every width, and the readout — which is also the way back to 100% — is the
- * last thing to go.
+ * It shares this edge with the toolbar centred on it. Where all of it fits
+ * beside the toolbar it is one bar; where it would reach the toolbar it folds
+ * to the zoom level alone, which opens upwards on hover or a press — as a bar
+ * over it on a wide board, as a list on a narrow one.
  */
 export function ZoomPanel({
   zoom,
@@ -63,134 +89,273 @@ export function ZoomPanel({
   onZoomIn,
   onZoomOut,
   onResetZoom,
+  onZoomToFit,
   history,
+  layout = { kind: 'full' },
 }: ZoomPanelProps) {
   const t = useT();
   const zoomPercent = Math.round(zoom * 100);
+  const atMin = zoom <= MIN_ZOOM + ZOOM_EPSILON;
+  const atMax = zoom >= MAX_ZOOM - ZOOM_EPSILON;
 
-  const readout = (
+  const controlButton = (
+    label: string,
+    shortcut: string,
+    icon: ReactNode,
+    onClick: () => void,
+    disabled = false,
+  ) => (
     <Tooltip>
       <TooltipTrigger asChild>
         <ToolbarButton
-          aria-label={t('zoom.resetCurrently', { percent: zoomPercent })}
-          onClick={onResetZoom}
-          render={
-            <Button
-              className="h-(--default-button-size) w-11 px-0 text-muted-foreground text-xs tabular-nums"
-              variant="ghost"
-            />
-          }
+          aria-label={label}
+          disabled={disabled}
+          onClick={onClick}
+          render={<Button className={BUTTON_CLASS} size="icon" variant="ghost" />}
         >
-          {`${zoomPercent}%`}
+          {icon}
         </ToolbarButton>
       </TooltipTrigger>
       <TooltipContent>
-        {t('zoom.reset')} · {formatShortcut('mod+0')}
+        {label} · {formatShortcut(shortcut)}
       </TooltipContent>
     </Tooltip>
   );
 
+  // The readout is both the reading and the way back to 100%. It reads as a
+  // label, so the button keeps the ghost surface and only lights up on hover.
+  const zoomGroup = (
+    <ToolbarGroup>
+      {controlButton(t('commands.zoomOut'), 'mod+-', <Minus />, onZoomOut, atMin)}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolbarButton
+            aria-label={t('zoom.resetCurrently', { percent: zoomPercent })}
+            onClick={onResetZoom}
+            render={
+              <Button
+                className="h-(--default-button-size) w-11 px-0 text-muted-foreground text-xs tabular-nums"
+                variant="ghost"
+              />
+            }
+          >
+            {`${zoomPercent}%`}
+          </ToolbarButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          {t('zoom.reset')} · {formatShortcut('mod+0')}
+        </TooltipContent>
+      </Tooltip>
+      {controlButton(t('commands.zoomIn'), 'mod+=', <Plus />, onZoomIn, atMax)}
+      {controlButton(t('commands.zoomToFit'), 'mod+2', <Scan />, onZoomToFit)}
+    </ToolbarGroup>
+  );
+
+  const historyGroup = history && (
+    <>
+      <ToolbarSeparator className={DIVIDER} />
+      <ToolbarGroup>
+        {controlButton(t('commands.undo'), 'mod+z', <Undo2 />, history.onUndo, !history.canUndo)}
+        {controlButton(
+          t('commands.redo'),
+          'mod+shift+z',
+          <Redo2 />,
+          history.onRedo,
+          !history.canRedo,
+        )}
+      </ToolbarGroup>
+    </>
+  );
+
+  if (layout.kind === 'full') {
+    return (
+      <Toolbar
+        aria-label={t('zoom.viewControls')}
+        // What a toast stands on: it measures where this panel is.
+        data-zoom-panel=""
+        className={cn(CORNER, SURFACE)}
+      >
+        {/* <SyncStatusDot status={syncStatus} /> */}
+        {zoomGroup}
+        {historyGroup}
+      </Toolbar>
+    );
+  }
+
   return (
-    <Toolbar
-      aria-label={t('zoom.viewControls')}
-      // What a toast stands on: it measures where this panel is.
-      data-zoom-panel=""
-      // Surface, radius, padding, gap and row alignment are the dock's, class
-      // for class (see GlassDock) — including the shadow it does not have — so
-      // the two bars along this edge read as one bar broken in two rather than
-      // as two panels of slightly different build. `px-1.5 py-1` replace the
-      // p-1 the component ships with; they merge, so neither is left to
-      // stylesheet order to settle.
-      className="absolute bottom-2 left-4 z-(--zIndex-layerUI) items-center max-md:bottom-[52px] gap-1 rounded-card border-(--dock-border-color) bg-(--dock-bg-color) px-1.5 py-1 backdrop-blur-xl backdrop-saturate-150"
+    // What a toast stands on, folded as unfolded.
+    <div className={CORNER} data-zoom-panel="">
+      <FoldedZoom
+        label={t('zoom.viewControlsAt', { percent: zoomPercent })}
+        percent={zoomPercent}
+        opens={layout.opens}
+        bar={
+          <Toolbar aria-label={t('zoom.viewControls')} className={SURFACE}>
+            {zoomGroup}
+            {historyGroup}
+          </Toolbar>
+        }
+        list={(close) => (
+          <ZoomList
+            atMin={atMin}
+            atMax={atMax}
+            onZoomIn={onZoomIn}
+            onZoomOut={onZoomOut}
+            onResetZoom={onResetZoom}
+            onZoomToFit={() => {
+              onZoomToFit();
+              close();
+            }}
+            history={history}
+          />
+        )}
+      />
+    </div>
+  );
+}
+
+/**
+ * The zoom level alone, which opens the rest over it: on hover for a mouse,
+ * on a press for a finger or pen, on focus for a keyboard. What it opens
+ * stays while the pointer is on either, and goes a moment after it leaves
+ * both, on Escape, or on a press anywhere else.
+ */
+function FoldedZoom({
+  label,
+  percent,
+  opens,
+  bar,
+  list,
+}: {
+  label: string;
+  percent: number;
+  opens: 'row' | 'list';
+  bar: ReactNode;
+  list: (close: () => void) => ReactNode;
+}) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef<HTMLDivElement>(null);
+  const closeTimer = useRef<number | undefined>(undefined);
+
+  const show = useCallback(() => {
+    window.clearTimeout(closeTimer.current);
+    setOpen(true);
+  }, []);
+  const close = useCallback(() => {
+    window.clearTimeout(closeTimer.current);
+    setOpen(false);
+  }, []);
+  const closeSoon = useCallback(() => {
+    window.clearTimeout(closeTimer.current);
+    closeTimer.current = window.setTimeout(() => setOpen(false), FOLD_CLOSE_DELAY_MS);
+  }, []);
+  useEffect(() => () => window.clearTimeout(closeTimer.current), []);
+
+  useEffect(() => {
+    if (!open) return;
+    const away = (event: PointerEvent) => {
+      if (!rootRef.current?.contains(event.target as Node)) close();
+    };
+    document.addEventListener('pointerdown', away, true);
+    return () => document.removeEventListener('pointerdown', away, true);
+  }, [open, close]);
+
+  return (
+    <div
+      ref={rootRef}
+      className="relative"
+      data-testid="zoom-folded"
+      onPointerEnter={(event) => {
+        if (event.pointerType === 'mouse') show();
+      }}
+      onPointerLeave={(event) => {
+        if (event.pointerType === 'mouse') closeSoon();
+      }}
+      onFocus={show}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) closeSoon();
+      }}
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && open) {
+          event.stopPropagation();
+          close();
+        }
+      }}
     >
-      {/* <SyncStatusDot status={syncStatus} /> */}
+      {open && (
+        // Over the zoom level, from its left edge, clear of the toolbar beside it.
+        <div className="absolute bottom-full left-0 pb-1.5" data-testid="zoom-unfolded">
+          {opens === 'row' ? bar : list(close)}
+        </div>
+      )}
+      <Button
+        aria-label={label}
+        aria-expanded={open}
+        onClick={() => (open ? close() : show())}
+        className={cn(
+          SURFACE,
+          'flex h-auto border px-2.5 text-muted-foreground text-xs tabular-nums',
+        )}
+        variant="ghost"
+      >
+        <span className="flex h-(--default-button-size) items-center">{`${percent}%`}</span>
+      </Button>
+    </div>
+  );
+}
 
-      {/* <ToolbarSeparator className="mx-1 h-6 self-center bg-(--dock-separator-color) data-[orientation=vertical]:my-0" /> */}
-
-      {/* Tight: the readout alone, which is both the reading and the way back
-          to 100%. It reads as a label, so the button keeps the ghost surface
-          and only lights up on hover. */}
-      {
+/** The folded panel's list on a narrow board: what the bar does, with names and keys. */
+function ZoomList({
+  atMin,
+  atMax,
+  onZoomIn,
+  onZoomOut,
+  onResetZoom,
+  onZoomToFit,
+  history,
+}: {
+  atMin: boolean;
+  atMax: boolean;
+  onZoomIn: () => void;
+  onZoomOut: () => void;
+  onResetZoom: () => void;
+  onZoomToFit: () => void;
+  history: ZoomPanelProps['history'];
+}) {
+  const t = useT();
+  const row = (label: string, shortcut: string, onClick: () => void, disabled = false) => (
+    <button
+      type="button"
+      role="menuitem"
+      disabled={disabled}
+      onClick={onClick}
+      className={cn(menuButtonRowClasses, 'cursor-pointer')}
+    >
+      <span className="truncate">{label}</span>
+      <MenuShortcut>{formatShortcut(shortcut)}</MenuShortcut>
+    </button>
+  );
+  return (
+    <div
+      role="menu"
+      aria-label={t('zoom.viewControls')}
+      className={cn(
+        menuSurfaceClasses,
+        'flex w-max min-w-52 flex-col gap-y-0.5 p-1.5 shadow-[0_1px_2px_rgb(0_0_0/0.12)]',
+      )}
+    >
+      {row(t('commands.zoomIn'), 'mod+=', onZoomIn, atMax)}
+      {row(t('commands.zoomOut'), 'mod+-', onZoomOut, atMin)}
+      {row(t('zoom.reset'), 'mod+0', onResetZoom)}
+      {row(t('commands.zoomToFit'), 'mod+2', onZoomToFit)}
+      {history && (
         <>
-          <ToolbarGroup>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <ToolbarButton
-                  aria-label={t('commands.zoomOut')}
-                  disabled={zoom <= MIN_ZOOM + ZOOM_EPSILON}
-                  onClick={onZoomOut}
-                  render={<Button className={BUTTON_CLASS} size="icon" variant="ghost" />}
-                >
-                  <Minus />
-                </ToolbarButton>
-              </TooltipTrigger>
-              <TooltipContent>
-                {t('commands.zoomOut')} · {formatShortcut('mod+-')}
-              </TooltipContent>
-            </Tooltip>
-
-            {readout}
-
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <ToolbarButton
-                  aria-label={t('commands.zoomIn')}
-                  disabled={zoom >= MAX_ZOOM - ZOOM_EPSILON}
-                  onClick={onZoomIn}
-                  render={<Button className={BUTTON_CLASS} size="icon" variant="ghost" />}
-                >
-                  <Plus />
-                </ToolbarButton>
-              </TooltipTrigger>
-              <TooltipContent>
-                {t('commands.zoomIn')} · {formatShortcut('mod+=')}
-              </TooltipContent>
-            </Tooltip>
-          </ToolbarGroup>
-
-          {history && (
-            <>
-              {/* `my-0` and `self-center` correct what the component ships: its
-                  margin would count towards the row's height, and its stretch
-                  at this height would sit the line against the top. */}
-              <ToolbarSeparator className="mx-1 h-4 self-center bg-(--dock-separator-color) data-[orientation=vertical]:my-0" />
-              <ToolbarGroup>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <ToolbarButton
-                      aria-label={t('commands.undo')}
-                      disabled={!history.canUndo}
-                      onClick={history.onUndo}
-                      render={<Button className={BUTTON_CLASS} size="icon" variant="ghost" />}
-                    >
-                      <Undo2 />
-                    </ToolbarButton>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t('commands.undo')} · {formatShortcut('mod+z')}
-                  </TooltipContent>
-                </Tooltip>
-                <Tooltip>
-                  <TooltipTrigger asChild>
-                    <ToolbarButton
-                      aria-label={t('commands.redo')}
-                      disabled={!history.canRedo}
-                      onClick={history.onRedo}
-                      render={<Button className={BUTTON_CLASS} size="icon" variant="ghost" />}
-                    >
-                      <Redo2 />
-                    </ToolbarButton>
-                  </TooltipTrigger>
-                  <TooltipContent>
-                    {t('commands.redo')} · {formatShortcut('mod+shift+z')}
-                  </TooltipContent>
-                </Tooltip>
-              </ToolbarGroup>
-            </>
-          )}
+          <div role="separator" className={menuSeparatorClasses} />
+          {row(t('commands.undo'), 'mod+z', history.onUndo, !history.canUndo)}
+          {row(t('commands.redo'), 'mod+shift+z', history.onRedo, !history.canRedo)}
         </>
-      }
-    </Toolbar>
+      )}
+    </div>
   );
 }
 
