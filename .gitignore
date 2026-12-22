@@ -64,3 +64,7 @@ apps/e2e/playwright-report/
 apps/e2e/test-results/
 apps/e2e/local/logs/
 apps/e2e/local/results/
+
+# Cloudflare Origin Certificates
+origin-cert.pem
+origin-key.pem
