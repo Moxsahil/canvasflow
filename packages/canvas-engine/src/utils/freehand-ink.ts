@@ -146,6 +146,31 @@ function openCurve(points: readonly Vec[]): {
 const absolute = (shape: FreehandShape, points: readonly Vec[]): Vec[] =>
   points.map(([px, py]) => [shape.x + px, shape.y + py] as const);
 
+/**
+ * A stroke's outline as a ready-made path, relative to the shape's own origin,
+ * by the outline it was traced from. Filling a path the canvas already holds
+ * costs a fraction of tracing the outline again curve by curve, which a pan
+ * across a page of handwriting would otherwise do for every stroke on every
+ * frame. Where there are no paths (a test's canvas), the outline is traced.
+ */
+const inkPaths = new WeakMap<readonly Vec[], Path2D>();
+
+function inkPath(outline: readonly Vec[]): Path2D | null {
+  if (typeof Path2D === 'undefined' || outline.length === 0) return null;
+  let path = inkPaths.get(outline);
+  if (!path) {
+    path = new Path2D();
+    const start = mid(outline[outline.length - 1]!, outline[0]!);
+    path.moveTo(start[0], start[1]);
+    for (const { control, to } of closedCurve(outline)) {
+      path.quadraticCurveTo(control[0], control[1], to[0], to[1]);
+    }
+    path.closePath();
+    inkPaths.set(outline, path);
+  }
+  return path;
+}
+
 /** The dash pattern a dashed or dotted stroke is drawn with; none for a solid one. */
 const dashOf = (shape: FreehandShape) => strokeDashArray(shape.strokeStyle, strokeWidthOf(shape));
 
@@ -174,7 +199,16 @@ export function drawFreehandInk(
     ctx.setLineDash(dash);
     ctx.stroke();
   } else {
-    const outline = absolute(shape, freehandInkOutline(shape, complete));
+    const local = freehandInkOutline(shape, complete);
+    const path = inkPath(local);
+    if (path) {
+      ctx.translate(shape.x, shape.y);
+      ctx.fillStyle = shape.strokeColor;
+      ctx.fill(path);
+      ctx.restore();
+      return;
+    }
+    const outline = absolute(shape, local);
     if (outline.length > 0) {
       const start = mid(outline[outline.length - 1]!, outline[0]!);
       ctx.moveTo(start[0], start[1]);

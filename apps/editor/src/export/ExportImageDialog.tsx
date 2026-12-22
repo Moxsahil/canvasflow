@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useId, useMemo, useState, type ReactNode } from 'react';
+import { memo, type ReactNode, useCallback, useEffect, useId, useMemo, useState } from 'react';
 import {
   frameLabel,
   isFrame,
@@ -55,7 +55,7 @@ interface ExportImageDialogProps {
 
 const FORMATS = ['png', 'svg'] as const;
 
-export function ExportImageDialog({
+function ExportImageDialogView({
   open,
   onClose,
   shapes,
@@ -478,3 +478,8 @@ function Segments<T extends string | number>({
     </div>
   );
 }
+
+/**
+ * Drawn again only when what it is given changes: what it is given holds still while the board pans, so a pan does not draw it again while it is shut.
+ */
+export const ExportImageDialog = memo(ExportImageDialogView);

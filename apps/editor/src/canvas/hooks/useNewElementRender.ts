@@ -1,12 +1,12 @@
-import { useEffect, type RefObject } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import {
   isPeerFresh,
   renderNewElementScene,
-  setupCanvas,
   type Peer,
   type Shape,
 } from '@canvasflow/canvas-engine';
 import type { Camera } from '@/machine/tool-machine.types';
+import { canvasSurface, type CanvasSurface } from './canvas-surface';
 
 interface UseNewElementRenderOptions {
   width: number;
@@ -61,12 +61,15 @@ export function useNewElementRender(
     subscribePeers,
   } = options;
 
+  const surface = useRef<CanvasSurface | null>(null);
+
   useEffect(() => {
     const draw = () => {
       const canvas = canvasRef.current;
       if (!canvas || width === 0 || height === 0) return;
 
-      const ctx = setupCanvas(canvas, { width, height, devicePixelRatio });
+      const { ctx } = canvasSurface(surface, canvas, width, height, devicePixelRatio);
+      ctx.save();
       renderNewElementScene(ctx, canvas, {
         width,
         height,
@@ -75,6 +78,7 @@ export function useNewElementRender(
         camera,
         darkMode,
       });
+      ctx.restore();
     };
 
     draw();

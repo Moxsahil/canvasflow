@@ -1,10 +1,11 @@
 import {
+  type KeyboardEvent as ReactKeyboardEvent,
+  memo,
   useEffect,
   useId,
   useMemo,
   useRef,
   useState,
-  type KeyboardEvent as ReactKeyboardEvent,
 } from 'react';
 import { Keyboard, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
@@ -75,7 +76,7 @@ function useWindowSize(): WindowSize {
  * left folds away and the rest close up from the left. Pressing a shortcut
  * while the window is open lights up its row, and the foot says what it does.
  */
-export function ShortcutsModal({ open, onClose, theme }: ShortcutsModalProps) {
+function ShortcutsModalView({ open, onClose, theme }: ShortcutsModalProps) {
   const t = useT();
   const titleId = useId();
   const size = useWindowSize();
@@ -388,3 +389,8 @@ function ShortcutRow({
     </div>
   );
 }
+
+/**
+ * Drawn again only when what it is given changes: its props hold still while the board pans, so a pan does not draw the whole list of shortcuts again behind the board.
+ */
+export const ShortcutsModal = memo(ShortcutsModalView);
