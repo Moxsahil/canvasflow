@@ -219,6 +219,12 @@ export function connect(
   class OriginWebSocket extends WebSocket {
     constructor(address: string) {
       super(address, [], { headers: { origin } });
+      // Closing a socket that is still connecting (a client destroyed while it
+      // retries a stopped server) emits 'error' on the next tick, after the
+      // provider has removed its own listeners. In Node an 'error' with no
+      // listener is an uncaught exception that fails the whole run; a browser
+      // socket never throws there, so this keeps the tests honest to it.
+      this.on('error', () => {});
     }
   }
   const doc = new Y.Doc();
