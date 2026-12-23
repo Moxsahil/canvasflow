@@ -539,16 +539,18 @@ html:not([data-input='keyboard']) .cf-shapes-picker__item:focus-visible {
   gap: 0.375rem;
 }
 
-/* On a phone the top bar is icons, as the rest of it is: the AI button keeps
-   its mark, colour and border, and drops the words, which stay as its
-   accessible name through the button's text. */
-.cf-editor[data-phone] [data-testid='diagrams-button'] {
+/* On a phone the top bar is icons, as the rest of it is: the AI and flow
+   buttons keep their mark, colour and border, and drop the words, which stay
+   as their accessible names through the buttons' text. */
+.cf-editor[data-phone] [data-testid='diagrams-button'],
+.cf-editor[data-phone] [data-testid='flow-button'] {
   padding-inline: 0;
   width: 2.25rem;
   justify-content: center;
 }
 
-.cf-editor[data-phone] [data-testid='diagrams-button'] > span {
+.cf-editor[data-phone] [data-testid='diagrams-button'] > span,
+.cf-editor[data-phone] [data-testid='flow-button'] > span {
   position: absolute;
   width: 1px;
   height: 1px;

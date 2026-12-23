@@ -14,9 +14,12 @@ import { useT } from '../i18n';
 export function BackToContentButton({
   onSelect,
   belowTopRow,
+  belowFlow = false,
 }: {
   onSelect: () => void;
   belowTopRow: boolean;
+  /** A flow's controls stand where this does, so it steps down below them. */
+  belowFlow?: boolean;
 }) {
   const t = useT();
   return (
@@ -28,7 +31,7 @@ export function BackToContentButton({
       className={cn(
         'absolute left-1/2 z-(--zIndex-layerUI) flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-[10px] border border-(--dock-border-color) bg-(--dock-bg-color) px-3 text-xs font-medium backdrop-blur-xl backdrop-saturate-150',
         'text-neutral-950 dark:text-neutral-50',
-        belowTopRow ? 'top-16' : 'top-4',
+        belowFlow ? (belowTopRow ? 'top-38' : 'top-26') : belowTopRow ? 'top-16' : 'top-4',
       )}
     >
       <LocateFixed aria-hidden="true" className="size-4" />

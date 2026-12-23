@@ -24,7 +24,7 @@ export default defineConfig({
       // Password recovery, account security, the legal pages and account
       // deletion run in their own projects, below.
       testIgnore:
-        /(password-reset|account-security|legal|account-deletion(-request|-ui)?|account-purge|account-restore|username|workspace-invites|workspace-members|shared-boards|notification-settings|mention-emails|join-and-access-emails|weekly-digest|pen-mode|local-board)\.spec\.ts/,
+        /(password-reset|account-security|legal|account-deletion(-request|-ui)?|account-purge|account-restore|username|workspace-invites|workspace-members|shared-boards|notification-settings|mention-emails|join-and-access-emails|weekly-digest|pen-mode|local-board|flow-mode)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         // Every test in this project starts already signed in, from the file
@@ -119,6 +119,13 @@ export default defineConfig({
     {
       name: 'local',
       testMatch: /local-board\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    // Flow mode on the board kept in the browser, which needs no account. Run
+    // on its own with `--project=flow`.
+    {
+      name: 'flow',
+      testMatch: /flow-mode\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     {
