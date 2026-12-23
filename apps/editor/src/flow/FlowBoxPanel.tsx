@@ -14,6 +14,7 @@ import { FlowSelect } from './FlowSelect';
 import type { BoxSettings } from './flow-settings-store';
 import { HEALTH_WORDS } from './LoadBadges';
 import type { LoadStore } from './useLoadTest';
+import { flowPanelStyle, type FlowBarPlace } from './flow-place';
 
 interface FlowBoxPanelProps {
   shapeId: string;
@@ -26,8 +27,14 @@ interface FlowBoxPanelProps {
   onReset: (shapeId: string) => void;
   onClose: () => void;
   belowTopRow: boolean;
+  /** Where the flow's bar stands, to keep under it wherever the two would meet. */
+  place: FlowBarPlace | null;
+  boardWidth: number;
   phone: boolean;
 }
+
+/** How wide the panel is, but on a phone: `w-72`. */
+const PANEL_WIDTH = 288;
 
 /** What each kind is called. */
 export const KIND_WORDS: Record<ComponentKind, TranslationKey> = {
@@ -130,6 +137,8 @@ export function FlowBoxPanel({
   onReset,
   onClose,
   belowTopRow,
+  place,
+  boardWidth,
   phone,
 }: FlowBoxPanelProps) {
   const t = useT();
@@ -150,10 +159,10 @@ export function FlowBoxPanel({
       data-testid="flow-box-panel"
       data-flow-controls=""
       className={cn(
-        'absolute z-(--zIndex-layerUI) max-h-[calc(100%-12rem)] overflow-y-auto rounded-card border border-(--dock-border-color) bg-(--dock-bg-color) p-3 text-neutral-950 backdrop-blur-xl backdrop-saturate-150 dark:text-neutral-50',
+        'absolute z-(--zIndex-layerUI) overflow-y-auto rounded-card border border-(--dock-border-color) bg-(--dock-bg-color) p-3 text-neutral-950 backdrop-blur-xl backdrop-saturate-150 dark:text-neutral-50',
         phone ? 'right-2 left-2' : 'right-4 w-72',
-        phone || belowTopRow ? 'top-40' : 'top-16',
       )}
+      style={flowPanelStyle({ place, boardWidth, panelWidth: PANEL_WIDTH, phone, belowTopRow })}
     >
       <div className="flex items-start justify-between gap-2">
         <h2 className="text-sm font-semibold">{flowShapeName(shapesById.get(shapeId), t)}</h2>

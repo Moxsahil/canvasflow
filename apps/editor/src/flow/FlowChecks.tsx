@@ -3,6 +3,7 @@ import type { Shape, SimFinding } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { formatLocale, useT } from '../i18n';
 import { flowShapeName } from './flow-names';
+import { flowPanelStyle, type FlowBarPlace } from './flow-place';
 
 interface FlowChecksProps {
   findings: readonly SimFinding[];
@@ -10,8 +11,14 @@ interface FlowChecksProps {
   /** Open a box's settings, to fix what was found about it. */
   onOpen: (shapeId: string) => void;
   belowTopRow: boolean;
+  /** Where the flow's bar stands, to keep under it wherever the two would meet. */
+  place: FlowBarPlace | null;
+  boardWidth: number;
   phone: boolean;
 }
+
+/** How wide the panel is, but on a phone: `w-80`. */
+const PANEL_WIDTH = 320;
 
 /**
  * What the load test's check finds wrong with how the system is set up, in
@@ -19,7 +26,15 @@ interface FlowChecksProps {
  * what would the moment anything did. A finding about a box opens its
  * settings.
  */
-export function FlowChecks({ findings, shapesById, onOpen, belowTopRow, phone }: FlowChecksProps) {
+export function FlowChecks({
+  findings,
+  shapesById,
+  onOpen,
+  belowTopRow,
+  place,
+  boardWidth,
+  phone,
+}: FlowChecksProps) {
   const t = useT();
   const count = new Intl.NumberFormat(formatLocale(), { maximumFractionDigits: 0 });
   const name = (shapeId: string | null | undefined) =>
@@ -55,10 +70,10 @@ export function FlowChecks({ findings, shapesById, onOpen, belowTopRow, phone }:
       data-testid="flow-checks"
       data-flow-controls=""
       className={cn(
-        'absolute z-(--zIndex-layerUI) max-h-[calc(100%-12rem)] overflow-y-auto rounded-card border border-(--dock-border-color) bg-(--dock-bg-color) p-1.5 text-neutral-950 backdrop-blur-xl backdrop-saturate-150 dark:text-neutral-50',
+        'absolute z-(--zIndex-layerUI) overflow-y-auto rounded-card border border-(--dock-border-color) bg-(--dock-bg-color) p-1.5 text-neutral-950 backdrop-blur-xl backdrop-saturate-150 dark:text-neutral-50',
         phone ? 'right-2 left-2' : 'right-4 w-80',
-        phone || belowTopRow ? 'top-40' : 'top-16',
       )}
+      style={flowPanelStyle({ place, boardWidth, panelWidth: PANEL_WIDTH, phone, belowTopRow })}
     >
       <h2 className="px-2 pt-1 pb-1.5 text-xs font-semibold">{t('flow.checksTitle')}</h2>
       {findings.length === 0 ? (

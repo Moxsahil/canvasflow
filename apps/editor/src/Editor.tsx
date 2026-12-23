@@ -284,6 +284,7 @@ import { FlowChecks } from './flow/FlowChecks';
 import { FlowSettingsStore } from './flow/flow-settings-store';
 import { LoadBadges } from './flow/LoadBadges';
 import { LoadBar } from './flow/LoadBar';
+import { FLOW_GAP, type FlowBarPlace } from './flow/flow-place';
 import { useLoadTest } from './flow/useLoadTest';
 import { useFlowMode } from './flow/useFlowMode';
 import {
@@ -2143,6 +2144,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
     traffic: flow.traffic,
   });
   const loadRunning = flowOn && flow.loadTest;
+  // Where the flow's bar stands, for the panels beside it and the way back
+  // to content under it to keep clear of, however wide it has grown.
+  const [flowPlace, setFlowPlace] = useState<FlowBarPlace | null>(null);
   const { stepBy: stepFlow } = flow;
   const stepFlowBy = useCallback(
     (dx: number) => {
@@ -8224,6 +8228,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onSelect={handleBackToContent}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
                 belowFlow={flowOn}
+                top={flowOn && flowPlace ? flowPlace.bottom + FLOW_GAP : undefined}
               />
             )}
 
@@ -8327,6 +8332,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
             {flowOn && (
               <FlowControls
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                onPlace={setFlowPlace}
                 // With the chrome away the button that stops it is too.
                 onStop={chromeHidden ? flow.exit : undefined}
                 playing={flow.playing}
@@ -8370,6 +8376,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onGoTo={flow.goToStep}
                 onNextAnswer={flow.nextAnswer}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                place={flowPlace}
+                boardWidth={width}
                 phone={phone}
               />
             )}
@@ -8379,6 +8387,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 shapesById={flow.shapesById}
                 onOpen={(shapeId) => flow.openPanel({ kind: 'box', shapeId })}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                place={flowPlace}
+                boardWidth={width}
                 phone={phone}
               />
             )}
@@ -8393,6 +8403,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onReset={(shapeId) => flowSettings.reset(shapeId)}
                 onClose={() => flow.openPanel(null)}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                place={flowPlace}
+                boardWidth={width}
                 phone={phone}
               />
             )}

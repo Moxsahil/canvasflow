@@ -12,6 +12,7 @@ import { useT } from '../i18n';
 import type { FlowArrow } from './flow-arrows';
 import { flowShapeName } from './flow-names';
 import type { FlowPlayheadStore } from './useFlowMode';
+import { flowPanelStyle, type FlowBarPlace } from './flow-place';
 
 interface FlowStepsProps {
   graph: FlowGraph;
@@ -26,9 +27,15 @@ interface FlowStepsProps {
   onNextAnswer: (decisionId: string) => void;
   /** Lower down, clear of the flow's controls where they run below the top row. */
   belowTopRow: boolean;
+  /** Where the flow's bar stands, to keep under it wherever the two would meet. */
+  place: FlowBarPlace | null;
+  boardWidth: number;
   /** Across the whole width of a phone. */
   phone: boolean;
 }
+
+/** How wide the list is, but on a phone: `w-72`. */
+const PANEL_WIDTH = 288;
 
 /**
  * The flow written out: each step of the round's wave in order, with what
@@ -47,6 +54,8 @@ export function FlowSteps({
   onGoTo,
   onNextAnswer,
   belowTopRow,
+  place,
+  boardWidth,
   phone,
 }: FlowStepsProps) {
   const t = useT();
@@ -74,10 +83,10 @@ export function FlowSteps({
       data-testid="flow-steps"
       data-flow-controls=""
       className={cn(
-        'absolute z-(--zIndex-layerUI) max-h-[calc(100%-12rem)] overflow-y-auto rounded-card border border-(--dock-border-color) bg-(--dock-bg-color) p-1.5 text-neutral-950 backdrop-blur-xl backdrop-saturate-150 dark:text-neutral-50',
+        'absolute z-(--zIndex-layerUI) overflow-y-auto rounded-card border border-(--dock-border-color) bg-(--dock-bg-color) p-1.5 text-neutral-950 backdrop-blur-xl backdrop-saturate-150 dark:text-neutral-50',
         phone ? 'right-2 left-2' : 'right-4 w-72',
-        phone || belowTopRow ? 'top-40' : 'top-16',
       )}
+      style={flowPanelStyle({ place, boardWidth, panelWidth: PANEL_WIDTH, phone, belowTopRow })}
     >
       <h2 className="px-2 pt-1 pb-1.5 text-xs font-semibold">{t('flow.steps')}</h2>
       <ol className="flex flex-col gap-0.5">

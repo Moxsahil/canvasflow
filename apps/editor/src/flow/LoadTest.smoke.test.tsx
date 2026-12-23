@@ -156,6 +156,8 @@ describe('FlowChecks smoke', () => {
         shapesById={shapesById}
         onOpen={noop}
         belowTopRow={false}
+        place={null}
+        boardWidth={1440}
         phone={false}
       />,
     );
@@ -172,6 +174,8 @@ describe('FlowChecks smoke', () => {
           shapesById={new Map()}
           onOpen={noop}
           belowTopRow={false}
+          place={null}
+          boardWidth={1440}
           phone={false}
         />,
       ),
@@ -193,6 +197,8 @@ describe('FlowBoxPanel smoke', () => {
         onReset={noop}
         onClose={noop}
         belowTopRow={false}
+        place={null}
+        boardWidth={1440}
         phone={false}
       />,
     );

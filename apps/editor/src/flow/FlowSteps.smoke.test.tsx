@@ -94,6 +94,8 @@ function steps({
       onGoTo={noop}
       onNextAnswer={noop}
       belowTopRow={false}
+      place={null}
+      boardWidth={1440}
       phone={false}
     />,
   );
