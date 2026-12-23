@@ -1391,6 +1391,7 @@
   "shapes.bookmark": "Linkkarte",
   "shapes.topic": "Thema",
   "shapes.note": "Haftnotiz",
+  "shapes.junction": "Verzweigungspunkt",
   "shapes.geo": "Form",
   "shapes.geo.triangle": "Dreieck",
   "shapes.geo.rightTriangle": "Rechtwinkliges Dreieck",
@@ -1421,6 +1422,8 @@
   "library.count.topic_other": "{{count}} Themen",
   "library.count.note_one": "{{count}} Haftnotiz",
   "library.count.note_other": "{{count}} Haftnotizen",
+  "library.count.junction_one": "{{count}} Verzweigungspunkt",
+  "library.count.junction_other": "{{count}} Verzweigungspunkte",
   "library.count.geo_one": "{{count}} Form",
   "library.count.geo_other": "{{count}} Formen",
   "embeds.address": "Link zum Einbetten",
@@ -1769,5 +1772,6 @@
   "welcome.local.signUp": "Erstelle ein Konto, um es sicher aufzubewahren und zu teilen.",
   "welcome.board.saves": "Alles, was du zeichnest, wird sofort gespeichert.",
   "welcome.board.share": "Teile das Board, um gemeinsam live zu zeichnen.",
-  "hints.canvasPanning": "{{scroll}} oder {{spaceDrag}}, um dich auf dem Board zu bewegen, oder nutze das Hand-Werkzeug"
+  "hints.canvasPanning": "{{scroll}} oder {{spaceDrag}}, um dich auf dem Board zu bewegen, oder nutze das Hand-Werkzeug",
+  "hints.arrowBranch": "Beginne auf einem Pfeil, um ihn zu verzweigen"
 }

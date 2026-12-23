@@ -58,7 +58,8 @@ function uprightOutlineSegments(shape: Shape): Segment[] {
       return polylineSegments(diamondPoints(shape) as Vec2[], true);
     case 'geo':
       return polylineSegments(geoPoints(shape), true);
-    case 'ellipse': {
+    case 'ellipse':
+    case 'junction': {
       const cx = shape.x + shape.width / 2;
       const cy = shape.y + shape.height / 2;
       const rx = shape.width / 2;
@@ -183,7 +184,8 @@ function uprightExactOutline(shape: Shape): Vec2[] | null {
       const points = geoPoints(shape);
       return shape.edges === 'round' ? roundedPolygon(points, polygonCornerCut) : points;
     }
-    case 'ellipse': {
+    case 'ellipse':
+    case 'junction': {
       const cx = shape.x + shape.width / 2;
       const cy = shape.y + shape.height / 2;
       const points: Vec2[] = [];
@@ -235,6 +237,7 @@ export function shapeHasSolidInterior(shape: Shape): boolean {
     case 'bookmark':
     case 'topic':
     case 'note':
+    case 'junction':
       return true;
     case 'arrow':
       return false;
@@ -280,7 +283,7 @@ function uprightContainsPoint(shape: Shape, x: number, y: number): boolean {
     return x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;
   }
 
-  if (shape.kind === 'ellipse') {
+  if (shape.kind === 'ellipse' || shape.kind === 'junction') {
     const rx = shape.width / 2;
     const ry = shape.height / 2;
     if (rx === 0 || ry === 0) return false;

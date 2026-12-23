@@ -1,3 +1,4 @@
+import { junctionBounds } from './junction.js';
 import type { Point, Rect } from '../math.js';
 import { arrowBounds } from './arrow.js';
 import { diamondBounds } from './diamond.js';
@@ -51,6 +52,8 @@ export function shapeBox(shape: Shape): Rect {
       return topicBounds(shape);
     case 'note':
       return noteBounds(shape);
+    case 'junction':
+      return junctionBounds(shape);
 
     default:
       return assertNever(shape);

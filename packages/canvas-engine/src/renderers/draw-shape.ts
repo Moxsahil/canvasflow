@@ -269,6 +269,21 @@ export function drawSceneShape(
     case 'note':
       drawNoteShape(ctx, painted, painted.id !== context.editingNoteId, context.darkMode ?? false);
       break;
+    // A clean dot, never sketched: it is where lines meet, not a drawing.
+    case 'junction':
+      ctx.fillStyle = painted.strokeColor;
+      ctx.beginPath();
+      ctx.ellipse(
+        painted.x + painted.width / 2,
+        painted.y + painted.height / 2,
+        painted.width / 2,
+        painted.height / 2,
+        0,
+        0,
+        Math.PI * 2,
+      );
+      ctx.fill();
+      break;
     default:
       assertNever(painted);
   }

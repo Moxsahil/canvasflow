@@ -473,6 +473,9 @@ function shapeToSvg(
     case 'note':
       content = noteToSvg(shape, darkMode);
       break;
+    case 'junction':
+      content = `<ellipse cx="${num(shape.x + shape.width / 2)}" cy="${num(shape.y + shape.height / 2)}" rx="${num(shape.width / 2)}" ry="${num(shape.height / 2)}" fill="${escapeXml(shape.strokeColor)}"/>`;
+      break;
     default:
       assertNever(shape);
   }

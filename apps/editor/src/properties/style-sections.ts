@@ -113,11 +113,18 @@ export function styleSections(
   // page; none of them is outlined, and none has a stroke to configure.
   // A topic is drawn as a clean box sized by its words, so its look is its
   // colours alone: no weight, dash or roughness, and a fill without a pattern.
-  // A note is clean paper with words on it, and has no outline to weigh.
+  // A note is clean paper with words on it, and has no outline to weigh. A
+  // branch point is a dot in its colour, its size its arrow's.
   const stroke =
     !textOnly &&
     !every(
-      (k) => k === 'image' || k === 'embed' || k === 'bookmark' || k === 'topic' || k === 'note',
+      (k) =>
+        k === 'image' ||
+        k === 'embed' ||
+        k === 'bookmark' ||
+        k === 'topic' ||
+        k === 'note' ||
+        k === 'junction',
     );
   const anyTopic = shapeKinds.includes('topic');
   const freehandOnly = every((k) => k === 'freehand');

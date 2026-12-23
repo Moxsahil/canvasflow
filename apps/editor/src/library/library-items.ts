@@ -46,6 +46,7 @@ const KIND_NAMES: Readonly<Record<Shape['kind'], TranslationKey>> = {
   bookmark: 'shapes.bookmark',
   topic: 'shapes.topic',
   note: 'shapes.note',
+  junction: 'shapes.junction',
 };
 
 /** "3 rectangles": a run of one kind, counted. */
@@ -64,6 +65,7 @@ const KIND_COUNTS: Readonly<Record<Shape['kind'], WordKey>> = {
   bookmark: 'library.count.bookmark',
   topic: 'library.count.topic',
   note: 'library.count.note',
+  junction: 'library.count.junction',
 };
 
 export interface LibraryShapes {

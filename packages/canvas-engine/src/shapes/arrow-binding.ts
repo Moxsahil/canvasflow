@@ -94,6 +94,8 @@ export function canBindTo(shape: Shape): boolean {
     case 'text':
     case 'frame':
     case 'note':
+    case 'junction':
+      // A branch point is for this: an arrow runs into it and its branches out.
       return true;
     case 'line':
     case 'arrow':

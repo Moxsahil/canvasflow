@@ -9,6 +9,7 @@ import {
   isFrame,
   isGeo,
   isImage,
+  isJunction,
   isNote,
   isRectangle,
   isText,
@@ -100,7 +101,45 @@ function edgesIn(
     const to = boundEnd(arrow.endBinding?.shapeId, byId, held);
     if (from && to) edges.push({ arrow, from, to });
   }
-  return edges;
+  return throughBranchPoints(edges);
+}
+
+/**
+ * The edges with each branch point taken out: Mermaid has no fork in a link,
+ * so a forked arrow is written as a link from where it starts to each place a
+ * branch goes, headed and worded as the branch is — or, where the branch says
+ * nothing, as the trunk does. A branch point nothing runs into, or that leads
+ * nowhere, is left as it is.
+ */
+function throughBranchPoints(edges: readonly Edge[]): Edge[] {
+  let current = [...edges];
+  // A fork on a branch is taken out on a later pass; the count stops a loop
+  // of branch points going round for ever.
+  for (let pass = 0; pass < 16; pass++) {
+    const fork = current.find(
+      ({ to }) =>
+        isJunction(to) &&
+        current.some((edge) => edge.from === to) &&
+        current.some((edge) => edge.to === to && edge.from !== to),
+    )?.to;
+    if (!fork) return current;
+    const into = current.filter((edge) => edge.to === fork && edge.from !== fork);
+    const out = current.filter((edge) => edge.from === fork && edge.to !== fork);
+    current = [
+      ...current.filter((edge) => edge.to !== fork && edge.from !== fork),
+      ...into.flatMap((trunk) =>
+        out.map((branch) => ({
+          from: trunk.from,
+          to: branch.to,
+          arrow: {
+            ...branch.arrow,
+            label: branch.arrow.label.trim() === '' ? trunk.arrow.label : branch.arrow.label,
+          },
+        })),
+      ),
+    ];
+  }
+  return current;
 }
 
 /**

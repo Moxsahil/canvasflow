@@ -1391,6 +1391,7 @@
   "shapes.bookmark": "Scheda link",
   "shapes.topic": "Argomento",
   "shapes.note": "Nota adesiva",
+  "shapes.junction": "Punto di diramazione",
   "shapes.geo": "Forma",
   "shapes.geo.triangle": "Triangolo",
   "shapes.geo.rightTriangle": "Triangolo rettangolo",
@@ -1421,6 +1422,8 @@
   "library.count.topic_other": "{{count}} argomenti",
   "library.count.note_one": "{{count}} nota adesiva",
   "library.count.note_other": "{{count}} note adesive",
+  "library.count.junction_one": "{{count}} punto di diramazione",
+  "library.count.junction_other": "{{count}} punti di diramazione",
   "library.count.geo_one": "{{count}} forma",
   "library.count.geo_other": "{{count}} forme",
   "embeds.address": "Link da incorporare",
@@ -1769,5 +1772,6 @@
   "welcome.local.signUp": "Crea un account per tenerla al sicuro e condividerla.",
   "welcome.board.saves": "Tutto ciò che disegni viene salvato mentre lavori.",
   "welcome.board.share": "Condividi la lavagna per disegnare insieme dal vivo.",
-  "hints.canvasPanning": "{{scroll}} o {{spaceDrag}} per muoverti sulla lavagna, oppure usa lo strumento mano"
+  "hints.canvasPanning": "{{scroll}} o {{spaceDrag}} per muoverti sulla lavagna, oppure usa lo strumento mano",
+  "hints.arrowBranch": "Inizia su una freccia per diramarla"
 }

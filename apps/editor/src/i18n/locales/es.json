@@ -1391,6 +1391,7 @@
   "shapes.bookmark": "Tarjeta de enlace",
   "shapes.topic": "Tema",
   "shapes.note": "Nota adhesiva",
+  "shapes.junction": "Punto de bifurcación",
   "shapes.geo": "Forma",
   "shapes.geo.triangle": "Triángulo",
   "shapes.geo.rightTriangle": "Triángulo rectángulo",
@@ -1421,6 +1422,8 @@
   "library.count.topic_other": "{{count}} temas",
   "library.count.note_one": "{{count}} nota adhesiva",
   "library.count.note_other": "{{count}} notas adhesivas",
+  "library.count.junction_one": "{{count}} punto de bifurcación",
+  "library.count.junction_other": "{{count}} puntos de bifurcación",
   "library.count.geo_one": "{{count}} forma",
   "library.count.geo_other": "{{count}} formas",
   "embeds.address": "Enlace para insertar",
@@ -1769,5 +1772,6 @@
   "welcome.local.signUp": "Crea una cuenta para guardarlo a salvo y compartirlo.",
   "welcome.board.saves": "Todo lo que dibujas se guarda al momento.",
   "welcome.board.share": "Comparte el tablero para dibujar juntos en directo.",
-  "hints.canvasPanning": "{{scroll}} o {{spaceDrag}} para moverte por el tablero, o usa la herramienta mano"
+  "hints.canvasPanning": "{{scroll}} o {{spaceDrag}} para moverte por el tablero, o usa la herramienta mano",
+  "hints.arrowBranch": "Empieza sobre una flecha para ramificarla"
 }

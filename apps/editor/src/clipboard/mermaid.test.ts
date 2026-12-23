@@ -14,6 +14,7 @@ import {
   type GeoKind,
   type Shape,
   type StrokeStyle,
+  createJunction,
 } from '@canvasflow/canvas-engine';
 import { hasFlowchart, mermaidFlowchart } from './mermaid';
 
@@ -297,5 +298,36 @@ describe('mermaidFlowchart', () => {
     expect(mermaidFlowchart(shapes)).toBeNull();
     expect(hasFlowchart(shapes)).toBe(false);
     expect(hasFlowchart(rect('a', 0, 0))).toBe(true);
+  });
+});
+
+describe('mermaidFlowchart through a branch point', () => {
+  const dot = createJunction({ id: 'fork', centre: { x: 100, y: 100 } });
+
+  it('writes a forked arrow as a link from where it starts to where each branch goes', () => {
+    const shapes = [
+      ...rect('login', 0, 0, 'Login'),
+      ...rect('access', 200, 0, 'Access'),
+      ...rect('audit', 200, 200, 'Audit'),
+      dot,
+      arrow('trunk', 'login', 'fork', { endArrowhead: 'none', label: 'valid' }),
+      arrow('up', 'fork', 'access'),
+      arrow('down', 'fork', 'audit', { label: 'logged' }),
+    ];
+    const chart = mermaidFlowchart(shapes)!;
+    // The trunk's words on a branch that says nothing; a branch's own where it does.
+    expect(chart).toContain('n1 -->|"valid"| n2');
+    expect(chart).toContain('n1 -->|"logged"| n3');
+    expect(chart).not.toContain('fork');
+    expect(chart.split('\n').filter((line) => line.includes('-->'))).toHaveLength(2);
+  });
+
+  it('leaves a branch point nothing runs into as a node of its own', () => {
+    const chart = mermaidFlowchart([
+      ...rect('access', 200, 0, 'Access'),
+      dot,
+      arrow('up', 'fork', 'access'),
+    ])!;
+    expect(chart.split('\n').filter((line) => line.includes('-->'))).toHaveLength(1);
   });
 });

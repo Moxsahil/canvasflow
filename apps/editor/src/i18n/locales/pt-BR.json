@@ -1391,6 +1391,7 @@
   "shapes.bookmark": "Cartão de link",
   "shapes.topic": "Tópico",
   "shapes.note": "Nota adesiva",
+  "shapes.junction": "Ponto de ramificação",
   "shapes.geo": "Forma",
   "shapes.geo.triangle": "Triângulo",
   "shapes.geo.rightTriangle": "Triângulo retângulo",
@@ -1421,6 +1422,8 @@
   "library.count.topic_other": "{{count}} tópicos",
   "library.count.note_one": "{{count}} nota adesiva",
   "library.count.note_other": "{{count}} notas adesivas",
+  "library.count.junction_one": "{{count}} ponto de ramificação",
+  "library.count.junction_other": "{{count}} pontos de ramificação",
   "library.count.geo_one": "{{count}} forma",
   "library.count.geo_other": "{{count}} formas",
   "embeds.address": "Link para incorporar",
@@ -1769,5 +1772,6 @@
   "welcome.local.signUp": "Crie uma conta para guardá-lo com segurança e compartilhar.",
   "welcome.board.saves": "Tudo o que você desenha é salvo na hora.",
   "welcome.board.share": "Compartilhe o quadro para desenhar junto ao vivo.",
-  "hints.canvasPanning": "{{scroll}} ou {{spaceDrag}} para se mover pelo quadro, ou use a ferramenta mão"
+  "hints.canvasPanning": "{{scroll}} ou {{spaceDrag}} para se mover pelo quadro, ou use a ferramenta mão",
+  "hints.arrowBranch": "Comece sobre uma seta para ramificá-la"
 }

@@ -19,6 +19,10 @@ import {
   bindingTargetAt,
   ELBOW_PADDING,
   elbowBindingAt,
+  forkArrowAt,
+  junctionBinding,
+  junctionCentre,
+  type JunctionShape,
   elbowRouteTouches,
   arrowIsBoundTo,
   isUnroutedElbow,
@@ -33,6 +37,7 @@ import {
   createEmbed,
   createText,
   isArrow,
+  isJunction,
   arrowLabelAnchor,
   arrowLabelFont,
   arrowLabelOf,
@@ -305,6 +310,7 @@ import {
 import { useUndoState } from './document/useUndoState';
 import { useBoardSync } from './sync/useBoardSync';
 import {
+  BranchHint,
   PanningHint,
   WelcomeScreen,
   WelcomeToolbarHint,
@@ -699,8 +705,17 @@ function arrowEndsAttached(arrow: ArrowShape, shapes: readonly Shape[]): ArrowSh
 
   // Each end fixed at the spot of the outline it was let go at — see
   // `bindingAt` — and from now on it stays on that spot. An elbow arrow's
-  // ends take the middle of a side instead, where its line comes in square.
-  const bind = arrow.arrowType === 'elbow' ? elbowBindingAt : bindingAt;
+  // ends take the middle of a side instead, where its line comes in square;
+  // any other line meets a branch point in its very middle, where its other
+  // lines meet.
+  // A branch point is narrower than the reach, which would put every end on
+  // one side of it: its side is the one facing where the line is going.
+  const bind = (target: Shape, point: Point, other: Point, reach: number) =>
+    arrow.arrowType === 'elbow'
+      ? elbowBindingAt(target, point, other, isJunction(target) ? 0 : reach)
+      : isJunction(target)
+        ? junctionBinding(target)
+        : bindingAt(target, point, other, reach);
   return {
     ...arrow,
     startBinding: startTarget ? bind(startTarget, start, end, ARROW_BIND_MARGIN) : null,
@@ -747,6 +762,39 @@ function rerouteRetypedArrows(
 /** The board keyed by id. */
 function shapesByIdOf(shapes: readonly Shape[]): Map<string, Shape> {
   return new Map(shapes.map((shape) => [shape.id, shape]));
+}
+
+/** An arrow drawn from a spot on another arrow's line: that arrow, and the spot. */
+interface ForkPress {
+  readonly arrowId: string;
+  readonly point: Point;
+}
+
+/**
+ * The arrow an arrow was started on, forked where it was started: cut in two
+ * at a branch point there, each half attached to the dot and settled onto
+ * what it joins, for the new arrow to leave from. Returns the branch point, or
+ * null when there is nothing to fork — the arrow has gone, is locked, or the
+ * spot is at one of its ends — and the new arrow is drawn as any other is.
+ */
+function forkArrowOnBoard(doc: BoardDocument, fork: ForkPress): JunctionShape | null {
+  const board = doc.getShapes();
+  const arrow = board.find((shape) => shape.id === fork.arrowId);
+  if (!arrow || !isArrow(arrow) || lockedShapeIds(board).has(arrow.id)) return null;
+  const split = forkArrowAt(arrow, fork.point, { junction: genId(), rest: genId() });
+  if (!split) return null;
+  // In the frame its arrow stands in, as the other half is.
+  const junction = arrow.frameId ? { ...split.junction, frameId: arrow.frameId } : split.junction;
+  doc.addShape(junction);
+  doc.replaceShape(split.trunk);
+  doc.addShape(split.rest);
+  // An elbow half is routed afresh between what it now joins.
+  for (const half of [split.trunk, split.rest]) {
+    if (half.arrowType !== 'elbow' || half.routeFixed) continue;
+    doc.replaceShape(withElbowRoute(half, shapesByIdOf(doc.getShapes())));
+  }
+  settleBoundArrowsInDocument(doc, new Set([split.trunk.id, split.rest.id]));
+  return junction;
 }
 
 /**
@@ -1868,6 +1916,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
     readOnly,
     editingText: textEditingAt !== null || editingTextShapeId !== null,
   });
+  // How to fork an arrow, while drawing arrows on a board that has some.
+  const showBranchHint = useMemo(
+    () => !phone && !chromeHidden && activeTool === 'arrow' && shapes.some(isArrow),
+    [phone, chromeHidden, activeTool, shapes],
+  );
   const showPanningHint = shouldShowPanningHint({
     phone,
     chromeHidden,
@@ -3331,6 +3384,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
    * does not attach it to that shape either.
    */
   const bindArrowsRef = useRef(false);
+  /** The arrow an arrow being drawn was started on, to fork once it is let go; see `ForkPress`. */
+  const forkPressRef = useRef<ForkPress | null>(null);
   bindArrowsRef.current = preferences.values.arrowBinding && !snapOverrideRef.current;
 
   /** Arrows this gesture has to redraw, decided once when it began. */
@@ -3521,6 +3576,15 @@ export function Editor({ boardId, local = false }: EditorProps) {
       // during the gesture because it is the released ends that matter, and
       // they are not settled until the arrow is.
       const bindable = isArrow(placed) && bindArrowsRef.current;
+      // Started on another arrow's line: that arrow forks there first, and
+      // this one is attached to the branch point it forks at, as the end of
+      // any arrow is to what it is drawn from.
+      const fork = forkPressRef.current;
+      forkPressRef.current = null;
+      // Its own undo step, the fork and the new arrow together, however soon
+      // after the last edit it comes.
+      if (bindable && fork) doc.breakUndoGroup();
+      const junction = bindable && fork ? forkArrowOnBoard(doc, fork) : null;
       const attached = bindable ? attachArrowEnds(placed as ArrowShape, doc.getShapes()) : placed;
       // An elbow arrow lands routed, attached or not.
       const bound =
@@ -3534,6 +3598,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
       if (isArrow(bound) && (bound.startBinding || bound.endBinding)) {
         settleBoundArrowsInDocument(doc, new Set([bound.id]));
       }
+      // The dot over every line that meets at it.
+      if (junction) doc.bringToFront(junction.id);
 
       // A note is put down to be written on, so its words open at once.
       if (isNote(bound)) {
@@ -3997,7 +4063,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 : origin;
               vertexReleasedRef.current = false;
             }
-          } else if (selectedShape) {
+          } else if (selectedShape && !isJunction(selectedShape)) {
+            // A branch point has no handles: it is only ever moved.
             const hitSize = phone ? PHONE_HANDLE_HIT : undefined;
             hitRotate = hitTestRotateHandle(selectedShape, point.x, point.y, camera.zoom, hitSize);
             hitHandle = hitRotate
@@ -4136,6 +4203,22 @@ export function Editor({ boardId, local = false }: EditorProps) {
         if (snappingActive(preferences.values.snapToObjects, snapOverride)) {
           const result = snapForPointer(point, tool);
           downPoint = { x: point.x + result.dx, y: point.y + result.dy };
+        }
+        // An arrow started on another arrow's line branches from it: it
+        // starts on the line, and the line forks there once it is let go.
+        forkPressRef.current = null;
+        if (tool === 'arrow' && pressButton === 0 && !readOnly && bindArrowsRef.current) {
+          const hit = hitTest(pickableShapes, spatialIndex, point.x, point.y, camera.zoom, {
+            margin,
+          });
+          const fork =
+            hit && isArrow(hit) && !lockedIds.has(hit.id)
+              ? forkArrowAt(hit, point, { junction: 'fork', rest: 'fork-rest' })
+              : null;
+          if (fork && hit) {
+            downPoint = junctionCentre(fork.junction);
+            forkPressRef.current = { arrowId: hit.id, point: downPoint };
+          }
         }
       } else {
         snapTargetsRef.current = NO_SNAP_TARGETS;
@@ -8284,6 +8367,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                     with or without them. */}
                 {/* Space plays and pauses a flow, so the tip is wrong while one plays. */}
                 {showPanningHint && !flowOn && <PanningHint theme={presenceTheme} />}
+                {showBranchHint && <BranchHint theme={presenceTheme} />}
                 {showWelcome && <WelcomeToolbarHint />}
                 {/* Above the bar, and not for viewers: it governs what happens
                     after a tool draws, and a viewer's tools never do. */}

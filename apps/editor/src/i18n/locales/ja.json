@@ -1352,6 +1352,7 @@
   "shapes.bookmark": "リンクカード",
   "shapes.topic": "トピック",
   "shapes.note": "付箋",
+  "shapes.junction": "分岐点",
   "shapes.geo": "図形",
   "shapes.geo.triangle": "三角形",
   "shapes.geo.rightTriangle": "直角三角形",
@@ -1378,6 +1379,7 @@
   "library.count.bookmark_other": "リンクカード {{count}} 件",
   "library.count.topic_other": "トピック {{count}} 件",
   "library.count.note_other": "付箋 {{count}} 枚",
+  "library.count.junction_other": "分岐点 {{count}} 個",
   "library.count.geo_other": "図形 {{count}} 個",
   "embeds.address": "埋め込むリンク",
   "embeds.placeholder": "リンクまたは埋め込みコードを貼り付け",
@@ -1717,5 +1719,6 @@
   "welcome.local.signUp": "アカウントを作成すると、安全に保管して共有できます。",
   "welcome.board.saves": "描いたものはその場で保存されます。",
   "welcome.board.share": "ボードを共有すれば、ライブで一緒に描けます。",
-  "hints.canvasPanning": "{{scroll}} または {{spaceDrag}} でボードを移動、または手のひらツールを使います"
+  "hints.canvasPanning": "{{scroll}} または {{spaceDrag}} でボードを移動、または手のひらツールを使います",
+  "hints.arrowBranch": "矢印の上から描き始めると分岐できます"
 }

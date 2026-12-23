@@ -1391,6 +1391,7 @@
   "shapes.bookmark": "लिंक कार्ड",
   "shapes.topic": "विषय",
   "shapes.note": "स्टिकी नोट",
+  "shapes.junction": "शाखा बिंदु",
   "shapes.geo": "आकृति",
   "shapes.geo.triangle": "त्रिभुज",
   "shapes.geo.rightTriangle": "समकोण त्रिभुज",
@@ -1421,6 +1422,8 @@
   "library.count.topic_other": "{{count}} विषय",
   "library.count.note_one": "{{count}} स्टिकी नोट",
   "library.count.note_other": "{{count}} स्टिकी नोट",
+  "library.count.junction_one": "{{count}} शाखा बिंदु",
+  "library.count.junction_other": "{{count}} शाखा बिंदु",
   "library.count.geo_one": "{{count}} आकृति",
   "library.count.geo_other": "{{count}} आकृतियाँ",
   "embeds.address": "एम्बेड करने का लिंक",
@@ -1769,5 +1772,6 @@
   "welcome.local.signUp": "इसे सुरक्षित रखने और शेयर करने के लिए अकाउंट बनाएँ।",
   "welcome.board.saves": "आप जो भी ड्रॉ करते हैं, वह साथ-साथ सेव होता जाता है।",
   "welcome.board.share": "साथ मिलकर लाइव ड्रॉ करने के लिए बोर्ड शेयर करें।",
-  "hints.canvasPanning": "बोर्ड पर घूमने के लिए {{scroll}} या {{spaceDrag}} करें, या हाथ टूल इस्तेमाल करें"
+  "hints.canvasPanning": "बोर्ड पर घूमने के लिए {{scroll}} या {{spaceDrag}} करें, या हाथ टूल इस्तेमाल करें",
+  "hints.arrowBranch": "किसी तीर से शाखा निकालने के लिए उसी पर से शुरू करें"
 }

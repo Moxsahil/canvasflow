@@ -29,3 +29,5 @@ export * from './visibility.js';
 export * from './rotation.js';
 export * from './rotate-handle.js';
 export * from './elbow-route.js';
+export * from './junction.js';
+export * from './arrow-branch.js';

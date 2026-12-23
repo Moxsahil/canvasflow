@@ -501,6 +501,26 @@ export interface TopicShape extends BaseShape {
   readonly topicShape?: TopicLook;
 }
 
+// --- Branch point ---
+
+/**
+ * The spot where an arrow forks: a dot the arrow runs into and its branches
+ * leave from, each of them an arrow attached to it.
+ *
+ * A shape of its own rather than something inside an arrow, so every way an
+ * arrow already holds on to a shape — following it when it moves, letting go
+ * when it goes, being routed round to it — holds the branches to the fork
+ * too. Moving the dot moves the fork, and everything attached follows.
+ *
+ * Its box is square, its size set by the stroke of the arrow it was made on,
+ * and it is drawn as a filled dot in its stroke colour.
+ */
+export interface JunctionShape extends BaseShape {
+  readonly kind: 'junction';
+  readonly width: number;
+  readonly height: number;
+}
+
 // --- The union ---
 
 export type Shape =
@@ -517,7 +537,8 @@ export type Shape =
   | BookmarkShape
   | FrameShape
   | TopicShape
-  | NoteShape;
+  | NoteShape
+  | JunctionShape;
 
 /**
  * A shape's scale, checked at every read rather than trusted.
@@ -574,6 +595,10 @@ export function isGeoKind(value: unknown): value is GeoKind {
 /** Whether this shape can hold text of its own: a box, an ellipse, a diamond or a geo outline. */
 export function isTextContainer(s: Shape): s is TextContainerShape {
   return s.kind === 'rectangle' || s.kind === 'ellipse' || s.kind === 'diamond' || s.kind === 'geo';
+}
+
+export function isJunction(s: Shape): s is JunctionShape {
+  return s.kind === 'junction';
 }
 
 export function isArrow(s: Shape): s is ArrowShape {
