@@ -7,7 +7,9 @@ import { hiddenShapeIds } from '../shapes/visibility.js';
  *
  * Every arrow with a head is a hop, from the end without the head to the end
  * with it. An arrow with heads at both ends is two hops, one each way, and a
- * line with no heads is not part of the flow at all. Each end of a hop is the
+ * line with no heads is not part of the flow at all — unless one of its ends
+ * is a branch point: the trunk of a forked arrow runs into its fork without a
+ * head, and carries the flow from its start on into the branches. Each end of a hop is the
  * shape it is attached to, or, where it is attached to nothing, a loose end of
  * its own: an arrow out of a box into empty space still carries something away
  * from the box, and one drawn from nowhere into a box still brings something
@@ -65,12 +67,13 @@ export function buildFlowGraph(shapes: readonly Shape[]): FlowGraph {
   const hops: FlowHop[] = [];
   for (const shape of shapes) {
     if (shape.kind !== 'arrow' || hidden.has(shape.id)) continue;
-    const forward = shape.endArrowhead !== 'none';
-    const back = shape.startArrowhead !== 'none';
-    if (!forward && !back) continue;
-
     const start = attachedShapeId(shape.startBinding, ends);
     const end = attachedShapeId(shape.endBinding, ends);
+    const headless = shape.endArrowhead === 'none' && shape.startArrowhead === 'none';
+    const forked = [start, end].some((id) => id !== null && ends.get(id)?.kind === 'junction');
+    const forward = shape.endArrowhead !== 'none' || (headless && forked);
+    const back = shape.startArrowhead !== 'none';
+    if (!forward && !back) continue;
     const startKey = start ?? `${shape.id}:start`;
     const endKey = end ?? `${shape.id}:end`;
     if (forward) {

@@ -88,3 +88,17 @@ describe('the shapes tool', () => {
     expect(sections.stroke).toBe(true);
   });
 });
+
+describe('styleSections for a branch point', () => {
+  it('offers its colour and nothing a dot does not have', () => {
+    const sections = styleSections(['junction'], { fillColor: null });
+    expect(sections).toMatchObject({
+      strokeColour: true,
+      stroke: false,
+      strokeTreatments: false,
+      fill: false,
+      corners: false,
+      arrow: false,
+    });
+  });
+});

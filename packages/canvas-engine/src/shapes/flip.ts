@@ -118,7 +118,8 @@ export function flipShape(shape: Shape, axis: FlipAxis, center: Point): Shape {
     case 'bookmark':
     case 'frame':
     case 'topic':
-    case 'note': {
+    case 'note':
+    case 'junction': {
       // A topic is moved like any box. Only a centre's position is read — the
       // rest are put where the layout says — and which way a map's branches
       // grow is turned over by `mindMapFlipPatches`.

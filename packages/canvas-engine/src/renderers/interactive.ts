@@ -237,11 +237,13 @@ export function renderInteractiveScene(
 
     // --- Handles — only when exactly one shape is selected, and it is not
     // locked: a locked shape has nothing a handle could change. Nor a topic,
-    // which its words size and its map places ---
+    // which its words size and its map places, nor a branch point, which is
+    // only ever moved ---
     if (
       selectedShapes.length === 1 &&
       !lockedIds?.has(selectedShapes[0]!.id) &&
-      selectedShapes[0]!.kind !== 'topic'
+      selectedShapes[0]!.kind !== 'topic' &&
+      selectedShapes[0]!.kind !== 'junction'
     ) {
       const only = selectedShapes[0]!;
       const pointHandles = visibleShapeHandles(only, zoom);

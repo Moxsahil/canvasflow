@@ -57,3 +57,20 @@ export function PanningHint({ theme }: { theme: SurfaceTheme }) {
     </div>
   );
 }
+
+/**
+ * The line just over the toolbar while the arrow tool is in hand on a board
+ * with arrows on it: how to fork one, which nothing on screen otherwise says.
+ */
+export function BranchHint({ theme }: { theme: SurfaceTheme }) {
+  const t = useT();
+  return (
+    <div
+      className="cf-panning-hint text-xs text-neutral-500 dark:text-neutral-400"
+      style={windowThemeVars(theme)}
+      data-testid="branch-hint"
+    >
+      {t('hints.arrowBranch')}
+    </div>
+  );
+}

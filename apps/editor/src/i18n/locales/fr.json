@@ -1391,6 +1391,7 @@
   "shapes.bookmark": "Carte de lien",
   "shapes.topic": "Sujet",
   "shapes.note": "Note adhésive",
+  "shapes.junction": "Point d’embranchement",
   "shapes.geo": "Forme",
   "shapes.geo.triangle": "Triangle",
   "shapes.geo.rightTriangle": "Triangle rectangle",
@@ -1421,6 +1422,8 @@
   "library.count.topic_other": "{{count}} sujets",
   "library.count.note_one": "{{count}} note adhésive",
   "library.count.note_other": "{{count}} notes adhésives",
+  "library.count.junction_one": "{{count}} point d’embranchement",
+  "library.count.junction_other": "{{count}} points d’embranchement",
   "library.count.geo_one": "{{count}} forme",
   "library.count.geo_other": "{{count}} formes",
   "embeds.address": "Lien à intégrer",
@@ -1769,5 +1772,6 @@
   "welcome.local.signUp": "Créez un compte pour le garder en sécurité et le partager.",
   "welcome.board.saves": "Tout ce que vous dessinez est enregistré au fur et à mesure.",
   "welcome.board.share": "Partagez le tableau pour dessiner ensemble en direct.",
-  "hints.canvasPanning": "{{scroll}} ou {{spaceDrag}} pour vous déplacer sur le tableau, ou utilisez l’outil main"
+  "hints.canvasPanning": "{{scroll}} ou {{spaceDrag}} pour vous déplacer sur le tableau, ou utilisez l’outil main",
+  "hints.arrowBranch": "Commencez sur une flèche pour la ramifier"
 }

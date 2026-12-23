@@ -1,3 +1,4 @@
+import { createJunction } from '../shapes/junction.js';
 import {
   createArrow,
   createDiamond,
@@ -300,6 +301,19 @@ function rebuildShape(
         mapLayout: readMapLayout(candidate.mapLayout),
         mapLines: readMapLines(candidate.mapLines),
         topicShape: readTopicLook(candidate.topicShape),
+      });
+    }
+
+    case 'junction': {
+      const width = finite(candidate.width);
+      const height = finite(candidate.height);
+      if (width === undefined || height === undefined || width <= 0 || height <= 0) return null;
+      // Always round: the smaller side, about the middle of what was given.
+      const size = Math.min(width, height);
+      return createJunction({
+        ...common,
+        centre: { x: x + width / 2, y: y + height / 2 },
+        size,
       });
     }
 

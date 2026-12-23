@@ -1,3 +1,4 @@
+import { JUNCTION_SIZE } from '../shapes/junction.js';
 import * as Y from 'yjs';
 import { readLink } from '../shapes/link.js';
 import { readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
@@ -89,6 +90,10 @@ export function shapeToYMap(shape: Shape): Y.Map<unknown> {
       map.set('width', shape.width);
       map.set('height', shape.height);
       writeShapeText(map, shape);
+      break;
+    case 'junction':
+      map.set('width', shape.width);
+      map.set('height', shape.height);
       break;
     case 'geo':
       map.set('geo', shape.geo);
@@ -366,6 +371,18 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
         edges,
         ...readShapeText(map),
       } as Shape);
+    case 'junction': {
+      // Checked rather than cast: a dot of no size, or of NaN, cannot be seen,
+      // grabbed or attached to.
+      const size = (value: unknown) =>
+        typeof value === 'number' && Number.isFinite(value) && value > 0 ? value : JUNCTION_SIZE;
+      return withZ({
+        ...base,
+        kind: 'junction',
+        width: size(map.get('width')),
+        height: size(map.get('height')),
+      } as Shape);
+    }
     case 'ellipse':
       return withZ({
         ...base,

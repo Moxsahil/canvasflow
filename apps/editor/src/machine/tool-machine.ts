@@ -601,14 +601,16 @@ export const toolMachine = setup({
             },
           };
         // Not sized by dragging a box: freehand tracks the pointer itself,
-        // text is placed by a click and sized by what is typed into it, and an
-        // image or an embed arrives at its own size from where it was chosen.
+        // text is placed by a click and sized by what is typed into it, an
+        // image or an embed arrives at its own size from where it was chosen,
+        // and a branch point is made by forking an arrow, never drawn.
         case 'freehand':
         case 'text':
         case 'image':
         case 'embed':
         case 'bookmark':
         case 'topic':
+        case 'junction':
           return {};
         default: {
           // Every kind is listed above, so this is unreachable — and a new

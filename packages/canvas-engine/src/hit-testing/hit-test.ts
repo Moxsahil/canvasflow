@@ -188,7 +188,10 @@ function uprightHitAt(shape: Shape, x: number, y: number, reach: number): ShapeH
     case 'embed':
     case 'bookmark':
     case 'topic':
-    case 'note': {
+    case 'note':
+    case 'junction': {
+      // A dot a few pixels wide, like a box, is grabbed by its box and the
+      // margin round it.
       const b = shapeBounds(shape);
       const inside =
         x >= b.x - reach &&

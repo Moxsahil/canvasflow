@@ -1352,6 +1352,7 @@
   "shapes.bookmark": "링크 카드",
   "shapes.topic": "주제",
   "shapes.note": "스티커 메모",
+  "shapes.junction": "분기점",
   "shapes.geo": "도형",
   "shapes.geo.triangle": "삼각형",
   "shapes.geo.rightTriangle": "직각삼각형",
@@ -1378,6 +1379,7 @@
   "library.count.bookmark_other": "링크 카드 {{count}}개",
   "library.count.topic_other": "주제 {{count}}개",
   "library.count.note_other": "스티커 메모 {{count}}개",
+  "library.count.junction_other": "분기점 {{count}}개",
   "library.count.geo_other": "도형 {{count}}개",
   "embeds.address": "임베드할 링크",
   "embeds.placeholder": "링크 또는 임베드 코드 붙여 넣기",
@@ -1717,5 +1719,6 @@
   "welcome.local.signUp": "계정을 만들면 안전하게 보관하고 공유할 수 있습니다.",
   "welcome.board.saves": "그리는 모든 것이 바로 저장됩니다.",
   "welcome.board.share": "보드를 공유해 함께 실시간으로 그려 보세요.",
-  "hints.canvasPanning": "{{scroll}} 또는 {{spaceDrag}}로 보드를 이동하거나 손 도구를 사용하세요"
+  "hints.canvasPanning": "{{scroll}} 또는 {{spaceDrag}}로 보드를 이동하거나 손 도구를 사용하세요",
+  "hints.arrowBranch": "화살표 위에서 시작하면 가지를 칠 수 있습니다"
 }
