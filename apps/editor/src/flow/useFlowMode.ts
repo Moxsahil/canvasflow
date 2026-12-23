@@ -14,6 +14,7 @@ import {
   type SimFaults,
 } from '@canvasflow/canvas-engine';
 import type { Point } from '../machine/tool-machine.types';
+import type { ScenarioSetup } from './flow-scenarios';
 import { tapDragSlopFor } from '../pointer/usePointerEvents';
 import {
   FLOW_REACH_COARSE,
@@ -56,12 +57,13 @@ export interface FlowTarget {
 
 /**
  * What the panel beside the flow is showing: its steps, the load test's
- * checks or results, or a box's settings.
+ * checks, results or scenarios, or a box's settings.
  */
 export type FlowPanel =
   | { readonly kind: 'steps' }
   | { readonly kind: 'checks' }
   | { readonly kind: 'results' }
+  | { readonly kind: 'scenarios' }
   | { readonly kind: 'box'; readonly shapeId: string };
 
 /** Where the flow is: the round, and the step of that round's wave, -1 while it rests. */
@@ -150,6 +152,8 @@ export interface FlowMode {
   readonly traffic: number;
   /** What the load test is trying going wrong, box by box: only on this screen. */
   readonly faults: SimFaults;
+  /** What is tried on the system as things stand: what a scenario would keep. */
+  readonly setup: ScenarioSetup;
   /** A press is moving the board. */
   readonly dragging: boolean;
   enter: () => void;
@@ -161,6 +165,8 @@ export interface FlowMode {
   toggleFault: (shapeId: string, kind: FaultKind) => void;
   /** Mend every arrow broken, and every fault tried. */
   repairAll: () => void;
+  /** Put a scenario's setup in place of whatever is tried now. */
+  applySetup: (setup: ScenarioSetup) => void;
   /** Keep a decision on its next answer, or once on its last, back to taking turns. */
   nextAnswer: (decisionId: string) => void;
   toggleSteps: () => void;
@@ -315,6 +321,19 @@ export function useFlowMode({
     clockRef.current.phase = 0;
   }, []);
 
+  const setup: ScenarioSetup = useMemo(
+    () => ({ traffic, faults, broken, kept }),
+    [traffic, faults, broken, kept],
+  );
+  const applySetup = useCallback((next: ScenarioSetup) => {
+    setTraffic(next.traffic);
+    setFaults(next.faults);
+    setBroken(next.broken);
+    setKept(next.kept);
+    clockRef.current.phase = 0;
+    setRedraw((was) => was + 1);
+  }, []);
+
   // So does a decision kept on another answer.
   const nextAnswer = useCallback(
     (decisionId: string) => {
@@ -332,8 +351,8 @@ export function useFlowMode({
   );
   const toggleLoadTest = useCallback(() => {
     setLoadTest((was) => {
-      // A box's settings, the checks, the results and the faults tried
-      // belong to the load test, and go with it.
+      // A box's settings, the checks, the results, the scenarios and the
+      // faults tried belong to the load test, and go with it.
       if (was) {
         setPanel((open) => (open?.kind === 'steps' ? open : null));
         setFaults(NO_FAULTS);
@@ -512,6 +531,7 @@ export function useFlowMode({
     loadTest,
     traffic,
     faults,
+    setup,
     dragging,
     enter,
     exit,
@@ -520,6 +540,7 @@ export function useFlowMode({
     toggleArrow,
     toggleFault,
     repairAll,
+    applySetup,
     nextAnswer,
     toggleSteps,
     openPanel: setPanel,

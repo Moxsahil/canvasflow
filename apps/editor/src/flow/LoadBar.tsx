@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from 'react';
-import { Gauge, ListChecks, TrendingUp } from 'lucide-react';
+import { Bookmark, Gauge, ListChecks, TrendingUp } from 'lucide-react';
 import type { Shape, SimFinding } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { formatLocale, useT } from '../i18n';
@@ -19,6 +19,8 @@ interface LoadBarProps {
   onToggleChecks: () => void;
   resultsOpen: boolean;
   onToggleResults: () => void;
+  scenariosOpen: boolean;
+  onToggleScenarios: () => void;
 }
 
 /** The answered share under which it shows in red: one request in a hundred failing. */
@@ -28,8 +30,8 @@ const WORRYING = 0.99;
  * The system as a whole while a load test runs: how much comes in, how much
  * comes back answered, how long it takes on average and for the slowest one
  * in twenty, and what is holding it up — with how much traffic to send in,
- * a sudden burst of it, the checks on how it is set up, and the results:
- * how much it takes before it breaks.
+ * a sudden burst of it, the checks on how it is set up, the results — how
+ * much it takes before it breaks — and the scenarios saved to run again.
  */
 export function LoadBar({
   store,
@@ -42,6 +44,8 @@ export function LoadBar({
   onToggleChecks,
   resultsOpen,
   onToggleResults,
+  scenariosOpen,
+  onToggleScenarios,
 }: LoadBarProps) {
   const t = useT();
   const frame = useSyncExternalStore(store.subscribe, store.get, store.get);
@@ -136,6 +140,16 @@ export function LoadBar({
       >
         <Gauge aria-hidden="true" className="size-3.5" />
         {t('flow.results')}
+      </button>
+      <button
+        type="button"
+        onClick={onToggleScenarios}
+        aria-pressed={scenariosOpen}
+        data-testid="load-scenarios"
+        className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 hover:bg-(--button-hover-bg) aria-pressed:bg-(--button-hover-bg)"
+      >
+        <Bookmark aria-hidden="true" className="size-3.5" />
+        {t('flow.scenarios')}
       </button>
     </div>
   );
