@@ -3,6 +3,7 @@ import {
   createDiamond,
   createEllipse,
   createFrame,
+  createGeo,
   createLine,
   createNote,
   createRectangle,
@@ -11,6 +12,7 @@ import {
   type ArrowBinding,
   type BaseStyleInput,
   type Edges,
+  type GeoKind,
   type Shape,
   NOTE_COLORS,
 } from '@canvasflow/canvas-engine';
@@ -139,6 +141,29 @@ class Item {
     return this.add(
       createDiamond({
         ...this.next(),
+        x,
+        y,
+        width: w,
+        height: h,
+        ...this.style,
+        ...style,
+        ...this.words(words, options),
+      }),
+    );
+  }
+
+  /** One of the Shapes tool's outlines — a cylinder, a parallelogram — with words in it. */
+  geo(
+    geo: GeoKind,
+    { x, y, w, h }: Box,
+    style: Style = {},
+    words?: string,
+    options?: TextOptions,
+  ): string {
+    return this.add(
+      createGeo({
+        ...this.next(),
+        geo,
         x,
         y,
         width: w,
@@ -309,30 +334,13 @@ const flowchart = pack(
     [
       'library.pack.flowchart.inputOutput',
       (d) => {
-        d.line(0, 0, [
-          [28, 0],
-          [180, 0],
-          [152, 64],
-          [0, 64],
-          [28, 0],
-        ]);
-        d.label({ x: 0, y: 0, w: 180, h: 64 }, 'Input');
+        d.geo('parallelogram', { x: 0, y: 0, w: 180, h: 64 }, {}, 'Input');
       },
     ],
     [
       'library.pack.flowchart.database',
       (d) => {
-        d.ellipse({ x: 0, y: 0, w: 120, h: 30 });
-        d.line(0, 15, [
-          [0, 0],
-          [0, 80],
-        ]);
-        d.line(120, 15, [
-          [0, 0],
-          [0, 80],
-        ]);
-        d.ellipse({ x: 0, y: 80, w: 120, h: 30 });
-        d.label({ x: 0, y: 30, w: 120, h: 50 }, 'Database', { size: 18 });
+        d.geo('cylinder', { x: 0, y: 0, w: 120, h: 110 }, {}, 'Database', { size: 18 });
       },
     ],
     [
