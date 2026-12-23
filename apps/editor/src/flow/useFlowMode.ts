@@ -43,11 +43,20 @@ import {
  * and what it stops are that round's own.
  */
 
-/** What a click on the board would act on: an arrow, or a decision's diamond. */
+/**
+ * What a click on the board would act on: an arrow, a decision's diamond, or
+ * during a load test, a box whose settings it opens.
+ */
 export interface FlowTarget {
-  readonly kind: 'arrow' | 'decision';
+  readonly kind: 'arrow' | 'decision' | 'box';
   readonly id: string;
 }
+
+/** What the panel beside the flow is showing: its steps, the load test's checks, or a box's settings. */
+export type FlowPanel =
+  | { readonly kind: 'steps' }
+  | { readonly kind: 'checks' }
+  | { readonly kind: 'box'; readonly shapeId: string };
 
 /** Where the flow is: the round, and the step of that round's wave, -1 while it rests. */
 export interface FlowPlayhead {
@@ -113,6 +122,8 @@ export interface FlowMode {
   readonly waveFor: (round: number) => FlowWave;
   /** The answers decisions are kept on; the rest take turns. */
   readonly kept: FlowChoices;
+  /** The arrows broken, by id. */
+  readonly broken: ReadonlySet<string>;
   readonly arrows: ReadonlyMap<string, FlowArrow>;
   readonly shapesById: ReadonlyMap<string, Shape>;
   /** The flow's clock; read and moved by the layer. */
@@ -125,6 +136,12 @@ export interface FlowMode {
   readonly redraw: number;
   /** Whether the list of steps is open. */
   readonly stepsOpen: boolean;
+  /** What the panel beside the flow is showing, if it is open. */
+  readonly panel: FlowPanel | null;
+  /** Whether the flow is run as a load test, with numbers on its boxes. */
+  readonly loadTest: boolean;
+  /** How much traffic the load test sends in, as a multiple of what its sources send. */
+  readonly traffic: number;
   /** A press is moving the board. */
   readonly dragging: boolean;
   enter: () => void;
@@ -136,6 +153,9 @@ export interface FlowMode {
   /** Keep a decision on its next answer, or once on its last, back to taking turns. */
   nextAnswer: (decisionId: string) => void;
   toggleSteps: () => void;
+  openPanel: (panel: FlowPanel | null) => void;
+  toggleLoadTest: () => void;
+  setTraffic: (traffic: number) => void;
   /** Pause on this step of the round the flow is on, its packets halfway along. */
   goToStep: (stage: number) => void;
   /** Pause on the step before or after the one the flow is on, into the next or last round past either end. */
@@ -194,7 +214,9 @@ export function useFlowMode({
   const [kept, setKept] = useState<FlowChoices>(NO_CHOICES);
   const [hovered, setHovered] = useState<FlowTarget | null>(null);
   const [dragging, setDragging] = useState(false);
-  const [stepsOpen, setStepsOpen] = useState(false);
+  const [panel, setPanel] = useState<FlowPanel | null>(null);
+  const [loadTest, setLoadTest] = useState(false);
+  const [traffic, setTraffic] = useState(1);
   const [redraw, setRedraw] = useState(0);
   const [playhead] = useState(createPlayheadStore);
   const clockRef = useRef<FlowClock>({ ...START });
@@ -243,6 +265,8 @@ export function useFlowMode({
     setHovered(null);
     setBroken(NO_BREAKS);
     setKept(NO_CHOICES);
+    setPanel(null);
+    setLoadTest(false);
     setOn(false);
   }, []);
 
@@ -274,7 +298,18 @@ export function useFlowMode({
     [graph, kept],
   );
 
-  const toggleSteps = useCallback(() => setStepsOpen((was) => !was), []);
+  const stepsOpen = panel?.kind === 'steps';
+  const toggleSteps = useCallback(
+    () => setPanel((was) => (was?.kind === 'steps' ? null : { kind: 'steps' })),
+    [],
+  );
+  const toggleLoadTest = useCallback(() => {
+    setLoadTest((was) => {
+      // A box's settings and the checks belong to the load test, and go with it.
+      if (was) setPanel((open) => (open?.kind === 'steps' ? open : null));
+      return !was;
+    });
+  }, []);
 
   const pauseOn = useCallback((round: number, stage: number) => {
     setPlaying(false);
@@ -321,15 +356,35 @@ export function useFlowMode({
     [graph, shapesById],
   );
 
-  /** What a click at the point would act on: an arrow first, as they meet a diamond at its edge. */
+  /** During a load test, the box in the flow under the point, whose settings a click opens. */
+  const boxAt = useCallback(
+    (point: Point): string | null => {
+      if (!loadTest) return null;
+      let found: string | null = null;
+      // The topmost: the last drawn, as the board draws them.
+      for (const shape of shown) {
+        if (shape.kind === 'arrow' || shape.kind === 'junction' || shape.kind === 'diamond')
+          continue;
+        if (!graph.outgoing.has(shape.id) && !graph.hops.some((hop) => hop.to === shape.id))
+          continue;
+        if (shapeContainsPoint(shape, point.x, point.y)) found = shape.id;
+      }
+      return found;
+    },
+    [loadTest, shown, graph],
+  );
+
+  /** What a click at the point would act on: an arrow first, as they meet a diamond or a box at its edge. */
   const targetAt = useCallback(
     (point: Point, reach: number): FlowTarget | null => {
       const arrowId = flowArrowAt(arrows, point, reach);
       if (arrowId) return { kind: 'arrow', id: arrowId };
       const decisionId = decisionAt(point);
-      return decisionId ? { kind: 'decision', id: decisionId } : null;
+      if (decisionId) return { kind: 'decision', id: decisionId };
+      const boxId = boxAt(point);
+      return boxId ? { kind: 'box', id: boxId } : null;
     },
-    [arrows, decisionAt],
+    [arrows, decisionAt, boxAt],
   );
 
   const pointerDown = useCallback(
@@ -380,6 +435,7 @@ export function useFlowMode({
       const target = targetAt(point, reach);
       if (target?.kind === 'arrow') toggleArrow(target.id);
       else if (target?.kind === 'decision') nextAnswer(target.id);
+      else if (target?.kind === 'box') setPanel({ kind: 'box', shapeId: target.id });
     },
     [targetAt, zoom, toggleArrow, nextAnswer],
   );
@@ -413,6 +469,7 @@ export function useFlowMode({
     graph,
     waveFor,
     kept,
+    broken,
     arrows,
     shapesById,
     clockRef,
@@ -420,6 +477,9 @@ export function useFlowMode({
     playhead,
     redraw,
     stepsOpen,
+    panel,
+    loadTest,
+    traffic,
     dragging,
     enter,
     exit,
@@ -429,6 +489,9 @@ export function useFlowMode({
     repairAll,
     nextAnswer,
     toggleSteps,
+    openPanel: setPanel,
+    toggleLoadTest,
+    setTraffic,
     goToStep,
     stepBy,
     pointerDown,

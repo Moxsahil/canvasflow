@@ -24,6 +24,7 @@ import { useT } from '../i18n';
 import type { Camera } from '../machine/tool-machine.types';
 import { packetColor, type FlowArrow } from './flow-arrows';
 import type { FlowClock, FlowTarget } from './useFlowMode';
+import type { LoadStore } from './useLoadTest';
 
 interface FlowLayerProps {
   /** Each round's wave. */
@@ -39,6 +40,8 @@ interface FlowLayerProps {
   onStage: (round: number, stage: number) => void;
   /** Goes up when a paused flow has to be drawn again. */
   redraw: number;
+  /** A load test running with the flow, whose boxes are ringed by how they are coping. */
+  load?: LoadStore | null;
   camera: Camera;
   width: number;
   height: number;
@@ -48,6 +51,13 @@ interface FlowLayerProps {
   /** The board's ground, which rings each packet so it stands off the line under it. */
   ground: string;
 }
+
+/** The ring round a box that is busy, and one that is down, in a load test. */
+const BUSY_LIGHT = '#e8590c';
+const BUSY_DARK = '#ffa94d';
+const DOWN = '#868e96';
+/** How wide a box's ring is drawn, on screen. */
+const HEALTH_WIDTH = 4;
 
 /** What a broken arrow is marked in: the theme's danger red, light and dark. */
 const DANGER_LIGHT = '#e03131';
@@ -96,6 +106,7 @@ export function FlowLayer({
   hovered,
   onStage,
   redraw,
+  load,
   camera,
   width,
   height,
@@ -195,7 +206,7 @@ export function FlowLayer({
           tracePath(ctx, arrow.path);
           ctx.stroke();
         }
-      } else if (hovered?.kind === 'decision') {
+      } else if (hovered?.kind === 'decision' || hovered?.kind === 'box') {
         const shape = shapesById.get(hovered.id);
         if (shape) {
           traceOutline(ctx, shape);
@@ -203,6 +214,35 @@ export function FlowLayer({
         }
       }
       ctx.globalAlpha = 1;
+
+      // In a load test, each box ringed by how it is coping: amber when busy,
+      // red and beating when overloaded, grey when down. One coping fine is
+      // left as it is drawn.
+      const loadFrame = load?.get();
+      if (loadFrame) {
+        const beat = 0.55 + 0.35 * Math.sin(now / 160);
+        for (const node of loadFrame.model.nodes.values()) {
+          if (!node.shapeId || node.role !== 'component') continue;
+          const health = loadFrame.state.nodes.get(node.key)?.health;
+          if (!health || health === 'ok') continue;
+          const shape = shapesById.get(node.shapeId);
+          if (!shape) continue;
+          ctx.strokeStyle =
+            health === 'busy'
+              ? darkMode
+                ? BUSY_DARK
+                : BUSY_LIGHT
+              : health === 'down'
+                ? DOWN
+                : danger;
+          ctx.globalAlpha = health === 'overloaded' ? beat : 0.85;
+          ctx.lineWidth = HEALTH_WIDTH * onePixel;
+          ctx.lineJoin = 'round';
+          traceOutline(ctx, shape);
+          ctx.stroke();
+        }
+        ctx.globalAlpha = 1;
+      }
 
       // A ring round each shape a packet is landing on, fading as it goes.
       for (const [shapeId, glow] of landingGlows(wave, clock)) {
@@ -310,6 +350,7 @@ export function FlowLayer({
     hovered,
     onStage,
     redraw,
+    load,
     width,
     height,
     devicePixelRatio,

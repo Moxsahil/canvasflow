@@ -1,0 +1,167 @@
+import { useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
+import { Check, ChevronDown } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { MenuGlide, menuRowClasses, menuSurfaceClasses } from '@/components/ui/menu-look';
+import { chipClasses, mutedText, wellOpenClasses } from '../properties/inspector';
+
+export interface FlowSelectOption<T extends string | number> {
+  readonly value: T;
+  readonly label: string;
+}
+
+interface FlowSelectProps<T extends string | number> {
+  /** What is being chosen, for the screen reader and the list's name. */
+  label: string;
+  value: T;
+  options: readonly FlowSelectOption<T>[];
+  onChange: (value: T) => void;
+  disabled?: boolean;
+  /** The chip's width, when not the style panel's value column's. */
+  width?: string;
+  testId?: string;
+}
+
+/**
+ * A choice from a short list, as the style panel's font control makes one:
+ * the choice in effect on a chip, opening the editor's own menu of the rest,
+ * the highlight gliding from row to row by pointer or by the arrow keys.
+ *
+ * The list is portalled to the editor root, so the bar or panel it opens from
+ * never clips it, and it still wears the editor's theme. Keys pressed in it
+ * are its own, Escape included: none of them reaches the board.
+ */
+export function FlowSelect<T extends string | number>({
+  label,
+  value,
+  options,
+  onChange,
+  disabled = false,
+  width,
+  testId,
+}: FlowSelectProps<T>) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const triggerRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
+  const current = options.find((option) => option.value === value);
+
+  const pick = (option: FlowSelectOption<T>) => {
+    onChange(option.value);
+    setOpen(false);
+  };
+
+  const onKeyDown = (event: ReactKeyboardEvent<HTMLElement>) => {
+    // Kept from the board, whose shortcuts would otherwise act on them.
+    event.stopPropagation();
+    const last = options.length - 1;
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      event.preventDefault();
+      setActive((was) => Math.max(0, Math.min(last, was + (event.key === 'ArrowDown' ? 1 : -1))));
+    } else if (event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      setActive(event.key === 'Home' ? 0 : last);
+    } else if (event.key === 'Enter' || event.key === ' ') {
+      event.preventDefault();
+      const chosen = options[active];
+      if (chosen) pick(chosen);
+    }
+  };
+
+  return (
+    <Popover
+      open={open}
+      onOpenChange={(next) => {
+        setOpen(next);
+        if (next)
+          setActive(
+            Math.max(
+              0,
+              options.findIndex((option) => option.value === value),
+            ),
+          );
+      }}
+    >
+      <PopoverTrigger asChild>
+        <button
+          ref={triggerRef}
+          type="button"
+          disabled={disabled}
+          aria-label={`${label}: ${current?.label ?? ''}`}
+          aria-haspopup="listbox"
+          data-testid={testId}
+          className={cn(
+            chipClasses,
+            width,
+            open && wellOpenClasses,
+            disabled && 'cursor-default opacity-60',
+          )}
+        >
+          <span className="min-w-0 flex-1 truncate">{current?.label}</span>
+          <ChevronDown aria-hidden="true" className={cn('size-3 shrink-0', mutedText)} />
+        </button>
+      </PopoverTrigger>
+      <PopoverContent
+        container={triggerRef.current?.closest<HTMLElement>('.cf-editor')}
+        // Straight down from the chip, its right edge on the chip's, as a
+        // select's list drops from its field. Up, if there is no room below.
+        side="bottom"
+        align="end"
+        sideOffset={4}
+        collisionPadding={8}
+        aria-label={label}
+        className={cn(
+          menuSurfaceClasses,
+          'w-auto min-w-(--radix-popover-trigger-width) p-0 text-xs shadow-none data-[state=open]:animate-none',
+        )}
+        onKeyDown={onKeyDown}
+        // Escape closes the list and goes no further. Caught where the list
+        // first hears it, since the list is gone before the key could reach
+        // `onKeyDown` — and the board would take it as leaving the flow.
+        onEscapeKeyDown={(event) => event.stopPropagation()}
+        onOpenAutoFocus={(event) => {
+          // Onto the list, so the arrow keys move through it straight away.
+          event.preventDefault();
+          listRef.current?.focus();
+        }}
+        onCloseAutoFocus={(event) => {
+          event.preventDefault();
+          triggerRef.current?.focus();
+        }}
+      >
+        <div
+          ref={listRef}
+          role="listbox"
+          tabIndex={-1}
+          aria-label={label}
+          className="relative p-1 outline-none"
+        >
+          <MenuGlide />
+          {options.map((option, index) => {
+            const selected = option.value === value;
+            return (
+              <button
+                key={String(option.value)}
+                type="button"
+                role="option"
+                aria-selected={selected}
+                tabIndex={-1}
+                // Lit by the gliding highlight, which follows this mark from
+                // row to row — by pointer or by the arrow keys.
+                data-highlighted={index === active ? '' : undefined}
+                data-testid={testId ? `${testId}-option` : undefined}
+                data-value={String(option.value)}
+                className={cn(menuRowClasses, 'min-h-[26px] py-1 text-left text-[12px]')}
+                onPointerMove={() => setActive(index)}
+                onClick={() => pick(option)}
+              >
+                <span className="truncate tabular-nums">{option.label}</span>
+                {selected && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+              </button>
+            );
+          })}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}
