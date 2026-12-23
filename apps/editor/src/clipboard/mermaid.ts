@@ -14,6 +14,7 @@ import {
   isText,
   resolveEmbed,
   shapeBounds,
+  shapeTextOf,
   type ArrowShape,
   type DiamondShape,
   type EllipseShape,
@@ -47,9 +48,9 @@ interface Edge {
 /**
  * The box each text stands in: the smallest one its middle lies inside.
  *
- * A box holds no words of its own, so the writing laid over it is what it
- * says — its label in the chart — and an arrow tied to that writing is an
- * arrow to the box.
+ * Writing laid over a box is part of what it says — its label in the chart,
+ * after any words written in the box itself — and an arrow tied to that
+ * writing is an arrow to the box.
  */
 function textsInBoxes(shapes: readonly Shape[]): Map<string, Box> {
   const held = new Map<string, Box>();
@@ -139,15 +140,48 @@ function quoted(words: string): string {
   return `"${escaped === '' ? ' ' : escaped}"`;
 }
 
+/**
+ * A box's outline in Mermaid's own syntax, around its quoted label: the form
+ * Mermaid draws that is nearest to it.
+ *
+ * Only the forms every Mermaid reads, so a chart pasted anywhere still draws.
+ * A geo outline with a form of its own — a cylinder's database, a hexagon, a
+ * pill's terminal, a parallelogram's input and output — is written as it;
+ * the rest are written as the box they sit in, round-cornered or not as they
+ * are drawn.
+ */
+function boxNode(shape: Box, label: string): string {
+  if (shape.kind === 'ellipse') return `((${label}))`;
+  if (shape.kind === 'diamond') return `{${label}}`;
+  const box = shape.edges === 'round' ? `(${label})` : `[${label}]`;
+  if (shape.kind === 'rectangle') return box;
+  // Mirrored one way, a slanted outline leans the other; both ways, as it was.
+  const turned = shape.flipX === true;
+  const upsideDown = shape.flipY === true;
+  switch (shape.geo) {
+    case 'cylinder':
+      return `[(${label})]`;
+    case 'pill':
+      return `([${label}])`;
+    case 'hexagon':
+    case 'octagon':
+      return `{{${label}}}`;
+    case 'parallelogram':
+      return turned !== upsideDown ? `[\\${label}\\]` : `[/${label}/]`;
+    case 'trapezoid':
+      return upsideDown ? `[\\${label}/]` : `[/${label}\\]`;
+    // A notch on the left and a point on the right: Mermaid's flag-shaped
+    // node has the notch, and nothing nearer.
+    case 'chevron':
+      return `>${label}]`;
+    default:
+      return box;
+  }
+}
+
 /** A node in the outline nearest the shape's own; `words` is a box's label. */
 function nodeLine(id: string, shape: Shape, words: string): string {
-  if (isBox(shape)) {
-    const label = quoted(words);
-    if (shape.kind === 'ellipse') return `${id}((${label}))`;
-    if (shape.kind === 'diamond') return `${id}{${label}}`;
-    // A geo outline as a box until each has its own Mermaid form.
-    return shape.edges === 'round' ? `${id}(${label})` : `${id}[${label}]`;
-  }
+  if (isBox(shape)) return `${id}${boxNode(shape, quoted(words))}`;
   if (isText(shape) || isNote(shape)) return `${id}[${quoted(shape.text)}]`;
   if (isFrame(shape)) return `${id}[${quoted(frameLabel(shape))}]`;
   if (isImage(shape)) return `${id}[${quoted('Image')}]`;
@@ -219,9 +253,10 @@ function byReadingOrder(a: Shape, b: Shape): number {
  * The boxes and arrows among `shapes` as a Mermaid flowchart, or null when
  * there is no flowchart among them.
  *
- * Nodes are the rectangles, ellipses and diamonds, each in Mermaid's nearest
- * outline and labelled with the writing standing inside it; the notes, with
- * their own words; and anything else an arrow is tied to. Edges are the arrows tied at both ends: Mermaid
+ * Nodes are the rectangles, ellipses, diamonds and geo outlines, each in
+ * Mermaid's nearest outline — see `boxNode` — and labelled with the words
+ * written in it and any writing standing inside it; the notes, with their own
+ * words; and anything else an arrow is tied to. Edges are the arrows tied at both ends: Mermaid
  * has no arrow that stops in mid-air, so one loose at either end is left
  * out, as are lines, drawings, images and writing that neither stands in a
  * box nor has an arrow tied to it. A frame holding any of the nodes is a
@@ -237,8 +272,12 @@ export function mermaidFlowchart(shapes: readonly Shape[]): string | null {
   const held = textsInBoxes(shapes);
   const edges = edgesIn(shapes, byId, held);
 
-  // Each box's words: the writing standing in it, read top to bottom.
+  // Each box's words: its own, then the writing standing in it, read top to bottom.
   const words = new Map<string, string>();
+  for (const box of shapes.filter(isBox)) {
+    const own = shapeTextOf(box);
+    if (own.trim() !== '') words.set(box.id, own);
+  }
   for (const text of shapes.filter(isText).sort(byReadingOrder)) {
     const box = held.get(text.id);
     if (!box) continue;

@@ -4,12 +4,14 @@ import {
   createDiamond,
   createEllipse,
   createFrame,
+  createGeo,
   createLine,
   createNote,
   createRectangle,
   createText,
   type Arrowhead,
   type ArrowBinding,
+  type GeoKind,
   type Shape,
   type StrokeStyle,
 } from '@canvasflow/canvas-engine';
@@ -105,6 +107,57 @@ describe('mermaidFlowchart', () => {
         '  n2 -->|"yes"| n4',
       ].join('\n'),
     );
+  });
+
+  it('labels a box with the words written in it, then any writing laid over it', () => {
+    const own = createRectangle({
+      id: 'own',
+      x: 0,
+      y: 0,
+      width: 160,
+      height: 80,
+      edges: 'sharp',
+      label: 'Users',
+    });
+    expect(mermaidFlowchart([own])).toBe(['flowchart TD', '  n1["Users"]'].join('\n'));
+    expect(mermaidFlowchart(labelled(own, 'table'))).toBe(
+      ['flowchart TD', '  n1["Users<br>table"]'].join('\n'),
+    );
+  });
+
+  it('writes each geo outline in Mermaid’s nearest form', () => {
+    const node = (
+      geo: GeoKind,
+      extra: { flipX?: boolean; flipY?: boolean; round?: boolean } = {},
+    ) =>
+      mermaidFlowchart([
+        createGeo({
+          id: geo,
+          geo,
+          x: 0,
+          y: 0,
+          width: 120,
+          height: 80,
+          edges: extra.round ? 'round' : 'sharp',
+          flipX: extra.flipX,
+          flipY: extra.flipY,
+          label: 'X',
+        }),
+      ])?.split('\n')[1];
+
+    expect(node('cylinder')).toBe('  n1[("X")]');
+    expect(node('pill')).toBe('  n1(["X"])');
+    expect(node('hexagon')).toBe('  n1{{"X"}}');
+    expect(node('octagon')).toBe('  n1{{"X"}}');
+    expect(node('parallelogram')).toBe('  n1[/"X"/]');
+    expect(node('parallelogram', { flipX: true })).toBe('  n1[\\"X"\\]');
+    expect(node('parallelogram', { flipX: true, flipY: true })).toBe('  n1[/"X"/]');
+    expect(node('trapezoid')).toBe('  n1[/"X"\\]');
+    expect(node('trapezoid', { flipY: true })).toBe('  n1[\\"X"/]');
+    expect(node('chevron')).toBe('  n1>"X"]');
+    // The rest as the box they sit in, its corners as drawn.
+    expect(node('cloud')).toBe('  n1["X"]');
+    expect(node('star', { round: true })).toBe('  n1("X")');
   });
 
   it('takes an arrow tied to the writing in a box as tied to the box', () => {
