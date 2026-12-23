@@ -448,3 +448,63 @@ test('makes a box fail on purpose, sends a spike of traffic, and repairs it all'
   await expect(spike).toHaveAttribute('aria-pressed', 'false');
   await expect(spike).toContainText('Traffic spike');
 });
+
+test('finds where the system breaks, names what gives way, and copies the results', async ({
+  page,
+  context,
+}) => {
+  await context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+
+  // Users send 100 a second; the API handles 400 and Postgres 300, so
+  // Postgres gives way at about 3× and the API, given room behind it, at 4×.
+  await shape(page, 'r', [100, 330], [240, 400], 'Users');
+  await shape(page, 'r', [420, 330], [560, 400], 'API');
+  await shape(page, 'r', [740, 330], [880, 400], 'Postgres');
+  await drag(page, 'a', [170, 365], [490, 365]);
+  await drag(page, 'a', [490, 365], [810, 365]);
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId('flow-button').click();
+  await page.getByTestId('flow-load-toggle').click();
+  await page.getByTestId('load-results').click();
+  await expect(page.getByTestId('load-results')).toHaveAttribute('aria-pressed', 'true');
+  const results = page.getByTestId('flow-results');
+  const designed = results.getByTestId('flow-results-designed');
+  await expect(designed).toHaveAttribute('data-kind', 'breaks');
+  await expect(designed).toContainText(/Breaks at about 3(\.\d)?× your traffic/);
+  await expect(designed.getByTestId('flow-results-box')).toHaveText([
+    'Postgres runs out of room first',
+    'Then API, at about 4×',
+  ]);
+  await expect(results.getByTestId('flow-results-tried')).toHaveCount(0);
+
+  // What is made to fail is set beside it, and the timeline marks when.
+  await page.mouse.click(810, 365);
+  await page.getByTestId('flow-box-panel').getByTestId('flow-fault-off').click();
+  await page.getByTestId('load-results').click();
+  const tried = results.getByTestId('flow-results-tried');
+  await expect(tried).toHaveAttribute('data-kind', 'already');
+  await expect(tried).toContainText('Fails even with very little traffic');
+  await expect(results.getByTestId('load-answered')).toBeVisible({ timeout: 15_000 });
+  await expect(results.locator('[data-testid="load-answered"] [data-mark="fault"]')).toHaveCount(1);
+
+  // Repair all takes it away again.
+  await page.getByTestId('flow-repair-all').click();
+  await expect(tried).toHaveCount(0);
+
+  // A box named opens its settings, to give it more room.
+  await designed.getByTestId('flow-results-box').first().click();
+  await expect(page.getByTestId('flow-box-panel')).toContainText('Postgres');
+  await page.getByTestId('load-results').click();
+
+  // Copied as text, with a word that it was.
+  await results.getByTestId('flow-results-copy').click();
+  await expect(page.getByText('Results copied')).toBeVisible();
+  const text = await page.evaluate(() => navigator.clipboard.readText());
+  expect(text.split('\n')[0]).toBe('Load test results');
+  expect(text).toMatch(/Breaks at about 3(\.\d)?× your traffic · About 3\d0 requests a second/);
+  expect(text).toContain('Postgres runs out of room first · Then API, at about 4×');
+  expect(text).toContain('Right now at 1×:');
+});

@@ -54,10 +54,14 @@ export interface FlowTarget {
   readonly id: string;
 }
 
-/** What the panel beside the flow is showing: its steps, the load test's checks, or a box's settings. */
+/**
+ * What the panel beside the flow is showing: its steps, the load test's
+ * checks or results, or a box's settings.
+ */
 export type FlowPanel =
   | { readonly kind: 'steps' }
   | { readonly kind: 'checks' }
+  | { readonly kind: 'results' }
   | { readonly kind: 'box'; readonly shapeId: string };
 
 /** Where the flow is: the round, and the step of that round's wave, -1 while it rests. */
@@ -328,8 +332,8 @@ export function useFlowMode({
   );
   const toggleLoadTest = useCallback(() => {
     setLoadTest((was) => {
-      // A box's settings, the checks and the faults tried belong to the load
-      // test, and go with it.
+      // A box's settings, the checks, the results and the faults tried
+      // belong to the load test, and go with it.
       if (was) {
         setPanel((open) => (open?.kind === 'steps' ? open : null));
         setFaults(NO_FAULTS);
