@@ -283,6 +283,7 @@ import { FlowBoxPanel } from './flow/FlowBoxPanel';
 import { FlowChecks } from './flow/FlowChecks';
 import { FlowResults } from './flow/FlowResults';
 import { FlowScenarios } from './flow/FlowScenarios';
+import { useExplain } from './flow/useExplain';
 import { FlowScenariosStore } from './flow/flow-scenarios-store';
 import { useScenarios } from './flow/useScenarios';
 import { FlowSettingsStore } from './flow/flow-settings-store';
@@ -458,7 +459,7 @@ import {
 } from './local';
 
 import { ConfirmDialog } from './ui';
-import { rich, t as translate, useT } from './i18n';
+import { rich, t as translate, useI18n, useT } from './i18n';
 import { CornerMark } from './ui/CornerMark';
 import { NoticeDialog, type Notice } from './ui/NoticeDialog';
 import { BoardLoading } from './ui/BoardLoading';
@@ -2161,6 +2162,28 @@ export function Editor({ boardId, local = false }: EditorProps) {
     graph: flow.graph,
     setup: flow.setup,
     apply: flow.applySetup,
+  });
+  // The AI's explanation of the results, kept while the load test runs.
+  const { locale } = useI18n();
+  const askToSignUpForAi = useCallback(() => setSignUpReason('ai'), []);
+  const explain = useExplain({
+    on: loadRunning,
+    boardId,
+    token: authToken,
+    signedIn: accountHere,
+    onNeedAccount: askToSignUpForAi,
+    locale,
+    t,
+    designed: loadTest.designed,
+    tried: loadTest.tried,
+    graph: flow.graph,
+    shapesById: flow.shapesById,
+    overrides: flowOverrides,
+    store: loadTest.store,
+    traffic: flow.traffic,
+    faults: flow.faults,
+    broken: flow.broken,
+    onApply: (fix) => flowSettings.set(fix.shapeId, { [fix.setting]: fix.value }),
   });
   const scenarioRunning =
     scenarios.running && !scenarios.changed
@@ -8448,6 +8471,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 shapesById={flow.shapesById}
                 onOpen={(shapeId) => flow.openPanel({ kind: 'box', shapeId })}
                 onCopy={copyFlowResults}
+                explain={explain}
+                canEdit={!readOnly}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
                 place={flowPlace}
                 boardWidth={width}

@@ -29,6 +29,8 @@ export interface DiagramWriteOptions {
   detailed?: boolean;
   /** What the model is told, in place of the diagram instructions: a mind map's own. */
   system?: string;
+  /** What the request is, for the log; a mind map by default when `system` is given. */
+  label?: string;
 }
 
 /** Why no reply came, in the terms the person is told. */
@@ -111,7 +113,7 @@ export class AnthropicDiagramWriter implements DiagramWriter {
 
       const message = await stream.finalMessage();
       this.logger.log(
-        `${options.system ? 'Mind map' : 'Diagram'} (${options.detailed ? 'detailed' : 'quick'}): ${message.usage.input_tokens} in, ${message.usage.output_tokens} out, ${message.stop_reason}`,
+        `${options.label ?? (options.system ? 'Mind map' : 'Diagram')} (${options.detailed ? 'detailed' : 'quick'}): ${message.usage.input_tokens} in, ${message.usage.output_tokens} out, ${message.stop_reason}`,
       );
       if (message.stop_reason === 'refusal') throw new DiagramWriterError('refused');
     } catch (error) {

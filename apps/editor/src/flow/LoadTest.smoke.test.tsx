@@ -15,6 +15,8 @@ import {
 } from '@canvasflow/canvas-engine';
 import { FlowBoxPanel } from './FlowBoxPanel';
 import { FlowChecks } from './FlowChecks';
+import { FlowExplain } from './FlowExplain';
+import type { Explain, ExplainState } from './useExplain';
 import { FlowResults, VerdictView } from './FlowResults';
 import { FlowScenarios } from './FlowScenarios';
 import type { ScenarioResult } from './flow-scenarios';
@@ -348,6 +350,14 @@ describe('FlowResults smoke', () => {
         shapesById={shapesById}
         onOpen={noop}
         onCopy={noop}
+        explain={{
+          state: { status: 'idle' },
+          stale: false,
+          applied: new Set(),
+          ask: noop,
+          apply: noop,
+        }}
+        canEdit
         belowTopRow={false}
         place={null}
         boardWidth={1200}
@@ -359,6 +369,8 @@ describe('FlowResults smoke', () => {
     expect(html).toContain('aria-busy="true"');
     expect(html).toContain('Last 60 seconds');
     expect(html).toContain('Fills in as the test runs');
+    expect(html).toMatch(/data-testid="flow-explain-ask"[^>]*>.*Explain with AI/);
+    expect(html).toContain('Uses 1 of your monthly AI uses');
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-testid="flow-results-copy"/);
   });
 
@@ -521,5 +533,75 @@ describe('FlowScenarios smoke', () => {
     const html = panel(scenarios({ full: true, list: [scenario('s1', 'Black Friday')] }));
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-testid="flow-scenario-save"/);
     expect(html).toContain('A board keeps 20 scenarios at most');
+  });
+});
+
+describe('FlowExplain smoke', () => {
+  const { shapesById } = running(1);
+  const breaks = (at: number) =>
+    ({ kind: 'breaks', at, offered: at * 100, holdingUp: null, outOfRoom: [] }) as const;
+  const fixes = [
+    { shapeId: 'db', setting: 'replicas', from: 1, value: 2, text: 'Give Postgres a second copy' },
+    { shapeId: 'api', setting: 'replicas', from: 2, value: 3, text: 'Then a third API copy' },
+  ] as const;
+  const done: ExplainState = {
+    status: 'done',
+    why: ['Every request goes through Postgres.'],
+    fixes,
+    ideas: ['Put a cache in front of Postgres.'],
+    usage: { plan: 'free', used: 1, limit: 10, resetsAt: '2027-01-01T00:00:00.000Z' },
+    tests: {
+      each: [
+        { point: breaks(4.1), helps: true },
+        { point: breaks(3.1), helps: false },
+      ],
+      together: breaks(6.2),
+    },
+  };
+  const explain = (state: ExplainState, extra: Partial<Explain> = {}): Explain => ({
+    state,
+    stale: false,
+    applied: new Set(),
+    ask: noop,
+    apply: noop,
+    ...extra,
+  });
+  const show = (given: Explain, canEdit = true) =>
+    renderToString(<FlowExplain explain={given} shapesById={shapesById} canEdit={canEdit} />);
+
+  it('says why, what each change really did, and offers to apply what helps', () => {
+    const html = show(explain(done));
+    expect(html).toContain('Explain again');
+    expect(html).toContain('9 of 10 AI uses left this month');
+    expect(html).toContain('Every request goes through Postgres.');
+    expect(html).toContain('Postgres · Copies: 1 → 2');
+    expect(html).toContain('Tested: breaks at about 4.1×');
+    expect(html).toContain('Tested on its own: doesn’t help');
+    expect(html.match(/data-testid="flow-explain-apply"/g)).toHaveLength(1);
+    expect(html).toContain('All of them together: breaks at about 6.2×');
+    expect(html).toContain('flow-explain-apply-all');
+    expect(html).toContain('Put a cache in front of Postgres.');
+    expect(html).toContain('Every number here comes from the simulation');
+  });
+
+  it('lets someone who cannot change the board read it, and apply nothing', () => {
+    const html = show(explain(done), false);
+    expect(html).not.toContain('flow-explain-apply');
+    expect(html).toContain('Only editors can apply changes.');
+  });
+
+  it('says what was applied, and when the board has moved on since', () => {
+    const html = show(explain(done, { applied: new Set([0]), stale: true }));
+    expect(html).toContain('Applied');
+    expect(html).toContain('The board has changed since.');
+  });
+
+  it('shows it is working, then why nothing came', () => {
+    expect(show(explain({ status: 'working', why: [], fixes: [], ideas: [] }))).toContain(
+      'Reading the results…',
+    );
+    expect(show(explain({ status: 'failed', failure: 'limit' }))).toContain(
+      'You’ve used all your AI uses this month.',
+    );
   });
 });
