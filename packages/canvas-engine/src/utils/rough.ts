@@ -20,6 +20,7 @@ import { ARROWHEAD_GEOMETRY, circleArrowheadRadius } from '../shapes/style.js';
 import { diamondPoints } from '../shapes/diamond.js';
 import { geoCurvePath, geoDetailPaths, geoPoints } from '../shapes/geo-geometry.js';
 import { isPathALoop, simplifyPoints } from './simplify.js';
+import { splineThrough } from '../geometry/curve.js';
 
 /**
  * What the drawable generators actually need. RoughCanvas satisfies it, and so
@@ -326,19 +327,23 @@ function hasRoundedBends(shape: ArrowShape, points: readonly unknown[]): boolean
   return shape.edges === 'round' && shape.arrowType !== 'curved' && points.length > 2;
 }
 
+/** Where one bend of a rounded polyline is cut back to, on the run in and the run out. */
+interface BendCut {
+  readonly in: readonly [number, number];
+  readonly out: readonly [number, number];
+}
+
 /**
- * SVG path for an open polyline whose bends are rounded off: each bend cut
- * back along both its runs by up to `radius` — never past half of either run,
- * so neighbouring bends cannot overlap — and bridged by a quadratic through
- * the corner. The two ends stay exactly where they are, which is where a head
- * is drawn and where a bound end meets its shape.
+ * How each bend of a polyline is rounded off: cut back along both its runs by
+ * up to `radius` — never past half of either run, so neighbouring bends cannot
+ * overlap. One entry per inner point, null for a bend that stays sharp because
+ * a run either side of it has no length.
  */
-export function roundedPolylinePath(
+function roundedBendCuts(
   points: ReadonlyArray<readonly [number, number]>,
   radius: number,
-): string {
-  const first = points[0]!;
-  const parts = [`M ${first[0]} ${first[1]}`];
+): Array<BendCut | null> {
+  const cuts: Array<BendCut | null> = [];
   for (let i = 1; i < points.length - 1; i++) {
     const prev = points[i - 1]!;
     const corner = points[i]!;
@@ -351,18 +356,100 @@ export function roundedPolylinePath(
     const nextRoom = i === points.length - 2 ? nextLength : nextLength / 2;
     const r = Math.min(radius, prevRoom, nextRoom);
     if (r <= 0 || prevLength === 0 || nextLength === 0) {
-      parts.push(`L ${corner[0]} ${corner[1]}`);
+      cuts.push(null);
       continue;
     }
-    const inX = corner[0] + ((prev[0] - corner[0]) / prevLength) * r;
-    const inY = corner[1] + ((prev[1] - corner[1]) / prevLength) * r;
-    const outX = corner[0] + ((next[0] - corner[0]) / nextLength) * r;
-    const outY = corner[1] + ((next[1] - corner[1]) / nextLength) * r;
-    parts.push(`L ${inX} ${inY}`, `Q ${corner[0]} ${corner[1]} ${outX} ${outY}`);
+    cuts.push({
+      in: [
+        corner[0] + ((prev[0] - corner[0]) / prevLength) * r,
+        corner[1] + ((prev[1] - corner[1]) / prevLength) * r,
+      ],
+      out: [
+        corner[0] + ((next[0] - corner[0]) / nextLength) * r,
+        corner[1] + ((next[1] - corner[1]) / nextLength) * r,
+      ],
+    });
   }
+  return cuts;
+}
+
+/**
+ * SVG path for an open polyline whose bends are rounded off: each bend cut
+ * back as `roundedBendCuts` says and bridged by a quadratic through the
+ * corner. The two ends stay exactly where they are, which is where a head is
+ * drawn and where a bound end meets its shape.
+ */
+export function roundedPolylinePath(
+  points: ReadonlyArray<readonly [number, number]>,
+  radius: number,
+): string {
+  const first = points[0]!;
+  const parts = [`M ${first[0]} ${first[1]}`];
+  roundedBendCuts(points, radius).forEach((cut, i) => {
+    const corner = points[i + 1]!;
+    if (!cut) {
+      parts.push(`L ${corner[0]} ${corner[1]}`);
+      return;
+    }
+    parts.push(
+      `L ${cut.in[0]} ${cut.in[1]}`,
+      `Q ${corner[0]} ${corner[1]} ${cut.out[0]} ${cut.out[1]}`,
+    );
+  });
   const last = points[points.length - 1]!;
   parts.push(`L ${last[0]} ${last[1]}`);
   return parts.join(' ');
+}
+
+/**
+ * The same rounded polyline as `roundedPolylinePath`, as close-set points:
+ * each quadratic bend cut into `steps` pieces.
+ */
+export function roundedPolylinePoints(
+  points: ReadonlyArray<readonly [number, number]>,
+  radius: number,
+  steps: number,
+): Array<readonly [number, number]> {
+  const out: Array<readonly [number, number]> = [points[0]!];
+  roundedBendCuts(points, radius).forEach((cut, i) => {
+    const corner = points[i + 1]!;
+    if (!cut) {
+      out.push(corner);
+      return;
+    }
+    out.push(cut.in);
+    for (let step = 1; step <= steps; step++) {
+      const t = step / steps;
+      const u = 1 - t;
+      out.push([
+        u * u * cut.in[0] + 2 * u * t * corner[0] + t * t * cut.out[0],
+        u * u * cut.in[1] + 2 * u * t * corner[1] + t * t * cut.out[1],
+      ]);
+    }
+  });
+  out.push(points[points.length - 1]!);
+  return out;
+}
+
+/**
+ * The line an arrow is drawn along, as close-set points: through its curve or
+ * round its rounded bends, as `generateArrowDrawable` draws it, rather than
+ * straight between its points. For whatever has to travel along the arrow as
+ * it is seen. `steps` is how many pieces each curved span or bend is cut into.
+ *
+ * The hand-drawn wobble is left out: it moves the line by a unit or two, and
+ * differs from one drawing pass to the next.
+ */
+export function arrowLinePoints(
+  shape: ArrowShape,
+  steps: number,
+): Array<readonly [number, number]> {
+  const points = arrowRenderPoints(shape);
+  if (shape.arrowType === 'curved') return splineThrough(points, steps);
+  if (hasRoundedBends(shape, points)) {
+    return roundedPolylinePoints(points, bendRadius(shape), steps);
+  }
+  return points;
 }
 
 /**

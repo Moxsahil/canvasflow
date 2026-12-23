@@ -26,3 +26,4 @@ export * from './frames/index.js';
 export * from './mindmap/index.js';
 export * from './images/index.js';
 export * from './fill/index.js';
+export * from './flow/index.js';

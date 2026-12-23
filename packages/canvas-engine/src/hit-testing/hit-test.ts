@@ -16,6 +16,7 @@ import {
 } from '../shapes/outline.js';
 import { arrowLabelLayout } from '../shapes/arrow-label.js';
 import { arrowRenderPoints } from '../utils/rough.js';
+import { splineThrough } from '../geometry/curve.js';
 import {
   pointSegmentDistance,
   segmentsIntersect,
@@ -209,13 +210,15 @@ function uprightHitAt(shape: Shape, x: number, y: number, reach: number): ShapeH
     case 'freehand': {
       const points = absolutePoints(shape);
       const drawn =
-        shape.kind === 'line' && shape.edges === 'round' ? curveThrough(points) : points;
+        shape.kind === 'line' && shape.edges === 'round'
+          ? splineThrough(points, CURVE_STEPS)
+          : points;
       if (nearPath(drawn, false, x, y, tolerance)) return 'on';
       return shapeHasSolidInterior(shape) && shapeContainsPoint(shape, x, y) ? 'on' : null;
     }
     case 'arrow': {
       const points = arrowRenderPoints(shape);
-      const drawn = shape.arrowType === 'curved' ? curveThrough(points) : points;
+      const drawn = shape.arrowType === 'curved' ? splineThrough(points, CURVE_STEPS) : points;
       if (nearPath(drawn, false, x, y, tolerance)) return 'on';
       // A caption sits in a break in the line and can stand well clear of it.
       const box = arrowLabelLayout(shape)?.box;
@@ -245,38 +248,6 @@ function nearPath(
     if (pointSegmentDistance(p, a, b) <= tolerance) return true;
   }
   return false;
-}
-
-/**
- * The curve a rounded line or a curved arrow is drawn along, as close-set
- * points: the same spline through its points the renderer draws, each span a
- * cubic whose handles point along the line from the point before to the point
- * after.
- */
-function curveThrough(points: readonly Vec2[]): Vec2[] {
-  if (points.length < 3) return [...points];
-  const out: Vec2[] = [points[0]!];
-  for (let i = 0; i < points.length - 1; i++) {
-    const p0 = points[i - 1] ?? points[i]!;
-    const p1 = points[i]!;
-    const p2 = points[i + 1]!;
-    const p3 = points[i + 2] ?? p2;
-    const c1: Vec2 = [p1[0] + (p2[0] - p0[0]) / 6, p1[1] + (p2[1] - p0[1]) / 6];
-    const c2: Vec2 = [p2[0] - (p3[0] - p1[0]) / 6, p2[1] - (p3[1] - p1[1]) / 6];
-    for (let step = 1; step <= CURVE_STEPS; step++) {
-      const t = step / CURVE_STEPS;
-      const u = 1 - t;
-      const a = u * u * u;
-      const b = 3 * u * u * t;
-      const c = 3 * u * t * t;
-      const d = t * t * t;
-      out.push([
-        a * p1[0] + b * c1[0] + c * c2[0] + d * p2[0],
-        a * p1[1] + b * c1[1] + c * c2[1] + d * p2[1],
-      ]);
-    }
-  }
-  return out;
 }
 
 function absolutePoints(shape: {
