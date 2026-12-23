@@ -2,11 +2,13 @@ import { Copy, LoaderCircle } from 'lucide-react';
 import type { BreakingPoint, Shape } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { formatLocale, useT } from '../i18n';
+import { FlowExplain } from './FlowExplain';
 import { flowPanelStyle, type FlowBarPlace } from './flow-place';
 import type { LoadHistoryStore } from './load-history';
 import { LoadTimeline } from './LoadTimeline';
 import { resultsText, verdictOf } from './results-text';
 import { useBreakingPoints } from './useBreakingPoints';
+import type { Explain } from './useExplain';
 import type { LoadStore, LoadSystem } from './useLoadTest';
 
 interface FlowResultsProps {
@@ -22,6 +24,10 @@ interface FlowResultsProps {
   onOpen: (shapeId: string) => void;
   /** Put the results, as text, where they can be pasted. */
   onCopy: (text: string) => void;
+  /** The AI's explanation of the results. */
+  explain: Explain;
+  /** Whether this person may change the board, which applying a suggested change does. */
+  canEdit: boolean;
   belowTopRow: boolean;
   /** Where the flow's bar stands, to keep under it wherever the two would meet. */
   place: FlowBarPlace | null;
@@ -118,6 +124,8 @@ export function FlowResults({
   shapesById,
   onOpen,
   onCopy,
+  explain,
+  canEdit,
   belowTopRow,
   place,
   boardWidth,
@@ -195,6 +203,8 @@ export function FlowResults({
           </p>
         </div>
       )}
+
+      <FlowExplain explain={explain} shapesById={shapesById} canEdit={canEdit} />
 
       <LoadTimeline history={history} />
 

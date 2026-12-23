@@ -12,7 +12,7 @@ import type { SurfaceTheme } from '../ui/surface-palette';
 import { leaveForAccount } from './carry';
 
 /** What was asked for on the local board that only an account's board can do. */
-export type SignUpReason = 'share' | 'comment' | 'diagram';
+export type SignUpReason = 'share' | 'comment' | 'diagram' | 'ai';
 
 interface SignUpPromptProps {
   /** Null when closed. */
@@ -25,7 +25,8 @@ interface SignUpPromptProps {
 
 /**
  * What the board kept in this browser says when asked for something that
- * needs the server: sharing it, commenting on it, or generating a diagram.
+ * needs the server: sharing it, commenting on it, generating a diagram, or
+ * asking the AI about a load test.
  *
  * Offered rather than demanded — it closes back onto the board, which keeps
  * everything drawn on it. Sign in sits beside Create account because plenty of
@@ -60,7 +61,9 @@ export function SignUpPrompt({ reason, signedIn, theme, onClose }: SignUpPromptP
             ? 'local.prompt.shareTitle'
             : shown === 'diagram'
               ? 'local.prompt.diagramTitle'
-              : 'local.prompt.commentTitle',
+              : shown === 'ai'
+                ? 'local.prompt.aiTitle'
+                : 'local.prompt.commentTitle',
         )}
         onClose={onClose}
       />
