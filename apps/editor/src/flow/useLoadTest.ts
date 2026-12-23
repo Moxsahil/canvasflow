@@ -18,6 +18,7 @@ import {
   type SimState,
   type SimTotals,
 } from '@canvasflow/canvas-engine';
+import { createLoadHistory, STEPS_PER_POINT, type LoadHistoryStore } from './load-history';
 
 /**
  * A load test: the board run as a system, with requests coming in where
@@ -33,6 +34,9 @@ import {
  * Things can be made to go wrong while it runs, to see what the rest does
  * about it: faults tried on boxes — see the engine's `faults.ts` — and a
  * spike, a burst of several times the traffic that dies down on its own.
+ *
+ * Its last minute is kept for the results to draw, with marks where any of
+ * that was done.
  */
 
 /** What the load test shows, as of its latest step. */
@@ -73,7 +77,7 @@ export const SPIKE_SECONDS = 10;
 
 const SPIKE_STEPS = Math.round(SPIKE_SECONDS / SIM_STEP_S);
 
-const NO_DOWN: ReadonlySet<string> = new Set();
+const NONE: ReadonlySet<string> = new Set();
 
 /**
  * The shares a decision gives its answers: all to the answer it is kept on,
@@ -127,10 +131,22 @@ interface LoadTestOptions {
   readonly traffic: number;
 }
 
+/** A system and what it is run with: enough to try it at any traffic. */
+export interface LoadSystem {
+  readonly model: SimModel;
+  readonly inputs: SimInputs;
+}
+
 export interface LoadTest {
   /** The board's model as it is set up, faults left out: what its settings say. */
   readonly model: SimModel;
   readonly store: LoadStore;
+  /** Its last minute, for the results. */
+  readonly history: LoadHistoryStore;
+  /** The system as it is designed: nothing made to fail, no arrow broken. */
+  readonly designed: LoadSystem;
+  /** The system with what is made to fail and the arrows broken; null with none of either. */
+  readonly tried: LoadSystem | null;
   /** What the design check finds, for the system as it is set up now. */
   readonly findings: readonly SimFinding[];
   /** The boxes with a fault being tried on them, by shape id. */
@@ -155,15 +171,10 @@ export function useLoadTest({
     () => buildSimModel(graph, shapesById, overrides),
     [graph, shapesById, overrides],
   );
+  const shares = useMemo(() => sharesFromKept(graph, kept), [graph, kept]);
   const inputs: SimInputs = useMemo(
-    () => ({
-      traffic,
-      broken,
-      down: NO_DOWN,
-      shares: sharesFromKept(graph, kept),
-      seed: 1,
-    }),
-    [traffic, broken, graph, kept],
+    () => ({ traffic, broken, down: NONE, shares, seed: 1 }),
+    [traffic, broken, shares],
   );
   // The check runs the system a while to see where its load settles, so only
   // while a load test is on. It checks the design, so the faults stay out of it.
@@ -177,6 +188,22 @@ export function useLoadTest({
   const spiking: SimInputs = useMemo(
     () => ({ ...running, traffic: running.traffic * SPIKE_TRAFFIC }),
     [running],
+  );
+  // What the breaking point is searched on: the search sets its own traffic,
+  // so a change of traffic leaves these, and the search, alone.
+  const designed: LoadSystem = useMemo(
+    () => ({ model, inputs: { traffic: 1, broken: NONE, down: NONE, shares, seed: 1 } }),
+    [model, shares],
+  );
+  const tried: LoadSystem | null = useMemo(
+    () =>
+      faulted.faulted.size > 0 || broken.size > 0
+        ? {
+            model: faulted.model,
+            inputs: { traffic: 1, broken, down: faulted.down, shares, seed: 1 },
+          }
+        : null,
+    [faulted, broken, shares],
   );
 
   const [store] = useState(() => {
@@ -194,6 +221,7 @@ export function useLoadTest({
       },
     };
   });
+  const [history] = useState(createLoadHistory);
   const stateRef = useRef<SimState | null>(null);
   /** Steps of the spike still to go. */
   const spikeRef = useRef(0);
@@ -217,8 +245,31 @@ export function useLoadTest({
       stateRef.current = null;
       spikeRef.current = 0;
       store.set(null);
+      history.clear();
     }
-  }, [on, store]);
+  }, [on, store, history]);
+
+  // What is done to the system while it runs is marked where it happened:
+  // more made to fail or broken, some of it mended, the traffic changed.
+  const tries = useMemo(() => {
+    let count = 0;
+    for (const kinds of faults.values()) count += kinds.size;
+    return count + broken.size;
+  }, [faults, broken]);
+  const seenRef = useRef<{ traffic: number; tries: number } | null>(null);
+  useEffect(() => {
+    if (!on) {
+      seenRef.current = null;
+      return;
+    }
+    const was = seenRef.current;
+    seenRef.current = { traffic, tries };
+    if (!was) return;
+    const step = stateRef.current?.step ?? 0;
+    if (traffic !== was.traffic) history.mark({ step, kind: 'traffic', traffic });
+    if (tries > was.tries) history.mark({ step, kind: 'fault' });
+    else if (tries < was.tries) history.mark({ step, kind: 'repair' });
+  }, [on, traffic, tries, history]);
 
   useEffect(() => {
     if (!on) return;
@@ -239,18 +290,29 @@ export function useLoadTest({
         const spike = spikeRef.current > 0;
         state = stepSim(runOn, state, spike ? spiking : running);
         if (spike) spikeRef.current -= 1;
+        if (state.step % STEPS_PER_POINT === 0) history.record(state.step, simTotals(runOn, state));
         owed -= 1;
       }
       stateRef.current = state;
       if (++shown % SHOW_EVERY === 0) show(state);
     }, STEP_MS);
     return () => window.clearInterval(timer);
-  }, [on, playing, speed, faulted, running, spiking, show]);
+  }, [on, playing, speed, faulted, running, spiking, show, history]);
 
   const toggleSpike = useCallback(() => {
     spikeRef.current = spikeRef.current > 0 ? 0 : SPIKE_STEPS;
+    if (spikeRef.current > 0) history.mark({ step: stateRef.current?.step ?? 0, kind: 'spike' });
     if (stateRef.current) show(stateRef.current);
-  }, [show]);
+  }, [show, history]);
 
-  return { model, store, findings, faulted: faulted.faulted, toggleSpike };
+  return {
+    model,
+    store,
+    history,
+    designed,
+    tried,
+    findings,
+    faulted: faulted.faulted,
+    toggleSpike,
+  };
 }

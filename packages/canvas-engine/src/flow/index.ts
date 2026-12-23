@@ -6,3 +6,4 @@ export * from './components.js';
 export * from './simulate.js';
 export * from './checks.js';
 export * from './faults.js';
+export * from './breaking-point.js';

@@ -281,6 +281,7 @@ import { FlowLayer } from './flow/FlowLayer';
 import { FlowSteps } from './flow/FlowSteps';
 import { FlowBoxPanel } from './flow/FlowBoxPanel';
 import { FlowChecks } from './flow/FlowChecks';
+import { FlowResults } from './flow/FlowResults';
 import { FlowSettingsStore } from './flow/flow-settings-store';
 import { LoadBadges } from './flow/LoadBadges';
 import { LoadBar } from './flow/LoadBar';
@@ -2145,6 +2146,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
     traffic: flow.traffic,
   });
   const loadRunning = flowOn && flow.loadTest;
+  // The load test's results as text, said with a toast, which asks nothing
+  // and goes by itself.
+  const copyFlowResults = useCallback(
+    (text: string) => {
+      navigator.clipboard.writeText(text).then(
+        () => showToast(t('flow.results.copied')),
+        () => showToast(t('flow.results.copyFailed')),
+      );
+    },
+    [showToast, t],
+  );
   // Where the flow's bar stands, for the panels beside it and the way back
   // to content under it to keep clear of, however wide it has grown.
   const [flowPlace, setFlowPlace] = useState<FlowBarPlace | null>(null);
@@ -8364,6 +8376,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
                     onToggleChecks={() =>
                       flow.openPanel(flow.panel?.kind === 'checks' ? null : { kind: 'checks' })
                     }
+                    resultsOpen={flow.panel?.kind === 'results'}
+                    onToggleResults={() =>
+                      flow.openPanel(flow.panel?.kind === 'results' ? null : { kind: 'results' })
+                    }
                   />
                 )}
               </FlowControls>
@@ -8389,6 +8405,22 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 findings={loadTest.findings}
                 shapesById={flow.shapesById}
                 onOpen={(shapeId) => flow.openPanel({ kind: 'box', shapeId })}
+                belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                place={flowPlace}
+                boardWidth={width}
+                phone={phone}
+              />
+            )}
+            {loadRunning && flow.panel?.kind === 'results' && (
+              <FlowResults
+                designed={loadTest.designed}
+                tried={loadTest.tried}
+                store={loadTest.store}
+                history={loadTest.history}
+                traffic={flow.traffic}
+                shapesById={flow.shapesById}
+                onOpen={(shapeId) => flow.openPanel({ kind: 'box', shapeId })}
+                onCopy={copyFlowResults}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
                 place={flowPlace}
                 boardWidth={width}

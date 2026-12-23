@@ -5,6 +5,7 @@ import {
   buildSimModel,
   createArrow,
   createRectangle,
+  findBreakingPoint,
   runSim,
   simTotals,
   withFaults,
@@ -14,8 +15,11 @@ import {
 } from '@canvasflow/canvas-engine';
 import { FlowBoxPanel } from './FlowBoxPanel';
 import { FlowChecks } from './FlowChecks';
+import { FlowResults, VerdictView } from './FlowResults';
+import { createLoadHistory, STEPS_PER_POINT } from './load-history';
 import { LoadBadges } from './LoadBadges';
 import { LoadBar } from './LoadBar';
+import { LoadTimeline } from './LoadTimeline';
 import type { LoadFrame, LoadStore } from './useLoadTest';
 
 const noop = () => {};
@@ -86,6 +90,8 @@ describe('LoadBar smoke', () => {
         findings={[]}
         checksOpen={false}
         onToggleChecks={noop}
+        resultsOpen={false}
+        onToggleResults={noop}
       />,
     );
     expect(calmBar).toContain('coming in');
@@ -107,11 +113,16 @@ describe('LoadBar smoke', () => {
         findings={findings}
         checksOpen
         onToggleChecks={noop}
+        resultsOpen
+        onToggleResults={noop}
       />,
     );
     expect(busyBar).toContain('Postgres');
     expect(busyBar).toContain('1 check');
     expect(busyBar).toMatch(/aria-pressed="true"[^>]*data-testid="load-checks"/);
+    expect(calmBar).toContain('Results');
+    expect(calmBar).toMatch(/aria-pressed="false"[^>]*data-testid="load-results"/);
+    expect(busyBar).toMatch(/aria-pressed="true"[^>]*data-testid="load-results"/);
   });
 
   it('offers a traffic spike, and counts down the one going', () => {
@@ -127,6 +138,8 @@ describe('LoadBar smoke', () => {
           findings={[]}
           checksOpen={false}
           onToggleChecks={noop}
+          resultsOpen={false}
+          onToggleResults={noop}
         />,
       );
     };
@@ -296,5 +309,96 @@ describe('FlowBoxPanel smoke', () => {
       /<button type="button" aria-pressed="false"[^>]*data-testid="flow-fault-off"/,
     );
     expect(panel(true, 'users')).not.toContain('flow-box-faults');
+  });
+});
+
+describe('FlowResults smoke', () => {
+  const system = () => {
+    const { model, store, shapesById } = running(1);
+    const inputs = {
+      traffic: 1,
+      broken: new Set<string>(),
+      down: new Set<string>(),
+      shares: new Map(),
+      seed: 1,
+    };
+    return { model, store, shapesById, inputs };
+  };
+
+  it('says it is working out the breaking point, before it has', () => {
+    const { model, store, shapesById, inputs } = system();
+    const html = renderToString(
+      <FlowResults
+        designed={{ model, inputs }}
+        tried={null}
+        store={store}
+        history={createLoadHistory()}
+        traffic={1}
+        shapesById={shapesById}
+        onOpen={noop}
+        onCopy={noop}
+        belowTopRow={false}
+        place={null}
+        boardWidth={1200}
+        phone={false}
+      />,
+    );
+    expect(html).toContain('Results');
+    expect(html).toContain('Working it out…');
+    expect(html).toContain('aria-busy="true"');
+    expect(html).toContain('Last 60 seconds');
+    expect(html).toContain('Fills in as the test runs');
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-testid="flow-results-copy"/);
+  });
+
+  it('says where the system breaks, and names what gives way first and after it', () => {
+    const { model, shapesById, inputs } = system();
+    const point = findBreakingPoint(model, inputs);
+    const html = renderToString(
+      <VerdictView
+        point={point}
+        shapesById={shapesById}
+        onOpen={noop}
+        heading={null}
+        testId="flow-results-designed"
+      />,
+    );
+    expect(html).toContain('data-kind="breaks"');
+    expect(html).toMatch(/Breaks at about 3(\.\d)?× your traffic/);
+    expect(html).toMatch(/About 3\d0 requests a second/);
+    expect(html).toMatch(/data-shape-id="db"[^>]*>.*Postgres runs out of room first/);
+    expect(html).not.toContain('<h3');
+  });
+});
+
+describe('LoadTimeline smoke', () => {
+  it('draws the last minute, marks what was done, and reads out where it is now', () => {
+    const history = createLoadHistory();
+    for (let second = 1; second <= 50; second++) {
+      history.record(second * STEPS_PER_POINT, {
+        offered: 100,
+        availability: second > 10 ? 0.6 : 1,
+        latencyMs: 40,
+        p95Ms: second > 10 ? 900 : 120,
+        bottleneck: null,
+      });
+    }
+    history.mark({ step: 10 * STEPS_PER_POINT, kind: 'spike' });
+    // Too close to the spike for both names: its line shows, its name not.
+    history.mark({ step: 14 * STEPS_PER_POINT, kind: 'fault' });
+    history.mark({ step: 35 * STEPS_PER_POINT, kind: 'traffic', traffic: 2 });
+    const html = renderToString(<LoadTimeline history={history} />);
+    expect(html).toMatch(/data-testid="load-answered"/);
+    expect(html).toMatch(/data-testid="load-slowest"/);
+    expect(html).toMatch(/data-testid="load-answered-value"[^>]*>60%/);
+    expect(html).toMatch(/data-testid="load-slowest-value"[^>]*>900 ms/);
+    expect(html.match(/data-mark="spike"/g)).toHaveLength(2);
+    expect(html.match(/data-mark="fault"/g)).toHaveLength(2);
+    expect(html.match(/data-testid="load-mark-name"[^>]*>[^<]*</g)).toEqual([
+      expect.stringContaining('>Spike<'),
+      expect.stringContaining('>Traffic 2×<'),
+    ]);
+    expect(html).toContain('60 s ago');
+    expect(html).toContain('as few as 60% were answered');
   });
 });
