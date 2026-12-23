@@ -52,16 +52,19 @@ import {
   LOOK_OPTIONS,
   MAP_LAYOUT_OPTIONS,
   MAP_LINES_OPTIONS,
+  OutlineGrid,
   PATTERN_OPTIONS,
   PRESSURE_OPTIONS,
   TOPIC_SHAPE_OPTIONS,
   WEIGHT_STEPS,
 } from './style-options';
 import { styleSections } from './style-sections';
+import { boxOutlineIcon, boxOutlineNameKey } from '../tools/geo-shapes';
 import { useT } from '../i18n';
 import { FontPicker } from './FontPicker';
 
 type HaloMenu =
+  | 'outline'
   | 'stroke'
   | 'fill'
   | 'line'
@@ -127,6 +130,8 @@ export function StyleHalo({
   bucket = false,
   hasText = false,
   cornerless = false,
+  shapeOutline = null,
+  onReshape,
   anchor,
   board,
   hidden,
@@ -177,6 +182,9 @@ export function StyleHalo({
   if (hidden) return null;
 
   const show = styleSections(shapeKinds, style, bucket, hasText, cornerless);
+  // Only for a selection of boxes that can each take any outline — see `shapeOutline`.
+  const reshape = shapeOutline !== null && onReshape !== undefined ? onReshape : null;
+  const OutlineIcon = shapeOutline ? boxOutlineIcon(shapeOutline) : null;
   // A note's ink is its words, as text's is, and it takes the same type controls.
   const inkIsText = show.textOnly || show.note;
   // A note's ink is drawn as stored on either board, so it is shown that way.
@@ -322,6 +330,18 @@ export function StyleHalo({
 
         <Separator />
 
+        {reshape && shapeOutline && OutlineIcon && (
+          <button
+            type="button"
+            title={t('style.shapeType')}
+            aria-label={`${t('style.shapeType')}: ${t(boxOutlineNameKey(shapeOutline))}`}
+            className={menuChipClasses}
+            {...chipState('outline')}
+          >
+            <OutlineIcon aria-hidden="true" />
+            <Chevron />
+          </button>
+        )}
         {(inkIsText || show.shapeText) && (
           <button
             type="button"
@@ -581,6 +601,21 @@ export function StyleHalo({
               onChange={(roughness) => onStyleChange({ roughness })}
             />
           </InspectorRow>,
+        )}
+
+      {open?.menu === 'outline' &&
+        reshape &&
+        shapeOutline &&
+        menu(
+          t('style.shapeType'),
+          <OutlineGrid
+            value={shapeOutline}
+            columns={6}
+            onPick={(outline) => {
+              reshape(outline);
+              close();
+            }}
+          />,
         )}
 
       {open?.menu === 'arrow' &&

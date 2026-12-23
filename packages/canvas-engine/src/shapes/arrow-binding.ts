@@ -574,6 +574,36 @@ function samePoint(a: Point, b: Point): boolean {
 }
 
 /**
+ * The same arrow with every fixed end attached to one of these shapes moved
+ * to the nearest point of that shape's outline as it is now.
+ *
+ * For a shape whose outline changed under its arrows while its box stayed
+ * put — a box turned into a cloud. An end held at a box's corner would
+ * otherwise be left in the empty corner beside the cloud; it lands on the
+ * cloud instead, as close to where it was as the cloud allows. An end already
+ * on the new outline stays exactly where it is, and one that aims at the
+ * middle re-aims by itself. Null when no end has to move.
+ */
+export function withEndsOnOutline(
+  arrow: ArrowShape,
+  shapeIds: ReadonlySet<string>,
+  shapesById: ReadonlyMap<string, Shape>,
+): ArrowShape | null {
+  const moved = (binding: ArrowBinding | null): ArrowBinding | null => {
+    if (!binding?.precise || !shapeIds.has(binding.shapeId)) return binding;
+    const target = shapesById.get(binding.shapeId);
+    if (!target) return binding;
+    const nearest = nearestOnOutline(target, aimPointFor(binding, target));
+    if (!nearest || nearest.distance < 0.01) return binding;
+    return { ...binding, anchor: normalizedAnchorFor(target, nearest.at) };
+  };
+  const startBinding = moved(arrow.startBinding);
+  const endBinding = moved(arrow.endBinding);
+  if (startBinding === arrow.startBinding && endBinding === arrow.endBinding) return null;
+  return { ...arrow, startBinding, endBinding };
+}
+
+/**
  * The same arrow with any attachment to these shapes let go.
  *
  * Returns null when nothing was attached to them, so a caller can skip the

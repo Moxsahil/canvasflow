@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownToLine, ArrowUpToLine, MoveDown, MoveUp } from 'lucide-react';
-import type { Shape } from '@canvasflow/canvas-engine';
+import type { BoxOutline, Shape } from '@canvasflow/canvas-engine';
 import { strokeColorFor } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { menuSurfaceClasses } from '@/components/ui/menu-look';
@@ -36,6 +36,7 @@ import {
   LOOK_OPTIONS,
   MAP_LAYOUT_OPTIONS,
   MAP_LINES_OPTIONS,
+  OutlineGrid,
   PATTERN_OPTIONS,
   PRESSURE_OPTIONS,
   TOPIC_SHAPE_OPTIONS,
@@ -45,6 +46,7 @@ import {
 import { styleSections } from './style-sections';
 import { useT } from '../i18n';
 import { FontPicker } from './FontPicker';
+import { boxOutlineIcon, boxOutlineNameKey } from '../tools/geo-shapes';
 import './PropertiesPanel.css';
 
 export interface LayerActions {
@@ -79,11 +81,19 @@ export interface StyleSurfaceProps {
   hasText?: boolean;
   /** Every shape being edited has no straight corners to round — see `styleSections`. */
   cornerless?: boolean;
+  /**
+   * The outline the selection is drawn as — the first shape's — when every
+   * selected shape is a box that can be turned into another: a rectangle,
+   * an ellipse, a diamond or a geo outline. Absent hides the choice.
+   */
+  shapeOutline?: BoxOutline | null;
+  /** Turn the selected boxes into this outline, keeping everything else about them. */
+  onReshape?: (outline: BoxOutline) => void;
 }
 
 /** Which popover is open, and where to anchor it. */
 interface OpenPopover {
-  target: 'stroke' | 'fill' | 'text' | 'startArrowhead' | 'endArrowhead';
+  target: 'stroke' | 'fill' | 'text' | 'startArrowhead' | 'endArrowhead' | 'outline';
   top: number;
   /** Kept so the outside-click handler can tell the trigger apart from a click-away. */
   trigger: HTMLElement;
@@ -108,6 +118,8 @@ export function PropertiesPanel({
   bucket = false,
   hasText = false,
   cornerless = false,
+  shapeOutline = null,
+  onReshape,
 }: StyleSurfaceProps) {
   const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -313,11 +325,27 @@ export function PropertiesPanel({
     });
   }
 
-  if (show.strokeTreatments || show.corners) {
+  // Turning one outline into another is for shapes on the board, so it shows
+  // only for a selection, and only where every shape in it can take any box.
+  const reshape = shapeOutline !== null && onReshape !== undefined ? onReshape : null;
+  const OutlineIcon = shapeOutline ? boxOutlineIcon(shapeOutline) : null;
+
+  if (show.strokeTreatments || show.corners || reshape) {
     sections.push({
       key: 'shape',
       node: (
         <InspectorSection title={t('style.shape')}>
+          {reshape && shapeOutline && OutlineIcon && (
+            <InspectorRow label={t('style.type')}>
+              <ChoiceChip
+                label={t('style.shapeType')}
+                valueLabel={t(boxOutlineNameKey(shapeOutline))}
+                icon={<OutlineIcon />}
+                expanded={popover?.target === 'outline'}
+                onOpen={openPopover('outline')}
+              />
+            </InspectorRow>
+          )}
           {show.strokeTreatments && (
             <InspectorRow label={t('style.look')}>
               <SegmentedControl
@@ -532,6 +560,26 @@ export function PropertiesPanel({
           }
           onClose={closePopover}
         />
+      )}
+
+      {popover?.target === 'outline' && reshape && shapeOutline && (
+        <InspectorPopover
+          key="outline"
+          title={t('style.shapeType')}
+          position={popoverPosition}
+          trigger={popover.trigger}
+          onClose={closePopover}
+          className="w-60 p-1"
+        >
+          <OutlineGrid
+            value={shapeOutline}
+            columns={6}
+            onPick={(outline) => {
+              reshape(outline);
+              closePopover();
+            }}
+          />
+        </InspectorPopover>
       )}
 
       {popover && arrowheadEnd && (

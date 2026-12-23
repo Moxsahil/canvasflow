@@ -1264,6 +1264,7 @@
   "style.pattern": "パターン",
   "style.fillPattern": "塗りのパターン",
   "style.shape": "図形",
+  "style.shapeType": "図形の種類",
   "style.look": "スタイル",
   "style.corners": "角",
   "style.arrow": "矢印",

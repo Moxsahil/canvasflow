@@ -1,7 +1,8 @@
 import type { ComponentType } from 'react';
-import type { Arrowhead } from '@canvasflow/canvas-engine';
+import { BOX_OUTLINES, type Arrowhead, type BoxOutline } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import type { ItemStyle } from '../machine/tool-machine.types';
+import { boxOutlineIcon, boxOutlineNameKey } from '../tools/geo-shapes';
 import { PickerCell, type SegmentOption } from './inspector';
 import {
   AlignCenterIcon,
@@ -170,6 +171,44 @@ export function ArrowheadGrid({
             label={t(labelKey)}
             selected={value === option}
             className={cn(end === 'start' && option !== 'none' && '[&_svg]:-scale-x-100')}
+            onPick={() => onPick(option)}
+          >
+            <Icon />
+          </PickerCell>
+        );
+      })}
+    </div>
+  );
+}
+
+/**
+ * Every outline a selected box can be turned into, as a grid of icons: the
+ * three boxes first, then the outlines of the Shapes tool in its own order.
+ */
+export function OutlineGrid({
+  value,
+  columns,
+  onPick,
+}: {
+  value: BoxOutline;
+  columns: number;
+  onPick: (value: BoxOutline) => void;
+}) {
+  const t = useT();
+  return (
+    <div
+      className="grid gap-1 p-1"
+      style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}
+      data-testid="outline-grid"
+    >
+      {BOX_OUTLINES.map((option) => {
+        const Icon = boxOutlineIcon(option);
+        return (
+          <PickerCell
+            key={option}
+            variant="glyph"
+            label={t(boxOutlineNameKey(option))}
+            selected={value === option}
             onPick={() => onPick(option)}
           >
             <Icon />

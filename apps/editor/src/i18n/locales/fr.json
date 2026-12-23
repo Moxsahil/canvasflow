@@ -1301,6 +1301,7 @@
   "style.pattern": "Motif",
   "style.fillPattern": "Motif de remplissage",
   "style.shape": "Forme",
+  "style.shapeType": "Type de forme",
   "style.look": "Rendu",
   "style.corners": "Coins",
   "style.arrow": "Flèche",

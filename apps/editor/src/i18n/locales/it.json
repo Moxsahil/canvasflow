@@ -1301,6 +1301,7 @@
   "style.pattern": "Motivo",
   "style.fillPattern": "Motivo di riempimento",
   "style.shape": "Forma",
+  "style.shapeType": "Tipo di forma",
   "style.look": "Stile",
   "style.corners": "Angoli",
   "style.arrow": "Freccia",

@@ -1310,6 +1310,7 @@
   "style.pattern": "Pattern",
   "style.fillPattern": "Fill pattern",
   "style.shape": "Shape",
+  "style.shapeType": "Shape type",
   "style.look": "Look",
   "style.corners": "Corners",
   "style.arrow": "Arrow",

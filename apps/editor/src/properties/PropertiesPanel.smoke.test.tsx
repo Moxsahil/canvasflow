@@ -134,3 +134,32 @@ describe('words written in shapes', () => {
     expect(sections(render(['rectangle']))).not.toContain('Text');
   });
 });
+
+describe('turning a shape into another', () => {
+  const panel = (outline: 'cloud' | null, onReshape?: () => void) =>
+    renderToString(
+      <PropertiesPanel
+        style={DEFAULT_ITEM_STYLE}
+        shapeKinds={['geo']}
+        canReorder
+        onStyleChange={noop}
+        layerActions={layerActions}
+        darkMode={false}
+        shapeOutline={outline}
+        onReshape={onReshape}
+      />,
+    );
+
+  it('offers the selection’s outline in the Shape section, named and drawn', () => {
+    const html = panel('cloud', noop);
+    expect(html).toContain('aria-label="Shape type: Cloud"');
+    expect(html.indexOf('aria-label="Shape type: Cloud"')).toBeGreaterThan(
+      html.indexOf('aria-label="Shape"'),
+    );
+  });
+
+  it('offers nothing to turn when there is no selection to turn', () => {
+    expect(panel(null, noop)).not.toContain('Shape type');
+    expect(panel('cloud')).not.toContain('Shape type');
+  });
+});

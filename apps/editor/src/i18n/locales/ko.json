@@ -1264,6 +1264,7 @@
   "style.pattern": "패턴",
   "style.fillPattern": "채우기 패턴",
   "style.shape": "도형",
+  "style.shapeType": "도형 종류",
   "style.look": "스타일",
   "style.corners": "모서리",
   "style.arrow": "화살표",

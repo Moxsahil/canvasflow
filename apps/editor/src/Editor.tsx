@@ -85,7 +85,12 @@ import {
   type TopicShape,
   isTextContainer,
   isGeo,
+  isGeoKind,
   geoHasCorners,
+  boxOutlineOf,
+  reshapeBox,
+  withEndsOnOutline,
+  type BoxOutline,
   fitShapeToText,
   shapeTextLayout,
   shapeTextOf,
@@ -3002,6 +3007,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
       ? selectedShapes.every((shape) => isGeo(shape) && !geoHasCorners(shape.geo))
       : activeTool === 'geo' && !geoHasCorners(itemStyle.geo);
 
+  // The outline the selection can be turned from: only when every selected
+  // shape is a box that takes any outline, none is locked, and the board can
+  // be edited. The first shape's, as every other control shows the first's.
+  const propertyOutline: BoxOutline | null =
+    !readOnly &&
+    selectedShapes.length > 0 &&
+    editableIds.length === selectedShapes.length &&
+    selectedShapes.every(isTextContainer)
+      ? boxOutlineOf(selectedShapes[0] as TextContainerShape)
+      : null;
+
   const firstSelected = selectedShapes[0];
   // Only notes being edited, selected or about to be put down. The panel
   // shows a note's paper, size and alignment in the places every shape's
@@ -3168,6 +3184,53 @@ export function Editor({ boardId, local = false }: EditorProps) {
       if (!transient) doc.breakUndoGroup();
     },
     [actorRef, doc, selectedIds, editingNotes],
+  );
+
+  /**
+   * Turn the selected boxes into another outline — a box into a cloud — as one
+   * step to undo. Each keeps its id, so it stays selected and its arrows and
+   * comments stay attached; its words are given room if the new outline has
+   * less; and arrow ends held to where its old outline was are moved onto the
+   * new one.
+   */
+  const handleReshape = useCallback(
+    (outline: BoxOutline) => {
+      // Remembered, as any style is, so the Shapes button offers it next.
+      if (isGeoKind(outline)) actorRef.send({ type: 'SET_ITEM_STYLE', style: { geo: outline } });
+      const editable = new Set(editableIds);
+      const targets = doc
+        .getShapes()
+        .filter(
+          (shape): shape is TextContainerShape => editable.has(shape.id) && isTextContainer(shape),
+        );
+      const edges = actorRef.getSnapshot().context.itemStyle.edges;
+      const changed = new Set<string>();
+      doc.batch(() => {
+        for (const shape of targets) {
+          const reshaped = reshapeBox(shape, outline, edges);
+          if (reshaped === shape) continue;
+          doc.replaceShape(fitShapeToText(reshaped));
+          changed.add(shape.id);
+        }
+        if (changed.size === 0) return;
+        const after = doc.getShapes();
+        const byId = new Map(after.map((shape) => [shape.id, shape]));
+        for (const shape of after) {
+          if (!isArrow(shape)) continue;
+          const landed = withEndsOnOutline(shape, changed, byId);
+          if (!landed) continue;
+          // The shape changed under the arrow, which is not an edit of the arrow.
+          doc.updateShape(
+            shape.id,
+            { startBinding: landed.startBinding, endBinding: landed.endBinding } as Partial<Shape>,
+            { allowLocked: true },
+          );
+        }
+        settleBoundArrowsInDocument(doc, changed);
+      });
+      doc.breakUndoGroup();
+    },
+    [actorRef, doc, editableIds],
   );
 
   const dragOriginsRef = useRef<Record<string, Shape>>({});
@@ -7490,6 +7553,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
     shapeKinds: propertyShapeKinds,
     hasText: propertyHasText,
     cornerless: propertyCornerless,
+    shapeOutline: propertyOutline,
+    onReshape: handleReshape,
     canReorder: selectedIds.length === 1,
     onStyleChange: handleStyleChange,
     layerActions: {

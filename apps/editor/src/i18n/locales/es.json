@@ -1301,6 +1301,7 @@
   "style.pattern": "Patrón",
   "style.fillPattern": "Patrón de relleno",
   "style.shape": "Forma",
+  "style.shapeType": "Tipo de forma",
   "style.look": "Estilo",
   "style.corners": "Esquinas",
   "style.arrow": "Flecha",

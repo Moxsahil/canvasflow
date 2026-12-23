@@ -1264,6 +1264,7 @@
   "style.pattern": "图案",
   "style.fillPattern": "填充图案",
   "style.shape": "形状",
+  "style.shapeType": "形状类型",
   "style.look": "风格",
   "style.corners": "边角",
   "style.arrow": "箭头",
