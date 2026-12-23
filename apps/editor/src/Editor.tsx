@@ -7,6 +7,7 @@ import {
   useMemo,
   useRef,
   useState,
+  useSyncExternalStore,
 } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
@@ -278,6 +279,12 @@ import { FlowButton } from './flow/FlowButton';
 import { FlowControls } from './flow/FlowControls';
 import { FlowLayer } from './flow/FlowLayer';
 import { FlowSteps } from './flow/FlowSteps';
+import { FlowBoxPanel } from './flow/FlowBoxPanel';
+import { FlowChecks } from './flow/FlowChecks';
+import { FlowSettingsStore } from './flow/flow-settings-store';
+import { LoadBadges } from './flow/LoadBadges';
+import { LoadBar } from './flow/LoadBar';
+import { useLoadTest } from './flow/useLoadTest';
 import { useFlowMode } from './flow/useFlowMode';
 import {
   CommentsLayer,
@@ -2114,6 +2121,28 @@ export function Editor({ boardId, local = false }: EditorProps) {
   });
   const flowOn = flow.on;
   const exitFlow = flow.exit;
+  // The load test's settings for each box, kept on the board for everyone.
+  const flowSettings = useMemo(
+    () => new FlowSettingsStore(doc.yDoc, () => !doc.isReadOnly()),
+    [doc],
+  );
+  const flowOverrides = useSyncExternalStore(
+    flowSettings.subscribe,
+    flowSettings.get,
+    flowSettings.get,
+  );
+  const loadTest = useLoadTest({
+    on: flowOn && flow.loadTest,
+    graph: flow.graph,
+    shapesById: flow.shapesById,
+    overrides: flowOverrides,
+    broken: flow.broken,
+    kept: flow.kept,
+    playing: flow.playing,
+    speed: flow.speed,
+    traffic: flow.traffic,
+  });
+  const loadRunning = flowOn && flow.loadTest;
   const { stepBy: stepFlow } = flow;
   const stepFlowBy = useCallback(
     (dx: number) => {
@@ -8141,12 +8170,24 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 hovered={flow.dragging ? null : flow.hovered}
                 onStage={flow.playhead.set}
                 redraw={flow.redraw}
+                load={loadRunning ? loadTest.store : null}
                 camera={camera}
                 width={width}
                 height={height}
                 darkMode={resolvedTheme === 'dark'}
                 accent={selectionColorFor(accent)}
                 ground={canvasBackgroundFor(presenceTheme)}
+              />
+            )}
+
+            {/* The numbers under each box while a load test runs. */}
+            {loadRunning && (
+              <LoadBadges
+                store={loadTest.store}
+                shapesById={flow.shapesById}
+                camera={camera}
+                board={screen}
+                onOpen={(shapeId) => flow.openPanel({ kind: 'box', shapeId })}
               />
             )}
 
@@ -8299,8 +8340,24 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onStepBy={flow.stepBy}
                 stepsOpen={flow.stepsOpen}
                 onToggleSteps={flow.toggleSteps}
+                loadTest={flow.loadTest}
+                onToggleLoadTest={flow.toggleLoadTest}
                 compact={phone}
-              />
+              >
+                {loadRunning && (
+                  <LoadBar
+                    store={loadTest.store}
+                    shapesById={flow.shapesById}
+                    traffic={flow.traffic}
+                    onTraffic={flow.setTraffic}
+                    findings={loadTest.findings}
+                    checksOpen={flow.panel?.kind === 'checks'}
+                    onToggleChecks={() =>
+                      flow.openPanel(flow.panel?.kind === 'checks' ? null : { kind: 'checks' })
+                    }
+                  />
+                )}
+              </FlowControls>
             )}
             {flowOn && flow.stepsOpen && (
               <FlowSteps
@@ -8312,6 +8369,29 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 playhead={flow.playhead}
                 onGoTo={flow.goToStep}
                 onNextAnswer={flow.nextAnswer}
+                belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                phone={phone}
+              />
+            )}
+            {loadRunning && flow.panel?.kind === 'checks' && (
+              <FlowChecks
+                findings={loadTest.findings}
+                shapesById={flow.shapesById}
+                onOpen={(shapeId) => flow.openPanel({ kind: 'box', shapeId })}
+                belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                phone={phone}
+              />
+            )}
+            {loadRunning && flow.panel?.kind === 'box' && (
+              <FlowBoxPanel
+                shapeId={flow.panel.shapeId}
+                shapesById={flow.shapesById}
+                model={loadTest.model}
+                store={loadTest.store}
+                canEdit={!readOnly}
+                onChange={(shapeId, change) => flowSettings.set(shapeId, change)}
+                onReset={(shapeId) => flowSettings.reset(shapeId)}
+                onClose={() => flow.openPanel(null)}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
                 phone={phone}
               />

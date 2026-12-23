@@ -28,6 +28,8 @@ const controls = ({ brokenArrows = 0, quietHops = 0, ...overrides }: Overrides =
         onStepBy={noop}
         stepsOpen={false}
         onToggleSteps={noop}
+        loadTest={false}
+        onToggleLoadTest={noop}
         compact={false}
         belowTopRow={false}
         {...overrides}

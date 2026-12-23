@@ -294,3 +294,61 @@ test('plays a forked arrow as one request that splits where its branches part', 
     .toBe(true);
   await expect.poll(async () => (await packetsOnBoard(page)).length, watch).toBe(2);
 });
+
+test('runs the board as a load test, names what overloads, and keeps box settings on the board', async ({
+  page,
+}) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+
+  // Users → API → Postgres: the API runs two copies of 200 a second, the
+  // database one of 300.
+  await shape(page, 'r', [100, 330], [240, 400], 'Users');
+  await shape(page, 'r', [420, 330], [560, 400], 'API');
+  await shape(page, 'r', [740, 330], [880, 400], 'Postgres');
+  await drag(page, 'a', [170, 365], [490, 365]);
+  await drag(page, 'a', [490, 365], [810, 365]);
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId('flow-button').click();
+  await page.getByTestId('flow-load-toggle').click();
+  await expect(page.getByTestId('load-bar')).toBeVisible();
+  await expect(page.getByTestId('load-badge')).toHaveCount(3);
+  const bottleneck = page.getByTestId('load-bottleneck');
+  await expect(bottleneck).toContainText('none');
+
+  // Ten times the traffic: the API, at 400 a second, is what gives first.
+  // Escape closes the list and leaves the flow playing.
+  await page.getByTestId('load-traffic').click();
+  await expect(page.getByTestId('load-traffic-option')).toHaveCount(6);
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('load-traffic-option')).toHaveCount(0);
+  await expect(page.getByTestId('flow-controls')).toBeVisible();
+  await page.getByTestId('load-traffic').click();
+  await page.locator('[data-testid="load-traffic-option"][data-value="10"]').click();
+  await expect(page.getByTestId('load-traffic')).toHaveAccessibleName('Traffic: 10×');
+  const api = page.locator('[data-testid="load-badge"]').filter({ hasText: 'fail' }).first();
+  await expect(bottleneck).toContainText('API', { timeout: 15_000 });
+  await expect(
+    page.locator('[data-testid="load-badge"][data-health="overloaded"]').first(),
+  ).toBeVisible();
+  await page.getByTestId('load-checks').click();
+  await expect(page.getByTestId('flow-check').first()).toContainText('API is sent');
+
+  // Ten copies of the API move the bottleneck on to the database.
+  await api.click();
+  const panel = page.getByTestId('flow-box-panel');
+  await expect(panel).toContainText('API');
+  const copies = panel.getByLabel('Copies');
+  await copies.fill('10');
+  await expect(bottleneck).toContainText('Postgres', { timeout: 15_000 });
+
+  // The settings are the board's: still there once it is opened again.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  await page.getByTestId('flow-button').click();
+  await page.getByTestId('flow-load-toggle').click();
+  await page.mouse.click(490, 365);
+  await expect(page.getByTestId('flow-box-panel').getByLabel('Copies')).toHaveValue('10');
+});

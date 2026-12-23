@@ -1,5 +1,14 @@
 import { useSyncExternalStore, type ReactNode } from 'react';
-import { ChevronLeft, ChevronRight, ListOrdered, Pause, Play, Square, Wrench } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  Gauge,
+  ListOrdered,
+  Pause,
+  Play,
+  Square,
+  Wrench,
+} from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Toolbar,
@@ -29,6 +38,11 @@ interface FlowControlsProps {
   onStepBy: (delta: -1 | 1) => void;
   stepsOpen: boolean;
   onToggleSteps: () => void;
+  /** Whether the flow is run as a load test. */
+  loadTest: boolean;
+  onToggleLoadTest: () => void;
+  /** Shown under the line of words while a load test runs: its totals. */
+  children?: ReactNode;
   /**
    * A phone's width, too narrow for the whole bar: the speeds fold into one
    * button that moves through them, and Steps and Repair all keep only their
@@ -74,6 +88,9 @@ export function FlowControls({
   onStepBy,
   stepsOpen,
   onToggleSteps,
+  loadTest,
+  onToggleLoadTest,
+  children,
   compact,
   belowTopRow,
   onStop,
@@ -212,6 +229,21 @@ export function FlowControls({
             <ListOrdered aria-hidden="true" />
             {!compact && t('flow.steps')}
           </ToolbarButton>
+          <ToolbarButton
+            aria-pressed={loadTest}
+            aria-label={compact ? t('flow.loadTest') : undefined}
+            data-testid="flow-load-toggle"
+            onClick={onToggleLoadTest}
+            render={
+              <Button
+                className="h-(--default-button-size) gap-1.5 px-2 text-xs aria-pressed:bg-(--button-hover-bg)"
+                variant="ghost"
+              />
+            }
+          >
+            <Gauge aria-hidden="true" />
+            {!compact && t('flow.loadTest')}
+          </ToolbarButton>
         </ToolbarGroup>
         {brokenArrows > 0 && (
           <>
@@ -265,6 +297,7 @@ export function FlowControls({
       >
         {status}
       </p>
+      {children}
     </div>
   );
 }
