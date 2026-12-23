@@ -2,31 +2,43 @@ import { useEffect, useRef } from 'react';
 import {
   advanceFlowClock,
   clearCanvas,
+  hopPaces,
   hopPoint,
   landingGlows,
+  pacedDistance,
   packetProgress,
   pointAlongFlowPath,
+  reversedFlowPath,
   setupCanvas,
   shapeBounds,
   shapeExactOutline,
+  shapeScale,
+  waveStageAt,
   type FlowPath,
   type FlowWave,
+  type HopPace,
   type Shape,
 } from '@canvasflow/canvas-engine';
 import { useDevicePixelRatio } from '../canvas/hooks/useDevicePixelRatio';
 import { useT } from '../i18n';
 import type { Camera } from '../machine/tool-machine.types';
 import { packetColor, type FlowArrow } from './flow-arrows';
+import type { FlowClock, FlowTarget } from './useFlowMode';
 
 interface FlowLayerProps {
-  wave: FlowWave;
+  /** Each round's wave. */
+  waveFor: (round: number) => FlowWave;
   arrows: ReadonlyMap<string, FlowArrow>;
   shapesById: ReadonlyMap<string, Shape>;
-  clockRef: React.MutableRefObject<number>;
+  clockRef: React.MutableRefObject<FlowClock>;
   playing: boolean;
   speed: number;
-  /** The arrow under the pointer, lit to show a click would break or repair it. */
-  hoveredArrowId: string | null;
+  /** What is under the pointer, lit to show a click would act on it. */
+  hovered: FlowTarget | null;
+  /** Told the round and the step the flow is on whenever it draws. */
+  onStage: (round: number, stage: number) => void;
+  /** Goes up when a paused flow has to be drawn again. */
+  redraw: number;
   camera: Camera;
   width: number;
   height: number;
@@ -53,10 +65,21 @@ const GLOW_WIDTH = 5;
 const BREAK_WIDTH = 3;
 /** The half-size of the cross at the point a broken arrow loses its packet, on screen. */
 const BREAK_CROSS = 6;
+/** How close two packets may be drawn, in world units, before they are one: set off together, not yet parted. */
+const ONE_PACKET = 0.75;
+/**
+ * How much of an arrow a decision turned away from is faded into the ground:
+ * enough to read as off the route, not so much that it seems gone.
+ */
+const FADE = 0.65;
+/** How far back from an arrow's end its head reaches, to be faded with it, at scale 1. */
+const HEAD_LENGTH = 26;
 
 /**
  * The canvas a flow is drawn on: packets running along the arrows, a glow on
- * each shape as one lands, and broken arrows marked where they break.
+ * each shape as one lands, broken arrows marked where they break, and the
+ * arrows a decision turned away from faded. Round after round, each with the
+ * route its decisions' answers make.
  *
  * Its own canvas and its own frame loop, as the laser's is: it changes on
  * every frame while the board does not, and going through React would redraw
@@ -64,13 +87,15 @@ const BREAK_CROSS = 6;
  * shows changes and otherwise costs nothing.
  */
 export function FlowLayer({
-  wave,
+  waveFor,
   arrows,
   shapesById,
   clockRef,
   playing,
   speed,
-  hoveredArrowId,
+  hovered,
+  onStage,
+  redraw,
   camera,
   width,
   height,
@@ -99,12 +124,48 @@ export function FlowLayer({
     let last: number | null = null;
     const danger = darkMode ? DANGER_DARK : DANGER_LIGHT;
 
+    // What a round's wave asks of the drawing, worked out once a wave: the
+    // arrows off its route — none of whose ways is taken — and each packet's
+    // pace, so those setting off together travel as one until their arrows part.
+    const backPaths = new Map<string, FlowPath>();
+    const looks = new Map<FlowWave, { offRoute: string[]; paces: Map<string, HopPace> }>();
+    const lookOf = (wave: FlowWave) => {
+      let look = looks.get(wave);
+      if (look) return look;
+      const taken = new Set(wave.hops.filter((hop) => hop.taken).map((hop) => hop.arrowId));
+      const offRoute = [...new Set(wave.hops.map((hop) => hop.arrowId))].filter(
+        (arrowId) => !taken.has(arrowId),
+      );
+      const paces = hopPaces(wave, (hop) => {
+        const path = arrows.get(hop.arrowId)?.path;
+        if (!path || !hop.reversed) return path;
+        let back = backPaths.get(hop.arrowId);
+        if (!back) {
+          back = reversedFlowPath(path);
+          backPaths.set(hop.arrowId, back);
+        }
+        return back;
+      });
+      look = { offRoute, paces };
+      looks.set(wave, look);
+      return look;
+    };
+
     const render = (now: number) => {
       frame = null;
+      const time = clockRef.current;
       if (playing && last !== null) {
-        clockRef.current = advanceFlowClock(clockRef.current, now - last, speed);
+        time.phase = advanceFlowClock(time.phase, now - last, speed);
+        // Past the end of a round's wave and its rest, the next round begins.
+        for (let ended = waveFor(time.round); time.phase >= ended.period; ) {
+          time.phase -= ended.period;
+          time.round += 1;
+          ended = waveFor(time.round);
+        }
       }
       last = now;
+      const wave = waveFor(time.round);
+      const { offRoute, paces } = lookOf(wave);
 
       const view = cameraRef.current;
       clearCanvas(ctx, width, height);
@@ -112,25 +173,43 @@ export function FlowLayer({
       ctx.translate(-view.x * view.zoom, -view.y * view.zoom);
       ctx.scale(view.zoom, view.zoom);
       const onePixel = 1 / view.zoom;
-      const clock = clockRef.current;
+      const clock = time.phase;
+      onStage(time.round, waveStageAt(wave, clock));
 
-      // The arrow under the pointer, lit along its length.
-      const hovered = hoveredArrowId ? arrows.get(hoveredArrowId) : undefined;
-      if (hovered) {
-        ctx.globalAlpha = 0.25;
-        ctx.strokeStyle = accent;
-        ctx.lineWidth = 10 * onePixel;
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        tracePath(ctx, hovered.path);
-        ctx.stroke();
-        ctx.globalAlpha = 1;
+      // Arrows off the route, faded into the ground: line, head and words.
+      for (const arrowId of offRoute) {
+        const arrow = arrows.get(arrowId);
+        if (arrow) fadeArrow(ctx, arrow, ground, onePixel);
       }
+
+      // What is under the pointer, lit: an arrow along its length, a
+      // decision round its outline.
+      ctx.globalAlpha = 0.25;
+      ctx.strokeStyle = accent;
+      ctx.lineWidth = 10 * onePixel;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      if (hovered?.kind === 'arrow') {
+        const arrow = arrows.get(hovered.id);
+        if (arrow) {
+          tracePath(ctx, arrow.path);
+          ctx.stroke();
+        }
+      } else if (hovered?.kind === 'decision') {
+        const shape = shapesById.get(hovered.id);
+        if (shape) {
+          traceOutline(ctx, shape);
+          ctx.stroke();
+        }
+      }
+      ctx.globalAlpha = 1;
 
       // A ring round each shape a packet is landing on, fading as it goes.
       for (const [shapeId, glow] of landingGlows(wave, clock)) {
         const shape = shapesById.get(shapeId);
-        if (!shape) continue;
+        // A branch point is where a line forks, not somewhere a request
+        // arrives: the packet goes straight on through it.
+        if (!shape || shape.kind === 'junction') continue;
         const colour = packetColor(shape, undefined, accent, darkMode);
         traceOutline(ctx, shape);
         ctx.fillStyle = colour;
@@ -172,12 +251,19 @@ export function FlowLayer({
       const radius =
         Math.min(PACKET_MAX_RADIUS, Math.max(PACKET_MIN_RADIUS, PACKET_RADIUS * view.zoom)) *
         onePixel;
+      const drawn: Array<readonly [number, number]> = [];
       for (const hop of wave.hops) {
         const progress = packetProgress(wave, hop, clock);
         if (progress === null) continue;
         const arrow = arrows.get(hop.arrowId);
         if (!arrow) continue;
-        const [x, y] = hopPoint(arrow.path, hop, progress);
+        const pace = paces.get(hop.id);
+        const along =
+          pace && pace.length > 0 ? pacedDistance(pace, progress) / pace.length : progress;
+        const [x, y] = hopPoint(arrow.path, hop, along);
+        // Still on the stretch it shares with another: the two are one packet.
+        if (drawn.some(([dx, dy]) => Math.hypot(dx - x, dy - y) <= ONE_PACKET)) continue;
+        drawn.push([x, y]);
         const colour = hop.broken
           ? danger
           : packetColor(
@@ -215,13 +301,15 @@ export function FlowLayer({
       if (frame !== null) cancelAnimationFrame(frame);
     };
   }, [
-    wave,
+    waveFor,
     arrows,
     shapesById,
     clockRef,
     playing,
     speed,
-    hoveredArrowId,
+    hovered,
+    onStage,
+    redraw,
     width,
     height,
     devicePixelRatio,
@@ -252,6 +340,49 @@ export function FlowLayer({
       }}
     />
   );
+}
+
+/**
+ * Lay the ground over an arrow, to fade it: along its line, over each end that
+ * has a head, and over the box its words sit in.
+ */
+function fadeArrow(
+  ctx: CanvasRenderingContext2D,
+  { shape, path, labelBox }: FlowArrow,
+  ground: string,
+  onePixel: number,
+): void {
+  const scale = shapeScale(shape);
+  ctx.globalAlpha = FADE;
+  ctx.strokeStyle = ground;
+  ctx.fillStyle = ground;
+  ctx.lineCap = 'round';
+  ctx.lineJoin = 'round';
+  ctx.lineWidth = shape.strokeWidth * scale + 6 * onePixel;
+  tracePath(ctx, path);
+  ctx.stroke();
+  // The heads, as a wide stroke over the last stretch at either end that has one.
+  const head = path.length > 0 ? Math.min(0.5, (HEAD_LENGTH * scale) / path.length) : 0;
+  ctx.lineWidth = HEAD_LENGTH * scale;
+  ctx.lineCap = 'butt';
+  if (shape.endArrowhead !== 'none') {
+    ctx.beginPath();
+    const [x0, y0] = pointAlongFlowPath(path, 1 - head);
+    const [x1, y1] = pointAlongFlowPath(path, 1);
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  if (shape.startArrowhead !== 'none') {
+    ctx.beginPath();
+    const [x0, y0] = pointAlongFlowPath(path, head);
+    const [x1, y1] = pointAlongFlowPath(path, 0);
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+  }
+  if (labelBox) ctx.fillRect(labelBox.x, labelBox.y, labelBox.width, labelBox.height);
+  ctx.globalAlpha = 1;
 }
 
 function tracePath(ctx: CanvasRenderingContext2D, path: FlowPath): void {

@@ -1,5 +1,5 @@
-import type { ReactNode } from 'react';
-import { Pause, Play, Square, Wrench } from 'lucide-react';
+import { useSyncExternalStore, type ReactNode } from 'react';
+import { ChevronLeft, ChevronRight, ListOrdered, Pause, Play, Square, Wrench } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   Toolbar,
@@ -11,18 +11,30 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip
 import { cn } from '@/lib/utils';
 import { formatShortcut } from '../help/platform';
 import { formatLocale, useT } from '../i18n';
+import type { FlowWave } from '@canvasflow/canvas-engine';
 import { FLOW_SPEEDS, type FlowSpeed } from './flow-arrows';
+import type { FlowPlayheadStore } from './useFlowMode';
 
 interface FlowControlsProps {
   playing: boolean;
   speed: FlowSpeed;
-  /** Arrows broken on this screen. */
-  brokenArrows: number;
-  /** Hops no packet reaches because of them. */
-  quietHops: number;
+  /** Each round's wave, for what the breaks stop on the round the flow is on. */
+  waveFor: (round: number) => FlowWave;
+  playhead: FlowPlayheadStore;
   onTogglePlaying: () => void;
   onSpeed: (speed: FlowSpeed) => void;
   onRepairAll: () => void;
+  /** The board has a diamond with more than one way out, which a click switches. */
+  hasDecisions: boolean;
+  onStepBy: (delta: -1 | 1) => void;
+  stepsOpen: boolean;
+  onToggleSteps: () => void;
+  /**
+   * A phone's width, too narrow for the whole bar: the speeds fold into one
+   * button that moves through them, and Steps and Repair all keep only their
+   * marks.
+   */
+  compact: boolean;
   /** The top row of buttons runs across the middle: a phone, or a narrow window. */
   belowTopRow: boolean;
   /**
@@ -46,29 +58,40 @@ const INK = 'text-neutral-950 dark:text-neutral-50';
 
 /**
  * What a flow is played with, at the top of the board, centred: play and
- * pause, how fast, and the way to mend every arrow broken so far — with a line
- * under it saying what a click does, or what the breaks have stopped.
+ * pause with a step either side, how fast, the list of steps, and the way to
+ * mend every arrow broken so far — with a line under it saying what a click
+ * does, or what the breaks have stopped.
  */
 export function FlowControls({
   playing,
   speed,
-  brokenArrows,
-  quietHops,
+  waveFor,
+  playhead,
   onTogglePlaying,
   onSpeed,
   onRepairAll,
+  hasDecisions,
+  onStepBy,
+  stepsOpen,
+  onToggleSteps,
+  compact,
   belowTopRow,
   onStop,
 }: FlowControlsProps) {
   const t = useT();
   const number = new Intl.NumberFormat(formatLocale());
+  // What is stopped depends on the round's route, so this follows the rounds.
+  const { round } = useSyncExternalStore(playhead.subscribe, playhead.get, playhead.get);
+  const { brokenArrows, quietHops } = waveFor(round);
 
   // A finger or a pen taps where a mouse clicks.
   const touch =
     typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
   const status =
     brokenArrows === 0
-      ? t(touch ? 'flow.hintTouch' : 'flow.hint')
+      ? hasDecisions
+        ? t(touch ? 'flow.hintDecisionsTouch' : 'flow.hintDecisions')
+        : t(touch ? 'flow.hintTouch' : 'flow.hint')
       : quietHops === 0
         ? t('flow.broken', { count: brokenArrows })
         : `${t('flow.broken', { count: brokenArrows })} · ${t('flow.stopped', { count: quietHops })}`;
@@ -81,17 +104,32 @@ export function FlowControls({
   );
 
   const playLabel = playing ? t('flow.pause') : t('flow.play');
+  const speedLabel = (each: number) => `${number.format(each)}×`;
 
   return (
     <div
       className={cn(
-        'absolute left-1/2 z-(--zIndex-layerUI) flex max-w-[calc(100%-1rem)] -translate-x-1/2 flex-col items-center gap-1.5',
+        'absolute left-1/2 z-(--zIndex-layerUI) flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-1.5',
         belowTopRow ? 'top-16' : 'top-4',
       )}
       data-testid="flow-controls"
+      data-flow-controls=""
     >
       <Toolbar aria-label={t('flow.controls')} className={cn(SURFACE, INK)}>
         <ToolbarGroup>
+          {withTip(
+            `${t('flow.previousStep')} · ${formatShortcut('arrow-left')}`,
+            <ToolbarButton
+              aria-label={t('flow.previousStep')}
+              data-testid="flow-previous"
+              onClick={() => onStepBy(-1)}
+              render={
+                <Button className="size-(--default-button-size)" size="icon" variant="ghost" />
+              }
+            >
+              <ChevronLeft />
+            </ToolbarButton>,
+          )}
           {withTip(
             `${playLabel} · ${formatShortcut('space')}`,
             <ToolbarButton
@@ -105,16 +143,44 @@ export function FlowControls({
               {playing ? <Pause /> : <Play />}
             </ToolbarButton>,
           )}
+          {withTip(
+            `${t('flow.nextStep')} · ${formatShortcut('arrow-right')}`,
+            <ToolbarButton
+              aria-label={t('flow.nextStep')}
+              data-testid="flow-next"
+              onClick={() => onStepBy(1)}
+              render={
+                <Button className="size-(--default-button-size)" size="icon" variant="ghost" />
+              }
+            >
+              <ChevronRight />
+            </ToolbarButton>,
+          )}
         </ToolbarGroup>
         <ToolbarSeparator className={DIVIDER} />
         <ToolbarGroup aria-label={t('flow.speed')}>
-          {FLOW_SPEEDS.map((each) => {
-            const shown = `${number.format(each)}×`;
-            return (
+          {compact ? (
+            <ToolbarButton
+              aria-label={t('flow.speedValue', { speed: speedLabel(speed) })}
+              data-testid="flow-speed"
+              onClick={() =>
+                onSpeed(FLOW_SPEEDS[(FLOW_SPEEDS.indexOf(speed) + 1) % FLOW_SPEEDS.length]!)
+              }
+              render={
+                <Button
+                  className="h-(--default-button-size) min-w-10 px-1.5 text-xs font-semibold tabular-nums"
+                  variant="ghost"
+                />
+              }
+            >
+              {speedLabel(speed)}
+            </ToolbarButton>
+          ) : (
+            FLOW_SPEEDS.map((each) => (
               <ToolbarButton
                 key={each}
                 aria-pressed={each === speed}
-                aria-label={t('flow.speedValue', { speed: shown })}
+                aria-label={t('flow.speedValue', { speed: speedLabel(each) })}
                 data-testid={`flow-speed-${each}`}
                 onClick={() => onSpeed(each)}
                 render={
@@ -124,16 +190,35 @@ export function FlowControls({
                   />
                 }
               >
-                {shown}
+                {speedLabel(each)}
               </ToolbarButton>
-            );
-          })}
+            ))
+          )}
+        </ToolbarGroup>
+        <ToolbarSeparator className={DIVIDER} />
+        <ToolbarGroup>
+          <ToolbarButton
+            aria-pressed={stepsOpen}
+            aria-label={compact ? t('flow.steps') : undefined}
+            data-testid="flow-steps-toggle"
+            onClick={onToggleSteps}
+            render={
+              <Button
+                className="h-(--default-button-size) gap-1.5 px-2 text-xs aria-pressed:bg-(--button-hover-bg)"
+                variant="ghost"
+              />
+            }
+          >
+            <ListOrdered aria-hidden="true" />
+            {!compact && t('flow.steps')}
+          </ToolbarButton>
         </ToolbarGroup>
         {brokenArrows > 0 && (
           <>
             <ToolbarSeparator className={DIVIDER} />
             <ToolbarGroup>
               <ToolbarButton
+                aria-label={compact ? t('flow.repairAll') : undefined}
                 data-testid="flow-repair-all"
                 onClick={onRepairAll}
                 render={
@@ -144,7 +229,7 @@ export function FlowControls({
                 }
               >
                 <Wrench aria-hidden="true" />
-                {t('flow.repairAll')}
+                {!compact && t('flow.repairAll')}
               </ToolbarButton>
             </ToolbarGroup>
           </>

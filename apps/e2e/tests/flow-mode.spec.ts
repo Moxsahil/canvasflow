@@ -34,6 +34,32 @@ async function flowDrawn(page: Page): Promise<boolean> {
   });
 }
 
+/**
+ * How many packets the flow's canvas shows: its solid cores, each with its
+ * ring, counted as clusters of opaque pixels. Halos, glows and faded arrows
+ * are all see-through, so only packets count.
+ */
+async function packetsOnBoard(page: Page): Promise<Array<[number, number]>> {
+  return page.getByTestId('flow-layer').evaluate((canvas: HTMLCanvasElement) => {
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return [];
+    const { width, height } = canvas;
+    const { data } = ctx.getImageData(0, 0, width, height);
+    const clusters: Array<[number, number]> = [];
+    const reach = 24 * window.devicePixelRatio;
+    for (let y = 0; y < height; y += 2) {
+      for (let x = 0; x < width; x += 2) {
+        if (data[(y * width + x) * 4 + 3]! < 250) continue;
+        if (!clusters.some(([cx, cy]) => Math.hypot(cx - x, cy - y) < reach)) clusters.push([x, y]);
+      }
+    }
+    // Where each was first met, in the page's own pixels.
+    return clusters.map(
+      ([x, y]) => [x / window.devicePixelRatio, y / window.devicePixelRatio] as [number, number],
+    );
+  });
+}
+
 test('plays the arrows, breaks and repairs them, and leaves the board as it was', async ({
   page,
 }) => {
@@ -127,4 +153,144 @@ test('plays the arrows, breaks and repairs them, and leaves the board as it was'
   await expect(page.getByTestId('flow-controls')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('flow-controls')).toHaveCount(0);
+});
+
+/** Drag out a shape and write on it. */
+async function shape(
+  page: Page,
+  key: string,
+  from: [number, number],
+  to: [number, number],
+  words: string,
+) {
+  await drag(page, key, from, to);
+  await page.mouse.dblclick((from[0] + to[0]) / 2, (from[1] + to[1]) / 2);
+  await page.keyboard.type(words);
+  // Clicking away writes the words.
+  await page.mouse.click(1100, 640);
+}
+
+test('takes turns between a decision’s answers, keeps one, and steps through the flow', async ({
+  page,
+}) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+
+  // Order → In stock? → Ship → Done, or → Refund → Done.
+  await shape(page, 'r', [100, 330], [230, 410], 'Order');
+  await shape(page, 'd', [330, 300], [470, 440], 'In stock?');
+  await shape(page, 'r', [600, 200], [730, 270], 'Ship');
+  await shape(page, 'r', [600, 470], [730, 540], 'Refund');
+  await shape(page, 'r', [860, 330], [990, 410], 'Done');
+  await drag(page, 'a', [165, 370], [400, 370]);
+  await drag(page, 'a', [400, 355], [665, 235]);
+  await drag(page, 'a', [400, 385], [665, 505]);
+  await drag(page, 'a', [665, 235], [925, 370]);
+  await drag(page, 'a', [665, 505], [925, 370]);
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId('flow-button').click();
+  await expect(page.getByTestId('flow-status')).toHaveText(
+    'Click an arrow to break it, or a diamond to pick its answer',
+  );
+  await page.getByTestId('flow-steps-toggle').click();
+  // A press on the board hands the keys back from the buttons to the flow.
+  await page.mouse.click(1100, 640);
+  await page.keyboard.press('Space');
+  await expect(page.getByTestId('flow-play')).toHaveAttribute('aria-label', 'Play');
+  const steps = page.getByTestId('flow-step');
+  const shipping = ['1Order → In stock?', '2In stock? → Ship', '3Ship → Done'];
+  const refunding = ['1Order → In stock?', '2In stock? → Refund', '3Refund → Done'];
+  const answer = page.getByTestId('flow-next-answer');
+
+  // The first round takes the first answer, and the next round the other:
+  // three steps on from anywhere in the first round is in the second.
+  await expect(steps).toHaveText(shipping);
+  await expect(answer).toHaveAttribute('aria-label', 'Next answer · Its answers take turns');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(steps).toHaveText(refunding);
+
+  // A click on the diamond keeps it on the answer after the one showing,
+  // round after round.
+  await page.mouse.click(400, 325);
+  await expect(steps).toHaveText(shipping);
+  await expect(answer).toHaveAttribute('aria-label', 'Next answer · Kept on this way');
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowRight');
+  await expect(steps).toHaveText(shipping);
+
+  // The list moves it on too, and past its last answer back to taking turns.
+  await answer.click();
+  await expect(steps).toHaveText(refunding);
+  await answer.click();
+  await expect(answer).toHaveAttribute('aria-label', 'Next answer · Its answers take turns');
+
+  // A click on a step goes to it.
+  const current = page.locator('[data-testid="flow-step"][aria-current="step"]');
+  await steps.nth(2).getByRole('button').first().click();
+  await expect(current).toHaveCount(1);
+  await expect(current).toContainText('→ Done');
+});
+
+test('sends one packet down a stretch two arrows share, and parts it where they part', async ({
+  page,
+}) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+
+  // Two elbow arrows from the same spot on Login, running right together
+  // before one turns down to Audit, near, and the other goes on to Access, far.
+  await shape(page, 'r', [100, 330], [230, 410], 'Login');
+  await shape(page, 'r', [850, 130], [980, 200], 'Access');
+  await shape(page, 'r', [480, 540], [610, 610], 'Audit');
+  await page.keyboard.press('a');
+  await page.getByRole('radio', { name: 'Elbow' }).check({ force: true });
+  await drag(page, 'a', [229, 370], [915, 165]);
+  await drag(page, 'a', [229, 370], [545, 575]);
+  await page.keyboard.press('Escape');
+
+  // Played slowly. Paced each by its own arrow, the far one's packet would
+  // have pulled ahead of the near one's well before the fork; instead there
+  // is one packet well along the shared stretch, and two once they part.
+  await page.getByTestId('flow-button').click();
+  await page.getByTestId('flow-speed-0.5').click();
+  const watch = { intervals: [40], timeout: 15_000 };
+  await expect
+    .poll(async () => {
+      const packets = await packetsOnBoard(page);
+      return packets.length === 1 && packets[0]![0] > 300;
+    }, watch)
+    .toBe(true);
+  await expect.poll(async () => (await packetsOnBoard(page)).length, watch).toBe(2);
+});
+
+test('plays a forked arrow as one request that splits where its branches part', async ({
+  page,
+}) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+
+  // login → access, then forked a little way along to Audit log: the branch
+  // leaves the branch point beside the rest of the arrow and turns down later.
+  await shape(page, 'r', [100, 300], [300, 350], 'login');
+  await shape(page, 'r', [700, 300], [850, 350], 'access');
+  await shape(page, 'r', [700, 500], [850, 550], 'Audit log');
+  await page.keyboard.press('a');
+  await page.getByRole('radio', { name: 'Elbow' }).check({ force: true });
+  await drag(page, 'a', [200, 325], [775, 325]);
+  await drag(page, 'a', [420, 325], [775, 525]);
+  await page.keyboard.press('Escape');
+
+  // Played slowly: one packet goes on past the branch point while the two
+  // branches run together, and only then are there two.
+  await page.getByTestId('flow-button').click();
+  await page.getByTestId('flow-speed-0.5').click();
+  await page.mouse.click(1100, 640);
+  const watch = { intervals: [40], timeout: 15_000 };
+  await expect
+    .poll(async () => {
+      const packets = await packetsOnBoard(page);
+      return packets.length === 1 && packets[0]![0] > 490;
+    }, watch)
+    .toBe(true);
+  await expect.poll(async () => (await packetsOnBoard(page)).length, watch).toBe(2);
 });

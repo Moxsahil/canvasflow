@@ -3,20 +3,32 @@ import {
   advanceFlowClock,
   arrowFlowPath,
   buildFlowGraph,
+  choicesForRound,
+  decisionAnswer,
   FLOW_BACK_SUFFIX,
   FLOW_BROKEN_REACH,
   FLOW_MAX_FRAME_MS,
   FLOW_REST,
   FLOW_STAGE_MS,
+  hopPaces,
   hopPoint,
   landingGlow,
   landingGlows,
+  pacedDistance,
   packetProgress,
   pointAlongFlowPath,
+  reversedFlowPath,
+  sharedLength,
   stageFlow,
+  waveStageAt,
+  waveSteps,
+  withNextKept,
+  type FlowGraph,
   type FlowWave,
 } from '../src/flow/index.js';
 import { createArrow } from '../src/shapes/arrow.js';
+import { createDiamond } from '../src/shapes/diamond.js';
+import { createJunction } from '../src/shapes/junction.js';
 import { createLine } from '../src/shapes/line.js';
 import { createRectangle } from '../src/shapes/rectangle.js';
 import type { ArrowBinding, ArrowShape, Shape } from '../src/shapes/shape.js';
@@ -465,5 +477,315 @@ describe('arrowFlowPath', () => {
     );
     expect(hopPoint(path, { reversed: false }, 0.25)).toEqual([35, 20]);
     expect(hopPoint(path, { reversed: true }, 0.25)).toEqual([85, 20]);
+  });
+});
+
+describe('decisions', () => {
+  const diamond = (id: string): Shape =>
+    createDiamond({ id, x: 0, y: 0, width: 100, height: 100, seed: 1 }) as Shape;
+  const said = (label: string) => ({ label });
+
+  /** S → D, then D → Y → M and D → N → M, then M → E. */
+  const branching = (): Shape[] => [
+    ...board(['s', 'y', 'n', 'm', 'e']),
+    diamond('d'),
+    arrow('sd', 's', 'd'),
+    arrow('dy', 'd', 'y', said('Yes')),
+    arrow('dn', 'd', 'n', said('No')),
+    arrow('ym', 'y', 'm'),
+    arrow('nm', 'n', 'm'),
+    arrow('me', 'm', 'e'),
+  ];
+  const decide = (shapes: Shape[], choices: Array<[string, string]> = [], broken: string[] = []) =>
+    stageFlow(buildFlowGraph(shapes), new Set(broken), new Map(choices));
+  const taken = (wave: FlowWave) => wave.hops.filter((hop) => hop.taken).map((hop) => hop.id);
+  const answers = (graph: FlowGraph, id: string) =>
+    graph.decisions.get(id)!.map((answer) => [answer.key, answer.hops.map((hop) => hop.id)]);
+
+  it('finds each diamond with more than one answer, its answers in board order', () => {
+    const graph = buildFlowGraph(branching());
+    expect([...graph.decisions.keys()]).toEqual(['d']);
+    expect(answers(graph, 'd')).toEqual([
+      ['yes', ['dy']],
+      ['no', ['dn']],
+    ]);
+    expect(graph.decisions.get('d')!.map((answer) => answer.label)).toEqual(['Yes', 'No']);
+  });
+
+  it('makes the arrows that say the same thing one answer, capitals and spaces aside', () => {
+    const graph = buildFlowGraph([
+      ...board(['a', 'b', 'c']),
+      diamond('d'),
+      arrow('da', 'd', 'a', said('valid')),
+      arrow('db', 'd', 'b', said('  Valid ')),
+      arrow('dc', 'd', 'c', said('expired')),
+    ]);
+    expect(answers(graph, 'd')).toEqual([
+      ['valid', ['da', 'db']],
+      ['expired', ['dc']],
+    ]);
+  });
+
+  it('makes each arrow with no words an answer of its own', () => {
+    const graph = buildFlowGraph([
+      ...board(['a', 'b']),
+      diamond('d'),
+      arrow('da', 'd', 'a'),
+      arrow('db', 'd', 'b'),
+    ]);
+    expect(answers(graph, 'd')).toEqual([
+      ['#da', ['da']],
+      ['#db', ['db']],
+    ]);
+  });
+
+  it('leaves out a diamond with one answer, and a box with two', () => {
+    const graph = buildFlowGraph([
+      ...board(['a', 'b', 'c']),
+      diamond('d'),
+      arrow('ab', 'a', 'b', said('yes')),
+      arrow('ac', 'a', 'c', said('no')),
+      arrow('db', 'd', 'b', said('yes')),
+      arrow('dc', 'd', 'c', said('Yes')),
+    ]);
+    expect(graph.decisions.size).toBe(0);
+  });
+
+  it('counts the ways back along two-headed arrows among its answers', () => {
+    const graph = buildFlowGraph([
+      ...board(['a', 'b']),
+      diamond('d'),
+      arrow('da', 'd', 'a'),
+      arrow('bd', 'b', 'd', { startArrowhead: 'arrow' }),
+    ]);
+    expect(answers(graph, 'd')).toEqual([
+      ['#da', ['da']],
+      ['#bd' + FLOW_BACK_SUFFIX, ['bd' + FLOW_BACK_SUFFIX]],
+    ]);
+  });
+
+  it('takes the first answer until another is chosen, and nothing down the others', () => {
+    const wave = decide(branching());
+    expect(stages(wave)).toEqual({ sd: 0, dy: 1, dn: -1, ym: 2, nm: -1, me: 3 });
+    expect(taken(wave)).toEqual(['sd', 'dy', 'ym', 'me']);
+    // An answer not taken is not a path stopped.
+    expect(wave.quietHops).toBe(0);
+  });
+
+  it('takes the answer chosen, down every one of its arrows', () => {
+    expect(taken(decide(branching(), [['d', 'no']]))).toEqual(['sd', 'dn', 'nm', 'me']);
+    const wave = decide(
+      [
+        ...board(['s', 'a', 'b', 'c']),
+        diamond('d'),
+        arrow('sd', 's', 'd'),
+        arrow('da', 'd', 'a', said('yes')),
+        arrow('db', 'd', 'b', said('yes')),
+        arrow('dc', 'd', 'c', said('no')),
+      ],
+      [['d', 'yes']],
+    );
+    expect(stages(wave)).toEqual({ sd: 0, da: 1, db: 1, dc: -1 });
+  });
+
+  it('falls back on the first answer for one the decision no longer has', () => {
+    expect(taken(decide(branching(), [['d', 'gone']]))).toEqual(['sd', 'dy', 'ym', 'me']);
+  });
+
+  it('takes the answers in turn, round by round, unless kept on one', () => {
+    const graph = buildFlowGraph(branching());
+    const turns = new Map<string, string>();
+    expect(choicesForRound(graph, turns, 0).get('d')).toBe('yes');
+    expect(choicesForRound(graph, turns, 1).get('d')).toBe('no');
+    expect(choicesForRound(graph, turns, 2).get('d')).toBe('yes');
+    const kept = new Map([['d', 'no']]);
+    expect(choicesForRound(graph, kept, 0).get('d')).toBe('no');
+    expect(choicesForRound(graph, kept, 1).get('d')).toBe('no');
+    // Kept on an answer it no longer has, it takes turns.
+    expect(choicesForRound(graph, new Map([['d', 'gone']]), 1).get('d')).toBe('no');
+  });
+
+  it('keeps a clicked decision on the answer after the one showing, then back to turns', () => {
+    const graph = buildFlowGraph(branching());
+    const none = new Map<string, string>();
+    // Showing yes on round 0: kept on no.
+    const keptNo = withNextKept(graph, none, 'd', 0);
+    expect(keptNo.get('d')).toBe('no');
+    // Showing no on round 1: kept on yes, round the end.
+    expect(withNextKept(graph, none, 'd', 1).get('d')).toBe('yes');
+    // Kept on its last answer, a click hands it back to taking turns.
+    expect(withNextKept(graph, keptNo, 'd', 0).has('d')).toBe(false);
+    // Kept on its first, a click keeps it on the next.
+    expect(withNextKept(graph, new Map([['d', 'yes']]), 'd', 5).get('d')).toBe('no');
+    expect(withNextKept(graph, none, 's', 0)).toBe(none);
+    expect(decisionAnswer(graph, none, 's')).toBeNull();
+  });
+
+  it('counts as stopped only what the route loses to a break', () => {
+    const wave = decide(branching(), [], ['ym']);
+    expect(stages(wave)).toMatchObject({ ym: 2, me: -1 });
+    expect(wave.quietHops).toBe(1);
+  });
+});
+
+describe('steps', () => {
+  it('groups a wave’s hops by the stage they set off on, in order', () => {
+    const wave = waveOf(
+      board(
+        ['a', 'b', 'c', 'd'],
+        arrow('ab', 'a', 'b'),
+        arrow('bc', 'b', 'c'),
+        arrow('bd', 'b', 'd'),
+      ),
+    );
+    expect(waveSteps(wave).map((step) => [step.stage, step.hops.map((hop) => hop.id)])).toEqual([
+      [0, ['ab']],
+      [1, ['bc', 'bd']],
+    ]);
+  });
+
+  it('has none for a board with nothing to play', () => {
+    expect(waveSteps(waveOf([box('a')]))).toEqual([]);
+  });
+
+  it('says which stage the wave is on, and none while it rests', () => {
+    const wave = waveOf(board(['a', 'b', 'c'], arrow('ab', 'a', 'b'), arrow('bc', 'b', 'c')));
+    expect(waveStageAt(wave, 0.5)).toBe(0);
+    expect(waveStageAt(wave, 1.2)).toBe(1);
+    expect(waveStageAt(wave, 2.5)).toBe(-1);
+    expect(waveStageAt(wave, wave.period + 1.2)).toBe(1);
+  });
+});
+
+describe('packets that part where their arrows part', () => {
+  /** An arrow from the box `a` along these points, ending at `to`. */
+  const fork = (id: string, to: string, points: Array<[number, number]>) =>
+    arrow(id, 'a', to, { x: 0, y: 0, points });
+  // Both leave a at (0, 0) and run right together for 100, then one turns up
+  // and one turns down.
+  const shapes = (): Shape[] => [
+    ...board(['a', 'b', 'c']),
+    fork('up', 'b', [
+      [0, 0],
+      [100, 0],
+      [100, -100],
+    ]),
+    fork('down', 'c', [
+      [0, 0],
+      [100, 0],
+      [100, 200],
+    ]),
+  ];
+  const pacesOf = (all: Shape[]) => {
+    const wave = waveOf(all);
+    const byId = new Map(all.map((shape) => [shape.id, shape]));
+    return hopPaces(wave, (hop) => {
+      const path = arrowFlowPath(byId.get(hop.arrowId) as ArrowShape);
+      return hop.reversed ? reversedFlowPath(path) : path;
+    });
+  };
+
+  it('measures how far two paths run together', () => {
+    const [up, down] = ['up', 'down'].map((id) =>
+      arrowFlowPath(shapes().find((shape) => shape.id === id) as ArrowShape),
+    );
+    expect(sharedLength(up!, down!)).toBe(100);
+    const apart = arrowFlowPath(
+      arrow('x', null, null, {
+        points: [
+          [0, 0],
+          [0, 100],
+        ],
+      }),
+    );
+    expect(sharedLength(up!, apart)).toBe(0);
+  });
+
+  it('paces packets setting off together alike, and knows where they part', () => {
+    const paces = pacesOf(shapes());
+    expect(paces.get('up')).toEqual({ length: 200, shared: 100, speed: 300 });
+    expect(paces.get('down')).toEqual({ length: 300, shared: 100, speed: 300 });
+  });
+
+  it('keeps them together up to the fork, then lands each on time', () => {
+    const paces = pacesOf(shapes());
+    const up = paces.get('up')!;
+    const down = paces.get('down')!;
+    for (const progress of [0, 0.1, 0.2, 0.3]) {
+      expect(pacedDistance(up, progress)).toBeCloseTo(pacedDistance(down, progress));
+    }
+    expect(pacedDistance(up, 1 / 3)).toBeCloseTo(100);
+    expect(pacedDistance(up, 0.5)).toBeGreaterThan(100);
+    expect(pacedDistance(up, 1)).toBeCloseTo(200);
+    expect(pacedDistance(down, 1)).toBeCloseTo(300);
+  });
+
+  it('paces a packet with nobody to part from along its own arrow', () => {
+    const paces = pacesOf(board(['a', 'b'], arrow('ab', 'a', 'b')));
+    expect(paces.get('ab')).toEqual({ length: 100, shared: 0, speed: 100 });
+    expect(pacedDistance(paces.get('ab')!, 0.25)).toBe(25);
+  });
+
+  it('runs a hop back along a two-headed arrow from its far end', () => {
+    const path = arrowFlowPath(
+      arrow('p', null, null, {
+        points: [
+          [0, 0],
+          [100, 0],
+        ],
+      }),
+    );
+    const back = reversedFlowPath(path);
+    expect(back.points[0]).toEqual(path.points[path.points.length - 1]);
+    expect(back.distances).toEqual([0, 100]);
+    expect(pointAlongFlowPath(back, 0.25)).toEqual([75, 0]);
+  });
+});
+
+describe('a forked arrow played', () => {
+  it('runs one packet into the branch point, and on as one until the branches part', () => {
+    const dot = createJunction({ id: 'j', centre: { x: 100, y: 0 } });
+    const intoDot = { shapeId: 'j', anchor: { x: 0.5, y: 0.5 }, precise: true };
+    const shapes: Shape[] = [
+      ...board(['a', 'b', 'c']),
+      dot,
+      // The trunk, headless into the dot.
+      arrow('trunk', 'a', null, {
+        endArrowhead: 'none',
+        endBinding: intoDot,
+        points: [
+          [0, 0],
+          [100, 0],
+        ],
+      }),
+      // Two branches out of it, on together for 100 before one turns up and one down.
+      arrow('up', null, 'b', {
+        x: 100,
+        startBinding: intoDot,
+        points: [
+          [0, 0],
+          [100, 0],
+          [100, -100],
+        ],
+      }),
+      arrow('down', null, 'c', {
+        x: 100,
+        startBinding: intoDot,
+        points: [
+          [0, 0],
+          [100, 0],
+          [100, 200],
+        ],
+      }),
+    ];
+    const wave = waveOf(shapes);
+    expect(stages(wave)).toEqual({ trunk: 0, up: 1, down: 1 });
+    const byId = new Map(shapes.map((shape) => [shape.id, shape]));
+    const paces = hopPaces(wave, (hop) => arrowFlowPath(byId.get(hop.arrowId) as ArrowShape));
+    expect(paces.get('up')).toMatchObject({ shared: 100, speed: 300 });
+    expect(paces.get('down')).toMatchObject({ shared: 100, speed: 300 });
+    expect(pacedDistance(paces.get('up')!, 0.2)).toBeCloseTo(
+      pacedDistance(paces.get('down')!, 0.2),
+    );
   });
 });

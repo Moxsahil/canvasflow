@@ -277,6 +277,7 @@ import { LaserLayer, useLaserTrails } from './laser';
 import { FlowButton } from './flow/FlowButton';
 import { FlowControls } from './flow/FlowControls';
 import { FlowLayer } from './flow/FlowLayer';
+import { FlowSteps } from './flow/FlowSteps';
 import { useFlowMode } from './flow/useFlowMode';
 import {
   CommentsLayer,
@@ -2113,6 +2114,13 @@ export function Editor({ boardId, local = false }: EditorProps) {
   });
   const flowOn = flow.on;
   const exitFlow = flow.exit;
+  const { stepBy: stepFlow } = flow;
+  const stepFlowBy = useCallback(
+    (dx: number) => {
+      if (dx !== 0) stepFlow(dx < 0 ? -1 : 1);
+    },
+    [stepFlow],
+  );
   // The pointer is still shown to everyone else while a flow plays.
   const handleFlowHover = useCallback(
     (point: Point | null) => {
@@ -7418,7 +7426,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
     onSelectAll: handleSelectAll,
     onUndo: handleUndo,
     onRedo: handleRedo,
-    onNudge: handleNudge,
+    // While a flow plays, left and right step back and on through it.
+    onNudge: flowOn ? stepFlowBy : handleNudge,
     onBringForward: handleBringForward,
     onSendBackward: handleSendBackward,
     onBringToFront: handleBringToFront,
@@ -7947,7 +7956,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                     flowOn
                       ? flow.dragging
                         ? 'grabbing'
-                        : flow.hoveredArrowId
+                        : flow.hovered
                           ? 'pointer'
                           : 'grab'
                       : activeTool === 'bucket'
@@ -8123,13 +8132,15 @@ export function Editor({ boardId, local = false }: EditorProps) {
             {/* The flow, over the board and under the cursors, while one plays. */}
             {flowOn && (
               <FlowLayer
-                wave={flow.wave}
+                waveFor={flow.waveFor}
                 arrows={flow.arrows}
                 shapesById={flow.shapesById}
                 clockRef={flow.clockRef}
                 playing={flow.playing}
                 speed={flow.speed}
-                hoveredArrowId={flow.dragging ? null : flow.hoveredArrowId}
+                hovered={flow.dragging ? null : flow.hovered}
+                onStage={flow.playhead.set}
+                redraw={flow.redraw}
                 camera={camera}
                 width={width}
                 height={height}
@@ -8279,11 +8290,30 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onStop={chromeHidden ? flow.exit : undefined}
                 playing={flow.playing}
                 speed={flow.speed}
-                brokenArrows={flow.wave.brokenArrows}
-                quietHops={flow.wave.quietHops}
+                waveFor={flow.waveFor}
+                playhead={flow.playhead}
                 onTogglePlaying={flow.togglePlaying}
                 onSpeed={flow.setSpeed}
                 onRepairAll={flow.repairAll}
+                hasDecisions={flow.graph.decisions.size > 0}
+                onStepBy={flow.stepBy}
+                stepsOpen={flow.stepsOpen}
+                onToggleSteps={flow.toggleSteps}
+                compact={phone}
+              />
+            )}
+            {flowOn && flow.stepsOpen && (
+              <FlowSteps
+                graph={flow.graph}
+                waveFor={flow.waveFor}
+                kept={flow.kept}
+                arrows={flow.arrows}
+                shapesById={flow.shapesById}
+                playhead={flow.playhead}
+                onGoTo={flow.goToStep}
+                onNextAnswer={flow.nextAnswer}
+                belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                phone={phone}
               />
             )}
 
