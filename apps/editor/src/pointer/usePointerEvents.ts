@@ -32,7 +32,7 @@ const DOUBLE_PRESS_SLOP = 40;
  * tap rather than the opening of a drag. A finger lands wide and rolls as it
  * lifts where a mouse sits still, so it is given more room.
  */
-const tapDragSlopFor = (pointerType: string) => (pointerType === 'touch' ? 10 : 4);
+export const tapDragSlopFor = (pointerType: string) => (pointerType === 'touch' ? 10 : 4);
 
 /**
  * How near a text field open on the board a pencil has to land, in screen

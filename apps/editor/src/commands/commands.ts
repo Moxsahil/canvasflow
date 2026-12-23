@@ -25,6 +25,7 @@ import {
   MessageSquare,
   MoveDown,
   MoveUp,
+  Play,
   Redo2,
   RemoveFormatting,
   Scissors,
@@ -91,6 +92,7 @@ export type CommandId =
   | 'toggleCanvasStats'
   | 'toggleComments'
   | 'toggleDiagrams'
+  | 'playFlow'
   | 'undo'
   | 'redo'
   | 'cut'
@@ -350,6 +352,15 @@ export const COMMANDS: readonly CommandMeta[] = [
     category: 'View',
     shortcut: 'shift+c',
     keywords: ['pins', 'threads', 'feedback', 'notes', 'review'],
+  },
+  // No `available`: it turns the board read-only while it plays, and a viewer
+  // can watch a flow as well as anyone. A board with no arrow says so instead.
+  {
+    id: 'playFlow',
+    labelKey: 'commands.playFlow',
+    icon: Play,
+    category: 'View',
+    keywords: ['living diagram', 'simulate', 'animate', 'packets', 'traffic', 'flow', 'arrows'],
   },
   {
     id: 'toggleDiagrams',

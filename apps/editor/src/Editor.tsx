@@ -269,6 +269,10 @@ import {
 import { useBoardDocument, useYjsShapes } from './document/useYjsDocument';
 import { useBoardImages, imageFilesFromDataTransfer, pickImageFiles } from './images';
 import { LaserLayer, useLaserTrails } from './laser';
+import { FlowButton } from './flow/FlowButton';
+import { FlowControls } from './flow/FlowControls';
+import { FlowLayer } from './flow/FlowLayer';
+import { useFlowMode } from './flow/useFlowMode';
 import {
   CommentsLayer,
   CommentsMenu,
@@ -522,6 +526,9 @@ const DRAWS_FROM_POINTER = new Set<Tool>([
  * small enough not to bury a small shape.
  */
 const PHONE_HANDLE_SIZE = 16;
+
+/** A double click while a flow plays, which does nothing: a click already breaks an arrow. */
+const ignorePress = () => {};
 
 /** How long the board takes to slide aside by itself, as for the phone's style panel. */
 const CAMERA_GLIDE_MS = 450;
@@ -2028,6 +2035,39 @@ export function Editor({ boardId, local = false }: EditorProps) {
     screen,
     following: follow.following,
   });
+
+  const getBoardShapes = useCallback(() => doc.getShapes(), [doc]);
+  const sayNothingToPlay = useCallback(() => showToast(t('flow.nothingToPlay')), [showToast, t]);
+  const panForFlow = useCallback(
+    (dx: number, dy: number) => {
+      follow.notifyUserCameraInput();
+      actorRef.send({ type: 'PAN_BY', dx, dy });
+    },
+    [actorRef, follow],
+  );
+  /**
+   * A flow playing on the board, over the editor as it is: see flow/useFlowMode.
+   * Presses on the board are the flow's while it plays; everything around the
+   * board works as it always does.
+   */
+  const flow = useFlowMode({
+    shapes,
+    getShapes: getBoardShapes,
+    zoom: camera.zoom,
+    reduceMotion,
+    onNothingToPlay: sayNothingToPlay,
+    onPan: panForFlow,
+  });
+  const flowOn = flow.on;
+  const exitFlow = flow.exit;
+  // The pointer is still shown to everyone else while a flow plays.
+  const handleFlowHover = useCallback(
+    (point: Point | null) => {
+      setCursor(point);
+      flow.hover(point);
+    },
+    [setCursor, flow],
+  );
 
   // Memoized because the hook resubscribes whenever this changes, and a fresh
   // object every render would have it do so on every render.
@@ -4212,10 +4252,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
    */
   const handleContextMenuOpenChange = useCallback(
     (open: boolean) => {
-      if (open && !actorRef.getSnapshot().matches('idle')) return;
+      // A flow playing has nothing on its board to offer.
+      if (open && (flowOn || !actorRef.getSnapshot().matches('idle'))) return;
       setContextMenuOpen(open);
     },
-    [actorRef],
+    [actorRef, flowOn],
   );
 
   // Move to lists this workspace's boards, which the switcher has already
@@ -5314,6 +5355,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
         setSignUpReason('comment');
         return;
       }
+      // Picking a tool goes back to editing.
+      if (flowOn) exitFlow();
       setActiveLock(null);
       if (actorRef.getSnapshot().matches('editingText')) {
         const active = document.activeElement;
@@ -5340,7 +5383,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
       actorRef.send({ type: 'SELECT_TOOL', tool });
       if (letGo) actorRef.send({ type: 'DESELECT' });
     },
-    [actorRef, handlePickImage, readOnly, viewMode, preferences, local, cancelEmbedPlacement],
+    [
+      actorRef,
+      handlePickImage,
+      readOnly,
+      viewMode,
+      preferences,
+      local,
+      cancelEmbedPlacement,
+      flowOn,
+      exitFlow,
+    ],
   );
   /** The shapes tool taken up with an outline picked from its grid, which it then keeps. */
   const handlePickGeo = useCallback(
@@ -7265,15 +7318,16 @@ export function Editor({ boardId, local = false }: EditorProps) {
   // Nothing stays outlined either: a selection is a promise of what the next
   // drag will move, and in view mode the next drag moves the board.
   useEffect(() => {
-    if (viewMode) actorRef.send({ type: 'DESELECT' });
-  }, [actorRef, viewMode]);
+    if (viewMode || flowOn) actorRef.send({ type: 'DESELECT' });
+  }, [actorRef, viewMode, flowOn]);
 
   useKeyboardShortcuts({
     onSelectTool: handleToolKey,
     onEditText: handleEditSelectedWords,
-    onEscape: handleEscape,
-    onSpaceDown: handleSpaceDown,
-    onSpaceUp: handleSpaceUp,
+    // While a flow plays, Space plays and pauses it and Escape stops it.
+    onEscape: flowOn ? flow.exit : handleEscape,
+    onSpaceDown: flowOn ? flow.spaceDown : handleSpaceDown,
+    onSpaceUp: flowOn ? flow.spaceUp : handleSpaceUp,
     onZoomIn: handleZoomIn,
     onZoomOut: handleZoomOut,
     onResetView: handleZoomTo100,
@@ -7358,6 +7412,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       toggleCanvasStats,
       toggleComments,
       toggleDiagrams,
+      playFlow: flow.enter,
       undo: handleUndo,
       redo: handleRedo,
       cut: handleCut,
@@ -7801,21 +7856,27 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   camera={camera}
                   getCamera={getLiveCamera}
                   isSpacePressed={isSpacePressed}
-                  onPointerDown={handlePointerDown}
-                  onPointerMove={handlePointerMove}
-                  onPointerUp={handlePointerLift}
-                  longPressMenu={activeTool === 'select'}
+                  onPointerDown={flowOn ? flow.pointerDown : handlePointerDown}
+                  onPointerMove={flowOn ? flow.pointerMove : handlePointerMove}
+                  onPointerUp={flowOn ? flow.pointerUp : handlePointerLift}
+                  longPressMenu={!flowOn && activeTool === 'select'}
                   toolCursor={
-                    activeTool === 'bucket'
-                      ? bucketCursorValue(pourColor, resolvedTheme === 'dark')
-                      : activeTool === 'select'
-                        ? (selectCursor ?? undefined)
-                        : undefined
+                    flowOn
+                      ? flow.dragging
+                        ? 'grabbing'
+                        : flow.hoveredArrowId
+                          ? 'pointer'
+                          : 'grab'
+                      : activeTool === 'bucket'
+                        ? bucketCursorValue(pourColor, resolvedTheme === 'dark')
+                        : activeTool === 'select'
+                          ? (selectCursor ?? undefined)
+                          : undefined
                   }
-                  onPointerAbandon={handlePointerAbandon}
-                  onPointerCancel={handlePointerCancel}
-                  onContextPress={handleContextPress}
-                  onDoubleClick={handleDoubleClick}
+                  onPointerAbandon={flowOn ? flow.pointerCancel : handlePointerAbandon}
+                  onPointerCancel={flowOn ? flow.pointerCancel : handlePointerCancel}
+                  onContextPress={flowOn ? undefined : handleContextPress}
+                  onDoubleClick={flowOn ? ignorePress : handleDoubleClick}
                   onWheelZoom={handleWheelZoom}
                   onWheelPan={handleWheelPan}
                   isPanning={isPanning}
@@ -7829,11 +7890,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   lockHighlightIds={padlock ? padlock.ids : undefined}
                   peersRef={peersRef}
                   subscribePeers={subscribe}
-                  onPointerHover={handlePointerHover}
+                  onPointerHover={flowOn ? handleFlowHover : handlePointerHover}
                   penMode={preferences.values.penMode}
                   onPenDetected={handlePenDetected}
                   touchNavigation={touchNavigation}
-                  overEmbed={embedClickTool && hoveredEmbedId !== null}
+                  overEmbed={!flowOn && embedClickTool && hoveredEmbedId !== null}
                 />
                 {pipetteOpen && (
                   <BucketEyedropper
@@ -7976,6 +8037,25 @@ export function Editor({ boardId, local = false }: EditorProps) {
           fading trail never re-renders the scene. */}
             <LaserLayer trails={laser} camera={camera} width={width} height={height} />
 
+            {/* The flow, over the board and under the cursors, while one plays. */}
+            {flowOn && (
+              <FlowLayer
+                wave={flow.wave}
+                arrows={flow.arrows}
+                shapesById={flow.shapesById}
+                clockRef={flow.clockRef}
+                playing={flow.playing}
+                speed={flow.speed}
+                hoveredArrowId={flow.dragging ? null : flow.hoveredArrowId}
+                camera={camera}
+                width={width}
+                height={height}
+                darkMode={resolvedTheme === 'dark'}
+                accent={selectionColorFor(accent)}
+                ground={canvasBackgroundFor(presenceTheme)}
+              />
+            )}
+
             {/* Collaborator cursors. A sibling of CanvasStack, never inside it —
           .canvas-stack carries the dark-mode inversion filter, which would
           flip every peer colour. */}
@@ -8008,6 +8088,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
               <BackToContentButton
                 onSelect={handleBackToContent}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                belowFlow={flowOn}
               />
             )}
 
@@ -8063,6 +8144,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
               {(!chromeHidden || search.open) && (
                 <FindBar search={search} expandedWidth={phone ? width - 16 : undefined} />
               )}
+              {!chromeHidden && (
+                <FlowButton playing={flowOn} onToggle={flowOn ? flow.exit : flow.enter} />
+              )}
               {!chromeHidden && !readOnly && (
                 <DiagramsButton
                   open={diagramsOpen && !diagramsMinimized}
@@ -8102,6 +8186,23 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 </>
               )}
             </div>
+
+            {/* At the top of the board, centred, where the way back to the
+                drawing stands — which steps down below it while both are up. */}
+            {flowOn && (
+              <FlowControls
+                belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                // With the chrome away the button that stops it is too.
+                onStop={chromeHidden ? flow.exit : undefined}
+                playing={flow.playing}
+                speed={flow.speed}
+                brokenArrows={flow.wave.brokenArrows}
+                quietHops={flow.wave.quietHops}
+                onTogglePlaying={flow.togglePlaying}
+                onSpeed={flow.setSpeed}
+                onRepairAll={flow.repairAll}
+              />
+            )}
 
             {!chromeHidden && libraryEnabled && phone && phoneLibraryOpen && (
               <PhoneLibrarySheet
@@ -8181,7 +8282,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
               <div className="cf-bottom-dock" ref={measureDock}>
                 {/* Over the bar, out of its flow: the dock stays where it is
                     with or without them. */}
-                {showPanningHint && <PanningHint theme={presenceTheme} />}
+                {/* Space plays and pauses a flow, so the tip is wrong while one plays. */}
+                {showPanningHint && !flowOn && <PanningHint theme={presenceTheme} />}
                 {showWelcome && <WelcomeToolbarHint />}
                 {/* Above the bar, and not for viewers: it governs what happens
                     after a tool draws, and a viewer's tools never do. */}
