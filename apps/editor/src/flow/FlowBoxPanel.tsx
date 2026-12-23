@@ -1,10 +1,25 @@
 import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
-import { RotateCcw, X } from 'lucide-react';
+import {
+  Bug,
+  Check,
+  CopyMinus,
+  Eraser,
+  Power,
+  RotateCcw,
+  Snail,
+  X,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   COMPONENT_KINDS,
+  FLAKY_ERROR_RATE,
+  faultsFor,
+  SLOW_FACTOR,
   type ComponentKind,
   type ComponentSettings,
+  type FaultKind,
   type Shape,
+  type SimFaults,
   type SimModel,
 } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
@@ -25,6 +40,9 @@ interface FlowBoxPanelProps {
   canEdit: boolean;
   onChange: (shapeId: string, change: BoxSettings) => void;
   onReset: (shapeId: string) => void;
+  /** The faults being tried, box by box. */
+  faults: SimFaults;
+  onToggleFault: (shapeId: string, kind: FaultKind) => void;
   onClose: () => void;
   belowTopRow: boolean;
   /** Where the flow's bar stands, to keep under it wherever the two would meet. */
@@ -45,6 +63,15 @@ export const KIND_WORDS: Record<ComponentKind, TranslationKey> = {
   queue: 'flow.kind.queue',
   database: 'flow.kind.database',
   external: 'flow.kind.external',
+};
+
+/** How each fault is marked. */
+const FAULT_ICONS: Record<FaultKind, LucideIcon> = {
+  off: Power,
+  slow: Snail,
+  fewerCopies: CopyMinus,
+  coldCache: Eraser,
+  flaky: Bug,
 };
 
 type Field = keyof ComponentSettings;
@@ -125,7 +152,9 @@ function NumberField({
 /**
  * One box's part in the load test: how it is coping now, what kind of
  * component it is — guessed from its words until someone says otherwise —
- * and the numbers that kind runs on, kept on the board for everyone.
+ * and the numbers that kind runs on, kept on the board for everyone. Under
+ * them, what can be made to go wrong with it: tried only on this screen, by
+ * anyone, whether they can change the board or not.
  */
 export function FlowBoxPanel({
   shapeId,
@@ -135,6 +164,8 @@ export function FlowBoxPanel({
   canEdit,
   onChange,
   onReset,
+  faults,
+  onToggleFault,
   onClose,
   belowTopRow,
   place,
@@ -152,11 +183,21 @@ export function FlowBoxPanel({
     maximumFractionDigits: 1,
   });
   const kind = node.kind;
+  const faultWords: Record<FaultKind, string> = {
+    off: t('flow.fault.off'),
+    slow: t('flow.fault.slow', { times: count.format(SLOW_FACTOR) }),
+    fewerCopies: t('flow.fault.fewerCopies'),
+    coldCache: t('flow.fault.coldCache'),
+    flaky: t('flow.fault.flaky', { percent: percent.format(FLAKY_ERROR_RATE) }),
+  };
+  const offered = faultsFor(node);
+  const tried = faults.get(shapeId);
 
   return (
     <aside
       aria-label={flowShapeName(shapesById.get(shapeId), t)}
       data-testid="flow-box-panel"
+      data-shape-id={shapeId}
       data-flow-controls=""
       className={cn(
         'absolute z-(--zIndex-layerUI) overflow-y-auto rounded-card border border-(--dock-border-color) bg-(--dock-bg-color) p-3 text-neutral-950 backdrop-blur-xl backdrop-saturate-150 dark:text-neutral-50',
@@ -231,6 +272,39 @@ export function FlowBoxPanel({
           <RotateCcw aria-hidden="true" className="size-3.5" />
           {t('flow.setting.reset')}
         </button>
+      )}
+
+      {offered.length > 0 && (
+        <section
+          aria-label={t('flow.fault.title')}
+          data-testid="flow-box-faults"
+          className="mt-2 border-t border-(--dock-border-color) pt-2"
+        >
+          <h3 className="text-xs font-medium">{t('flow.fault.title')}</h3>
+          <p className="mt-0.5 text-[11px] text-neutral-500 dark:text-neutral-400">
+            {t('flow.fault.note')}
+          </p>
+          <div className="mt-1.5 flex flex-col">
+            {offered.map((fault) => {
+              const Icon = FAULT_ICONS[fault];
+              const on = tried?.has(fault) ?? false;
+              return (
+                <button
+                  key={fault}
+                  type="button"
+                  aria-pressed={on}
+                  onClick={() => onToggleFault(shapeId, fault)}
+                  data-testid={`flow-fault-${fault}`}
+                  className="flex cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-xs hover:bg-(--button-hover-bg) aria-pressed:bg-red-500/10 aria-pressed:text-(--color-danger)"
+                >
+                  <Icon aria-hidden="true" className="size-3.5 shrink-0" />
+                  <span className="flex-1">{faultWords[fault]}</span>
+                  {on && <Check aria-hidden="true" className="size-3.5 shrink-0" />}
+                </button>
+              );
+            })}
+          </div>
+        </section>
       )}
     </aside>
   );

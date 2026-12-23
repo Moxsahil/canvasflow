@@ -2139,6 +2139,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     overrides: flowOverrides,
     broken: flow.broken,
     kept: flow.kept,
+    faults: flow.faults,
     playing: flow.playing,
     speed: flow.speed,
     traffic: flow.traffic,
@@ -8342,6 +8343,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onTogglePlaying={flow.togglePlaying}
                 onSpeed={flow.setSpeed}
                 onRepairAll={flow.repairAll}
+                faultedBoxes={loadRunning ? loadTest.faulted.size : 0}
                 hasDecisions={flow.graph.decisions.size > 0}
                 onStepBy={flow.stepBy}
                 stepsOpen={flow.stepsOpen}
@@ -8356,6 +8358,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                     shapesById={flow.shapesById}
                     traffic={flow.traffic}
                     onTraffic={flow.setTraffic}
+                    onToggleSpike={loadTest.toggleSpike}
                     findings={loadTest.findings}
                     checksOpen={flow.panel?.kind === 'checks'}
                     onToggleChecks={() =>
@@ -8401,6 +8404,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 canEdit={!readOnly}
                 onChange={(shapeId, change) => flowSettings.set(shapeId, change)}
                 onReset={(shapeId) => flowSettings.reset(shapeId)}
+                faults={flow.faults}
+                onToggleFault={flow.toggleFault}
                 onClose={() => flow.openPanel(null)}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
                 place={flowPlace}

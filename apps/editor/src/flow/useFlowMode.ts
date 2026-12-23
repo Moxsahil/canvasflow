@@ -6,10 +6,12 @@ import {
   stageFlow,
   waveStageAt,
   withNextKept,
+  type FaultKind,
   type FlowChoices,
   type FlowGraph,
   type FlowWave,
   type Shape,
+  type SimFaults,
 } from '@canvasflow/canvas-engine';
 import type { Point } from '../machine/tool-machine.types';
 import { tapDragSlopFor } from '../pointer/usePointerEvents';
@@ -142,6 +144,8 @@ export interface FlowMode {
   readonly loadTest: boolean;
   /** How much traffic the load test sends in, as a multiple of what its sources send. */
   readonly traffic: number;
+  /** What the load test is trying going wrong, box by box: only on this screen. */
+  readonly faults: SimFaults;
   /** A press is moving the board. */
   readonly dragging: boolean;
   enter: () => void;
@@ -149,6 +153,9 @@ export interface FlowMode {
   togglePlaying: () => void;
   setSpeed: (speed: FlowSpeed) => void;
   toggleArrow: (arrowId: string) => void;
+  /** Try a fault on a box, or mend it if it is being tried already. */
+  toggleFault: (shapeId: string, kind: FaultKind) => void;
+  /** Mend every arrow broken, and every fault tried. */
   repairAll: () => void;
   /** Keep a decision on its next answer, or once on its last, back to taking turns. */
   nextAnswer: (decisionId: string) => void;
@@ -182,6 +189,7 @@ export interface FlowMode {
 const NO_SHAPES: readonly Shape[] = [];
 const NO_BREAKS: ReadonlySet<string> = new Set();
 const NO_CHOICES: FlowChoices = new Map();
+const NO_FAULTS: SimFaults = new Map();
 
 /** The flow's clock at the start of its first round. */
 const START: FlowClock = { round: 0, phase: 0 };
@@ -217,6 +225,7 @@ export function useFlowMode({
   const [panel, setPanel] = useState<FlowPanel | null>(null);
   const [loadTest, setLoadTest] = useState(false);
   const [traffic, setTraffic] = useState(1);
+  const [faults, setFaults] = useState<SimFaults>(NO_FAULTS);
   const [redraw, setRedraw] = useState(0);
   const [playhead] = useState(createPlayheadStore);
   const clockRef = useRef<FlowClock>({ ...START });
@@ -252,6 +261,7 @@ export function useFlowMode({
     clockRef.current = { ...START };
     setBroken(NO_BREAKS);
     setKept(NO_CHOICES);
+    setFaults(NO_FAULTS);
     setPlaying(!(reduceMotion || systemReducesMotion()));
     setHovered(null);
     setDragging(false);
@@ -265,6 +275,7 @@ export function useFlowMode({
     setHovered(null);
     setBroken(NO_BREAKS);
     setKept(NO_CHOICES);
+    setFaults(NO_FAULTS);
     setPanel(null);
     setLoadTest(false);
     setOn(false);
@@ -283,8 +294,20 @@ export function useFlowMode({
     clockRef.current.phase = 0;
   }, []);
 
+  const toggleFault = useCallback((shapeId: string, kind: FaultKind) => {
+    setFaults((was) => {
+      const kinds = new Set(was.get(shapeId));
+      if (!kinds.delete(kind)) kinds.add(kind);
+      const next = new Map(was);
+      if (kinds.size > 0) next.set(shapeId, kinds);
+      else next.delete(shapeId);
+      return next;
+    });
+  }, []);
+
   const repairAll = useCallback(() => {
     setBroken(NO_BREAKS);
+    setFaults(NO_FAULTS);
     clockRef.current.phase = 0;
   }, []);
 
@@ -305,8 +328,12 @@ export function useFlowMode({
   );
   const toggleLoadTest = useCallback(() => {
     setLoadTest((was) => {
-      // A box's settings and the checks belong to the load test, and go with it.
-      if (was) setPanel((open) => (open?.kind === 'steps' ? open : null));
+      // A box's settings, the checks and the faults tried belong to the load
+      // test, and go with it.
+      if (was) {
+        setPanel((open) => (open?.kind === 'steps' ? open : null));
+        setFaults(NO_FAULTS);
+      }
       return !was;
     });
   }, []);
@@ -480,12 +507,14 @@ export function useFlowMode({
     panel,
     loadTest,
     traffic,
+    faults,
     dragging,
     enter,
     exit,
     togglePlaying,
     setSpeed,
     toggleArrow,
+    toggleFault,
     repairAll,
     nextAnswer,
     toggleSteps,

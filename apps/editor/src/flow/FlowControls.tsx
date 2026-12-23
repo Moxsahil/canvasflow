@@ -34,6 +34,8 @@ interface FlowControlsProps {
   onTogglePlaying: () => void;
   onSpeed: (speed: FlowSpeed) => void;
   onRepairAll: () => void;
+  /** How many boxes the load test is making fail on purpose, which Repair all mends too. */
+  faultedBoxes: number;
   /** The board has a diamond with more than one way out, which a click switches. */
   hasDecisions: boolean;
   onStepBy: (delta: -1 | 1) => void;
@@ -80,8 +82,8 @@ const INK = 'text-neutral-950 dark:text-neutral-50';
 /**
  * What a flow is played with, at the top of the board, centred: play and
  * pause with a step either side, how fast, the list of steps, and the way to
- * mend every arrow broken so far — with a line under it saying what a click
- * does, or what the breaks have stopped.
+ * mend every arrow broken so far and every box made to fail — with a line
+ * under it saying what a click does, or what has been broken and stopped.
  */
 export function FlowControls({
   playing,
@@ -91,6 +93,7 @@ export function FlowControls({
   onTogglePlaying,
   onSpeed,
   onRepairAll,
+  faultedBoxes,
   hasDecisions,
   onStepBy,
   stepsOpen,
@@ -157,14 +160,16 @@ export function FlowControls({
   // A finger or a pen taps where a mouse clicks.
   const touch =
     typeof window !== 'undefined' && window.matchMedia?.('(pointer: coarse)').matches === true;
-  const status =
-    brokenArrows === 0
-      ? hasDecisions
-        ? t(touch ? 'flow.hintDecisionsTouch' : 'flow.hintDecisions')
-        : t(touch ? 'flow.hintTouch' : 'flow.hint')
-      : quietHops === 0
-        ? t('flow.broken', { count: brokenArrows })
-        : `${t('flow.broken', { count: brokenArrows })} · ${t('flow.stopped', { count: quietHops })}`;
+  const damaged = brokenArrows > 0 || faultedBoxes > 0;
+  const status = damaged
+    ? [
+        ...(brokenArrows > 0 ? [t('flow.broken', { count: brokenArrows })] : []),
+        ...(faultedBoxes > 0 ? [t('flow.faulted', { count: faultedBoxes })] : []),
+        ...(quietHops > 0 ? [t('flow.stopped', { count: quietHops })] : []),
+      ].join(' · ')
+    : hasDecisions
+      ? t(touch ? 'flow.hintDecisionsTouch' : 'flow.hintDecisions')
+      : t(touch ? 'flow.hintTouch' : 'flow.hint');
 
   const withTip = (tip: string, button: ReactNode) => (
     <Tooltip>
@@ -300,7 +305,7 @@ export function FlowControls({
             {!compact && t('flow.loadTest')}
           </ToolbarButton>
         </ToolbarGroup>
-        {brokenArrows > 0 && (
+        {damaged && (
           <>
             <ToolbarSeparator className={DIVIDER} />
             <ToolbarGroup>
@@ -347,7 +352,7 @@ export function FlowControls({
         data-testid="flow-status"
         className={cn(
           'rounded-full border border-(--dock-border-color) bg-(--dock-bg-color) px-3 py-1 text-center text-xs backdrop-blur-xl backdrop-saturate-150',
-          brokenArrows > 0 ? 'text-(--color-danger)' : INK,
+          damaged ? 'text-(--color-danger)' : INK,
         )}
       >
         {status}

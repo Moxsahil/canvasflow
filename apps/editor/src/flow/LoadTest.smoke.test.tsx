@@ -7,7 +7,9 @@ import {
   createRectangle,
   runSim,
   simTotals,
+  withFaults,
   type Shape,
+  type SimFaults,
   type SimFinding,
 } from '@canvasflow/canvas-engine';
 import { FlowBoxPanel } from './FlowBoxPanel';
@@ -33,8 +35,11 @@ const link = (id: string, from: string, to: string): Shape =>
     endBinding: { shapeId: to, anchor: { x: 0, y: 0.5 }, precise: true },
   });
 
-/** Users → API → Postgres, run until it settles at `traffic` times what the users send. */
-function running(traffic: number) {
+/**
+ * Users → API → Postgres, run until it settles at `traffic` times what the
+ * users send, with these faults tried and this much of a spike to go.
+ */
+function running(traffic: number, faults: SimFaults = new Map(), spikeLeft = 0) {
   const shapes = [
     box('users', 'Users', 0),
     box('api', 'API', 200),
@@ -48,12 +53,19 @@ function running(traffic: number) {
     shapesById,
     new Map([['api', { capacity: 5000 }]]),
   );
+  const tried = withFaults(model, faults);
   const state = runSim(
-    model,
-    { traffic, broken: new Set(), down: new Set(), shares: new Map(), seed: 1 },
+    tried.model,
+    { traffic, broken: new Set(), down: tried.down, shares: new Map(), seed: 1 },
     20,
   );
-  const frame: LoadFrame = { model, state, totals: simTotals(model, state) };
+  const frame: LoadFrame = {
+    model: tried.model,
+    state,
+    totals: simTotals(tried.model, state),
+    faulted: tried.faulted,
+    spikeLeft,
+  };
   const store: LoadStore = { get: () => frame, subscribe: () => noop };
   return { shapesById, model, store };
 }
@@ -70,6 +82,7 @@ describe('LoadBar smoke', () => {
         shapesById={calm.shapesById}
         traffic={1}
         onTraffic={noop}
+        onToggleSpike={noop}
         findings={[]}
         checksOpen={false}
         onToggleChecks={noop}
@@ -90,6 +103,7 @@ describe('LoadBar smoke', () => {
         shapesById={busy.shapesById}
         traffic={10}
         onTraffic={noop}
+        onToggleSpike={noop}
         findings={findings}
         checksOpen
         onToggleChecks={noop}
@@ -98,6 +112,29 @@ describe('LoadBar smoke', () => {
     expect(busyBar).toContain('Postgres');
     expect(busyBar).toContain('1 check');
     expect(busyBar).toMatch(/aria-pressed="true"[^>]*data-testid="load-checks"/);
+  });
+
+  it('offers a traffic spike, and counts down the one going', () => {
+    const bar = (spikeLeft: number) => {
+      const { store, shapesById } = running(1, new Map(), spikeLeft);
+      return renderToString(
+        <LoadBar
+          store={store}
+          shapesById={shapesById}
+          traffic={1}
+          onTraffic={noop}
+          onToggleSpike={noop}
+          findings={[]}
+          checksOpen={false}
+          onToggleChecks={noop}
+        />,
+      );
+    };
+    expect(bar(0)).toContain('Traffic spike');
+    expect(bar(0)).toContain('5× the traffic for 10 seconds');
+    expect(bar(0)).toMatch(/aria-pressed="false"[^>]*data-testid="load-spike"/);
+    expect(bar(6.3)).toContain('Spike · 7 s left');
+    expect(bar(6.3)).toMatch(/aria-pressed="true"[^>]*data-testid="load-spike"/);
   });
 });
 
@@ -118,6 +155,22 @@ describe('LoadBadges smoke', () => {
     expect(html).toMatch(/data-shape-id="users" data-health="overloaded"/);
     expect(html).toContain('answered');
     expect(html).toContain('fail');
+  });
+
+  it('marks a box being made to fail, apart from one failing under the load', () => {
+    const { store, shapesById } = running(1, new Map([['db', new Set(['off'] as const)]]));
+    const html = renderToString(
+      <LoadBadges
+        store={store}
+        shapesById={shapesById}
+        camera={camera}
+        board={board}
+        onOpen={noop}
+      />,
+    );
+    expect(html).toMatch(/data-shape-id="db" data-health="down" data-faulted=""/);
+    expect(html).toContain('Made to fail on purpose');
+    expect(html).not.toMatch(/data-shape-id="api"[^>]*data-faulted/);
   });
 
   it('shows nothing zoomed too far out to read', () => {
@@ -184,8 +237,8 @@ describe('FlowChecks smoke', () => {
 });
 
 describe('FlowBoxPanel smoke', () => {
-  const panel = (canEdit: boolean, shapeId = 'db') => {
-    const { shapesById, model, store } = running(1);
+  const panel = (canEdit: boolean, shapeId = 'db', faults: SimFaults = new Map()) => {
+    const { shapesById, model, store } = running(1, faults);
     return renderToString(
       <FlowBoxPanel
         shapeId={shapeId}
@@ -195,6 +248,8 @@ describe('FlowBoxPanel smoke', () => {
         canEdit={canEdit}
         onChange={noop}
         onReset={noop}
+        faults={faults}
+        onToggleFault={noop}
         onClose={noop}
         belowTopRow={false}
         place={null}
@@ -222,5 +277,24 @@ describe('FlowBoxPanel smoke', () => {
     const html = panel(false);
     expect(html).toMatch(/<button[^>]*disabled=""[^>]*aria-label="Type: Database"/);
     expect(html).not.toContain('Back to defaults');
+  });
+
+  it('offers what can go wrong with a box, marking what is being tried', () => {
+    const html = panel(true, 'db', new Map([['db', new Set(['slow'] as const)]]));
+    expect(html).toContain('What if');
+    expect(html).toContain('Make it 10× slower');
+    expect(html).toContain('Fail 20% of requests');
+    // One copy and no cache: nothing of either to lose.
+    expect(html).not.toContain('flow-fault-fewerCopies');
+    expect(html).not.toContain('flow-fault-coldCache');
+    expect(html).toMatch(/aria-pressed="true"[^>]*data-testid="flow-fault-slow"/);
+    expect(html).toMatch(/aria-pressed="false"[^>]*data-testid="flow-fault-off"/);
+  });
+
+  it('lets someone who can only look try what goes wrong too, but not where traffic starts', () => {
+    expect(panel(false)).toMatch(
+      /<button type="button" aria-pressed="false"[^>]*data-testid="flow-fault-off"/,
+    );
+    expect(panel(true, 'users')).not.toContain('flow-box-faults');
   });
 });
