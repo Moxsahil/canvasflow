@@ -99,7 +99,8 @@ function steps({
   );
 }
 
-const text = (html: string) => html.replace(/<[^>]+>/g, '').replace(/&gt;/g, '>');
+/** The words a rendering shows: what stands between its tags, run together. */
+const text = (html: string) => [...html.matchAll(/>([^<]*)</g)].map((match) => match[1]).join('');
 
 describe('FlowSteps smoke', () => {
   it('writes out each step in order, by the words on the shapes and arrows', () => {
