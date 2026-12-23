@@ -15,11 +15,14 @@ export function BackToContentButton({
   onSelect,
   belowTopRow,
   belowFlow = false,
+  top,
 }: {
   onSelect: () => void;
   belowTopRow: boolean;
   /** A flow's controls stand where this does, so it steps down below them. */
   belowFlow?: boolean;
+  /** How far down it stands, in pixels, once where it must clear is measured. */
+  top?: number;
 }) {
   const t = useT();
   return (
@@ -31,8 +34,10 @@ export function BackToContentButton({
       className={cn(
         'absolute left-1/2 z-(--zIndex-layerUI) flex h-9 -translate-x-1/2 items-center gap-1.5 rounded-[10px] border border-(--dock-border-color) bg-(--dock-bg-color) px-3 text-xs font-medium backdrop-blur-xl backdrop-saturate-150',
         'text-neutral-950 dark:text-neutral-50',
-        belowFlow ? (belowTopRow ? 'top-38' : 'top-26') : belowTopRow ? 'top-16' : 'top-4',
+        top === undefined &&
+          (belowFlow ? (belowTopRow ? 'top-38' : 'top-26') : belowTopRow ? 'top-16' : 'top-4'),
       )}
+      style={top === undefined ? undefined : { top }}
     >
       <LocateFixed aria-hidden="true" className="size-4" />
       {t('zoom.backToContent')}

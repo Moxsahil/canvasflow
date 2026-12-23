@@ -1,4 +1,4 @@
-import { useSyncExternalStore, type ReactNode } from 'react';
+import { useLayoutEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react';
 import {
   ChevronLeft,
   ChevronRight,
@@ -22,6 +22,7 @@ import { formatShortcut } from '../help/platform';
 import { formatLocale, useT } from '../i18n';
 import type { FlowWave } from '@canvasflow/canvas-engine';
 import { FLOW_SPEEDS, type FlowSpeed } from './flow-arrows';
+import { FLOW_GAP, type FlowBarPlace } from './flow-place';
 import type { FlowPlayheadStore } from './useFlowMode';
 
 interface FlowControlsProps {
@@ -49,8 +50,14 @@ interface FlowControlsProps {
    * marks.
    */
   compact: boolean;
-  /** The top row of buttons runs across the middle: a phone, or a narrow window. */
+  /**
+   * The top row of buttons runs across the middle: a phone, or a narrow
+   * window. Wider, the bar still steps down under the row wherever its
+   * buttons would reach the ones at the top right.
+   */
   belowTopRow: boolean;
+  /** Told where the bar stands on the board whenever that changes, and null once it is gone. */
+  onPlace?: (place: FlowBarPlace | null) => void;
   /**
    * Stops the flow, from here: only given while the chrome is away, and the
    * button at the top right that plays and stops it with it.
@@ -93,9 +100,55 @@ export function FlowControls({
   children,
   compact,
   belowTopRow,
+  onPlace,
   onStop,
 }: FlowControlsProps) {
   const t = useT();
+  const rootRef = useRef<HTMLDivElement>(null);
+  // Whether the bar's buttons, up in the top row, would run into the ones at
+  // the top right: it grows with what is open, and that row with who is here.
+  const [crowded, setCrowded] = useState(false);
+  const lower = belowTopRow || crowded;
+
+  useLayoutEffect(() => {
+    const root = rootRef.current;
+    const board = root?.offsetParent;
+    if (!root || !board) return;
+    const topRight = root.closest('.cf-editor')?.querySelector('.cf-top-right-dock') ?? null;
+    const measure = () => {
+      const buttons = root.querySelector('[role="toolbar"]')?.getBoundingClientRect();
+      const row = topRight?.getBoundingClientRect();
+      setCrowded(
+        Boolean(
+          buttons &&
+          row &&
+          row.width > 0 &&
+          buttons.right + FLOW_GAP > row.left &&
+          buttons.left < row.right,
+        ),
+      );
+      const ours = root.getBoundingClientRect();
+      const within = board.getBoundingClientRect();
+      onPlace?.({
+        left: ours.left - within.left,
+        right: ours.right - within.left,
+        bottom: ours.bottom - within.top,
+      });
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(root);
+    observer.observe(board);
+    if (topRight) observer.observe(topRight);
+    window.addEventListener('resize', measure);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('resize', measure);
+    };
+    // Measured again once it has stepped down, for where it now ends.
+  }, [onPlace, lower]);
+
+  useLayoutEffect(() => () => onPlace?.(null), [onPlace]);
   const number = new Intl.NumberFormat(formatLocale());
   // What is stopped depends on the round's route, so this follows the rounds.
   const { round } = useSyncExternalStore(playhead.subscribe, playhead.get, playhead.get);
@@ -125,10 +178,12 @@ export function FlowControls({
 
   return (
     <div
+      ref={rootRef}
       className={cn(
         'absolute left-1/2 z-(--zIndex-layerUI) flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-1.5',
-        belowTopRow ? 'top-16' : 'top-4',
+        lower ? 'top-16' : 'top-4',
       )}
+      data-lower={lower ? '' : undefined}
       data-testid="flow-controls"
       data-flow-controls=""
     >

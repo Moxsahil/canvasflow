@@ -352,3 +352,43 @@ test('runs the board as a load test, names what overloads, and keeps box setting
   await page.mouse.click(490, 365);
   await expect(page.getByTestId('flow-box-panel').getByLabel('Copies')).toHaveValue('10');
 });
+
+test('keeps the flow’s bar clear of the buttons at the top right, and its panels clear of the bar', async ({
+  page,
+}) => {
+  // A laptop's window: too narrow for the bar and the top row side by side.
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+
+  await shape(page, 'r', [100, 330], [240, 400], 'Users');
+  await shape(page, 'r', [420, 330], [560, 400], 'API');
+  await drag(page, 'a', [170, 365], [490, 365]);
+  await page.keyboard.press('Escape');
+
+  type Box = { x: number; y: number; width: number; height: number };
+  const apart = (a: Box | null, b: Box | null) =>
+    Boolean(a && b) &&
+    (a!.x + a!.width <= b!.x ||
+      b!.x + b!.width <= a!.x ||
+      a!.y + a!.height <= b!.y ||
+      b!.y + b!.height <= a!.y);
+  const topRight = page.locator('.cf-top-right-dock');
+  const buttons = page.getByTestId('flow-controls').getByRole('toolbar');
+
+  await page.getByTestId('flow-button').click();
+  await expect(buttons).toBeVisible();
+  expect(apart(await buttons.boundingBox(), await topRight.boundingBox())).toBe(true);
+
+  await page.getByTestId('flow-load-toggle').click();
+  await page.mouse.click(490, 365);
+  const panel = page.getByTestId('flow-box-panel');
+  await expect(panel).toBeVisible();
+  expect(apart(await buttons.boundingBox(), await topRight.boundingBox())).toBe(true);
+  expect(apart(await page.getByTestId('load-bar').boundingBox(), await panel.boundingBox())).toBe(
+    true,
+  );
+  // The checks, at the bar's far end, can still be reached with the panel open.
+  await page.getByTestId('load-checks').click();
+  await expect(page.getByTestId('flow-checks')).toBeVisible();
+});
