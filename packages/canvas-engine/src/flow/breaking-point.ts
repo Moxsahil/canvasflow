@@ -24,9 +24,13 @@ import {
  *
  * What runs out of room is worked out from the lightest traffic the system
  * held, before retries pile on: each box's share of what it can do there,
- * scaled up to where it would be all of it. That is when the box would run out if nothing in front of it
- * had first — which is what is worth knowing about the boxes past the one
- * that breaks it: how far giving that one more room would get.
+ * scaled up to where it would be all of it. That is when the box would run
+ * out if nothing in front of it had first — which is what is worth knowing
+ * about the boxes past the one that breaks it: how far giving that one more
+ * room would get.
+ *
+ * The same run, at the traffic it is sent, says how the system does there:
+ * how much comes back and how long it takes, once it has settled.
  *
  * Like the run it comes from, it is the same every time for the same board,
  * settings and seed.
@@ -101,28 +105,39 @@ function isWorker(node: SimNode): boolean {
   return node.role === 'component' && !node.isSource && node.shapeId !== null;
 }
 
-interface Tried {
-  /** The share answered over the judged seconds. */
+/** How the system does at the traffic it is sent, once it has settled. */
+export interface LoadMeasure {
+  /** The share of requests that come back answered, 0–1. */
   readonly answered: number;
-  /** Each box's share of what it can do over the judged seconds, by its key. */
-  readonly loads: ReadonlyMap<string, number>;
+  /** How long one takes to come back, on average and for the slowest 1 in 20. */
+  readonly latencyMs: number;
+  readonly p95Ms: number;
+  /** The box under most pressure; null while none is nearly full. */
   readonly holdingUp: string | null;
 }
 
-/** The system run at this much traffic, judged on its last few seconds. */
-function tryTraffic(model: SimModel, inputs: SimInputs, traffic: number): Tried {
-  const at: SimInputs = { ...inputs, traffic };
+interface Tried extends LoadMeasure {
+  /** Each box's share of what it can do over the judged seconds, by its key. */
+  readonly loads: ReadonlyMap<string, number>;
+}
+
+/** The system run from nothing at what it is sent, judged on its last few seconds. */
+function settle(model: SimModel, inputs: SimInputs): Tried {
   const judged = Math.round(JUDGED_S / SIM_STEP_S);
-  let state = runSim(model, at, RUN_S - JUDGED_S, startSim(model, inputs.seed));
+  let state = runSim(model, inputs, RUN_S - JUDGED_S, startSim(model, inputs.seed));
   let offered = 0;
   let answered = 0;
+  let waited = 0;
+  let slowest = 0;
   let holdingUp: string | null = null;
   const loads = new Map<string, number>();
   for (let i = 0; i < judged; i++) {
-    state = stepSim(model, state, at);
+    state = stepSim(model, state, inputs);
     const totals = simTotals(model, state);
     offered += totals.offered;
     answered += totals.offered * totals.availability;
+    waited += totals.offered * totals.latencyMs;
+    slowest += totals.offered * totals.p95Ms;
     holdingUp = totals.bottleneck;
     for (const node of model.nodes.values()) {
       const now = state.nodes.get(node.key);
@@ -131,7 +146,19 @@ function tryTraffic(model: SimModel, inputs: SimInputs, traffic: number): Tried 
       }
     }
   }
-  return { answered: offered > 0 ? answered / offered : 1, loads, holdingUp };
+  return {
+    answered: offered > 0 ? answered / offered : 1,
+    latencyMs: offered > 0 ? waited / offered : 0,
+    p95Ms: offered > 0 ? slowest / offered : 0,
+    loads,
+    holdingUp,
+  };
+}
+
+/** How the system does at the traffic in `inputs`, once it has settled. */
+export function measureLoad(model: SimModel, inputs: SimInputs): LoadMeasure {
+  const { answered, latencyMs, p95Ms, holdingUp } = settle(model, inputs);
+  return { answered, latencyMs, p95Ms, holdingUp };
 }
 
 /**
@@ -163,7 +190,7 @@ export function findBreakingPoint(model: SimModel, inputs: SimInputs): BreakingP
   const tried = (traffic: number) => {
     let result = tries.get(traffic);
     if (!result) {
-      result = tryTraffic(model, inputs, traffic);
+      result = settle(model, { ...inputs, traffic });
       tries.set(traffic, result);
     }
     return result;

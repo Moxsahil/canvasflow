@@ -95,6 +95,8 @@ interface ResultsTextOptions {
   /** How the system is doing right now, at the traffic sent in. */
   readonly now: SimTotals | null;
   readonly traffic: number;
+  /** The name of the scenario being run, if one is and nothing has been changed since. */
+  readonly scenario?: string | null;
   readonly shapesById: ReadonlyMap<string, Shape>;
   readonly t: Translate;
   readonly locale: string;
@@ -106,13 +108,16 @@ export function resultsText({
   tried,
   now,
   traffic,
+  scenario = null,
   shapesById,
   t,
   locale,
 }: ResultsTextOptions): string {
   const lineOf = (verdict: Verdict) =>
     [verdict.headline, verdict.detail].filter((part): part is string => Boolean(part)).join(' · ');
-  const lines = [t('flow.results.textTitle')];
+  const lines = [
+    scenario ? `${t('flow.results.textTitle')} · ${scenario}` : t('flow.results.textTitle'),
+  ];
 
   const plan = verdictOf(designed, shapesById, t, locale);
   lines.push(tried ? `${t('flow.results.designed')}: ${lineOf(plan)}` : lineOf(plan));

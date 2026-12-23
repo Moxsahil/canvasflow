@@ -508,3 +508,92 @@ test('finds where the system breaks, names what gives way, and copies the result
   expect(text).toContain('Postgres runs out of room first · Then API, at about 4×');
   expect(text).toContain('Right now at 1×:');
 });
+
+test('saves scenarios on the board, runs them again, and says whether a change made things better', async ({
+  page,
+}) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+
+  await shape(page, 'r', [100, 330], [240, 400], 'Users');
+  await shape(page, 'r', [420, 330], [560, 400], 'API');
+  await shape(page, 'r', [740, 330], [880, 400], 'Postgres');
+  await drag(page, 'a', [170, 365], [490, 365]);
+  await drag(page, 'a', [490, 365], [810, 365]);
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId('flow-button').click();
+  await page.getByTestId('flow-load-toggle').click();
+  await page.getByTestId('load-scenarios').click();
+  const panel = page.getByTestId('flow-scenarios');
+  await expect(panel.getByTestId('flow-scenarios-none')).toBeVisible();
+  const rows = panel.getByTestId('flow-scenario');
+  const names = panel.getByTestId('flow-scenario-name');
+
+  // What runs now, saved as it is: one times the traffic, nothing failing.
+  await panel.getByTestId('flow-scenario-save').click();
+  await panel.getByTestId('flow-scenario-name-input').fill('Normal day');
+  await page.keyboard.press('Enter');
+  await expect(rows).toHaveCount(1);
+  await expect(rows.first()).toHaveAttribute('data-active', '');
+  await expect(rows.first().getByTestId('flow-scenario-setup')).toHaveText(
+    '1× · nothing made to fail',
+  );
+  await expect(rows.first()).toContainText('Now · At 1×: 100% answered · breaks at about 3');
+
+  // Five times the traffic is not the scenario any more, until saved as its own.
+  await page.getByTestId('load-traffic').click();
+  await page.locator('[data-testid="load-traffic-option"][data-value="5"]').click();
+  await expect(rows.first()).toContainText('Changed since you ran it');
+  await panel.getByTestId('flow-scenario-save').click();
+  await panel.getByTestId('flow-scenario-name-input').fill('Black Friday');
+  await panel.getByTestId('flow-scenario-name-save').click();
+  await expect(names).toHaveText(['Black Friday', 'Normal day']);
+  const black = rows.first();
+  await expect(black).toContainText(/Now · At 5×: \d\d(\.\d)?% answered/);
+
+  // More room for the API and Postgres: Black Friday, still running, is better.
+  await page.mouse.click(490, 365);
+  await page.getByTestId('flow-box-panel').getByLabel('Copies').fill('10');
+  await page.mouse.click(810, 365);
+  await page.getByTestId('flow-box-panel').getByLabel('Copies').fill('3');
+  await page.getByTestId('load-scenarios').click();
+  await expect(black.getByTestId('flow-scenario-change')).toHaveAttribute('data-change', 'better');
+  await expect(black).toContainText('Now · At 5×: 100% answered');
+
+  // Running Normal day puts its traffic back.
+  await rows.nth(1).getByTestId('flow-scenario-run').click();
+  await expect(page.getByTestId('load-traffic')).toHaveAccessibleName('Traffic: 1×');
+  await expect(rows.nth(1)).toHaveAttribute('data-active', '');
+
+  // Renamed through its menu; Escape in the name leaves the flow playing.
+  await rows.nth(1).getByTestId('flow-scenario-options').click();
+  await page.getByTestId('flow-scenario-rename').click();
+  await panel.getByTestId('flow-scenario-name-input').press('Escape');
+  await expect(page.getByTestId('flow-controls')).toBeVisible();
+  await rows.nth(1).getByTestId('flow-scenario-options').click();
+  await page.getByTestId('flow-scenario-rename').click();
+  await panel.getByTestId('flow-scenario-name-input').fill('Quiet Tuesday');
+  await page.keyboard.press('Enter');
+  await expect(names).toHaveText(['Black Friday', 'Quiet Tuesday']);
+
+  // The scenarios are the board's: still there once it is opened again,
+  // with what each found last.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  await page.getByTestId('flow-button').click();
+  await page.getByTestId('flow-load-toggle').click();
+  await page.getByTestId('load-scenarios').click();
+  await expect(names).toHaveText(['Black Friday', 'Quiet Tuesday']);
+  await expect(rows.first().getByTestId('flow-scenario-last')).toContainText(
+    'At 5×: 100% answered',
+  );
+
+  // Deleted, asked twice.
+  await rows.nth(1).getByTestId('flow-scenario-options').click();
+  await page.getByTestId('flow-scenario-delete').click();
+  await expect(page.getByTestId('flow-scenario-delete')).toHaveText('Click again to delete');
+  await page.getByTestId('flow-scenario-delete').click();
+  await expect(names).toHaveText(['Black Friday']);
+});

@@ -15,6 +15,8 @@ interface FlowResultsProps {
   store: LoadStore;
   history: LoadHistoryStore;
   traffic: number;
+  /** The name of the scenario being run, if one is and nothing has been changed since. */
+  scenario: string | null;
   shapesById: ReadonlyMap<string, Shape>;
   /** Open a box's settings, to give it more room. */
   onOpen: (shapeId: string) => void;
@@ -112,6 +114,7 @@ export function FlowResults({
   store,
   history,
   traffic,
+  scenario,
   shapesById,
   onOpen,
   onCopy,
@@ -132,6 +135,7 @@ export function FlowResults({
         tried: found.tried,
         now: store.get()?.totals ?? null,
         traffic,
+        scenario,
         shapesById,
         t,
         locale,

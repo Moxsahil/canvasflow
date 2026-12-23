@@ -282,6 +282,9 @@ import { FlowSteps } from './flow/FlowSteps';
 import { FlowBoxPanel } from './flow/FlowBoxPanel';
 import { FlowChecks } from './flow/FlowChecks';
 import { FlowResults } from './flow/FlowResults';
+import { FlowScenarios } from './flow/FlowScenarios';
+import { FlowScenariosStore } from './flow/flow-scenarios-store';
+import { useScenarios } from './flow/useScenarios';
 import { FlowSettingsStore } from './flow/flow-settings-store';
 import { LoadBadges } from './flow/LoadBadges';
 import { LoadBar } from './flow/LoadBar';
@@ -2146,6 +2149,23 @@ export function Editor({ boardId, local = false }: EditorProps) {
     traffic: flow.traffic,
   });
   const loadRunning = flowOn && flow.loadTest;
+  // The board's saved scenarios, kept on it for everyone like the settings.
+  const flowScenarios = useMemo(
+    () => new FlowScenariosStore(doc.yDoc, () => !doc.isReadOnly()),
+    [doc],
+  );
+  const scenarios = useScenarios({
+    store: flowScenarios,
+    on: loadRunning,
+    model: loadTest.model,
+    graph: flow.graph,
+    setup: flow.setup,
+    apply: flow.applySetup,
+  });
+  const scenarioRunning =
+    scenarios.running && !scenarios.changed
+      ? (scenarios.list.find((each) => each.id === scenarios.running?.id)?.name ?? null)
+      : null;
   // The load test's results as text, said with a toast, which asks nothing
   // and goes by itself.
   const copyFlowResults = useCallback(
@@ -8380,6 +8400,12 @@ export function Editor({ boardId, local = false }: EditorProps) {
                     onToggleResults={() =>
                       flow.openPanel(flow.panel?.kind === 'results' ? null : { kind: 'results' })
                     }
+                    scenariosOpen={flow.panel?.kind === 'scenarios'}
+                    onToggleScenarios={() =>
+                      flow.openPanel(
+                        flow.panel?.kind === 'scenarios' ? null : { kind: 'scenarios' },
+                      )
+                    }
                   />
                 )}
               </FlowControls>
@@ -8418,9 +8444,21 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 store={loadTest.store}
                 history={loadTest.history}
                 traffic={flow.traffic}
+                scenario={scenarioRunning}
                 shapesById={flow.shapesById}
                 onOpen={(shapeId) => flow.openPanel({ kind: 'box', shapeId })}
                 onCopy={copyFlowResults}
+                belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                place={flowPlace}
+                boardWidth={width}
+                phone={phone}
+              />
+            )}
+            {loadRunning && flow.panel?.kind === 'scenarios' && (
+              <FlowScenarios
+                scenarios={scenarios}
+                shapesById={flow.shapesById}
+                graph={flow.graph}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
                 place={flowPlace}
                 boardWidth={width}

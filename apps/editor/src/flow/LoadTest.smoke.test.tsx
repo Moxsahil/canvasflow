@@ -16,6 +16,10 @@ import {
 import { FlowBoxPanel } from './FlowBoxPanel';
 import { FlowChecks } from './FlowChecks';
 import { FlowResults, VerdictView } from './FlowResults';
+import { FlowScenarios } from './FlowScenarios';
+import type { ScenarioResult } from './flow-scenarios';
+import type { FlowScenario } from './flow-scenarios-store';
+import type { Scenarios } from './useScenarios';
 import { createLoadHistory, STEPS_PER_POINT } from './load-history';
 import { LoadBadges } from './LoadBadges';
 import { LoadBar } from './LoadBar';
@@ -92,6 +96,8 @@ describe('LoadBar smoke', () => {
         onToggleChecks={noop}
         resultsOpen={false}
         onToggleResults={noop}
+        scenariosOpen={false}
+        onToggleScenarios={noop}
       />,
     );
     expect(calmBar).toContain('coming in');
@@ -115,6 +121,8 @@ describe('LoadBar smoke', () => {
         onToggleChecks={noop}
         resultsOpen
         onToggleResults={noop}
+        scenariosOpen
+        onToggleScenarios={noop}
       />,
     );
     expect(busyBar).toContain('Postgres');
@@ -140,6 +148,8 @@ describe('LoadBar smoke', () => {
           onToggleChecks={noop}
           resultsOpen={false}
           onToggleResults={noop}
+          scenariosOpen={false}
+          onToggleScenarios={noop}
         />,
       );
     };
@@ -334,6 +344,7 @@ describe('FlowResults smoke', () => {
         store={store}
         history={createLoadHistory()}
         traffic={1}
+        scenario={null}
         shapesById={shapesById}
         onOpen={noop}
         onCopy={noop}
@@ -400,5 +411,115 @@ describe('LoadTimeline smoke', () => {
     ]);
     expect(html).toContain('60 s ago');
     expect(html).toContain('as few as 60% were answered');
+  });
+});
+
+describe('FlowScenarios smoke', () => {
+  const { shapesById } = running(1);
+  const graph = buildFlowGraph([...shapesById.values()]);
+  const found = (answered: number, at: number, ranAt: number): ScenarioResult => ({
+    answered,
+    p95Ms: 300,
+    verdict: 'breaks',
+    at,
+    firstOut: 'db',
+    ranAt,
+  });
+  const scenario = (id: string, name: string, extra: Partial<FlowScenario> = {}): FlowScenario => ({
+    id,
+    name,
+    createdAt: 1,
+    traffic: 1,
+    faults: new Map(),
+    broken: new Set(),
+    kept: new Map(),
+    result: null,
+    ...extra,
+  });
+  const scenarios = (extra: Partial<Scenarios> = {}): Scenarios => ({
+    list: [],
+    canEdit: true,
+    full: false,
+    running: null,
+    changed: false,
+    working: false,
+    run: noop,
+    save: noop,
+    rename: noop,
+    update: noop,
+    remove: noop,
+    ...extra,
+  });
+  const panel = (given: Scenarios) =>
+    renderToString(
+      <FlowScenarios
+        scenarios={given}
+        shapesById={shapesById}
+        graph={graph}
+        belowTopRow={false}
+        place={null}
+        boardWidth={1200}
+        phone={false}
+      />,
+    );
+
+  it('offers to save what is running, and says nothing is saved yet', () => {
+    const html = panel(scenarios());
+    expect(html).toContain('Scenarios');
+    expect(html).toContain('Saved on the board for everyone');
+    expect(html).toMatch(/data-testid="flow-scenario-save"[^>]*>.*Save what’s running now/);
+    expect(html).toContain('Nothing saved yet');
+  });
+
+  it('lets someone who cannot change the board run scenarios, and nothing more', () => {
+    const html = panel(
+      scenarios({ canEdit: false, list: [scenario('s1', 'Black Friday', { traffic: 5 })] }),
+    );
+    expect(html).toContain('Only editors can save scenarios');
+    expect(html).not.toContain('flow-scenario-save');
+    expect(html).not.toContain('flow-scenario-options');
+    expect(html).toContain('flow-scenario-run');
+    expect(html).toContain('5× · nothing made to fail');
+    expect(html).toContain('Not run yet');
+  });
+
+  it('sets the run going beside the one before, and says if it got better', () => {
+    const black = scenario('s1', 'Black Friday', { traffic: 5, result: found(1, 9.2, 2e12) });
+    const normal = scenario('s2', 'Normal day', { result: found(1, 3.1, 1.7e12) });
+    const html = panel(
+      scenarios({
+        list: [black, normal],
+        running: {
+          id: 's1',
+          before: found(0.564, 3.1, 1.7e12),
+          now: found(1, 9.2, 2e12),
+          measuredOn: null,
+        },
+      }),
+    );
+    expect(html).toMatch(/data-scenario-id="s1" data-active=""/);
+    expect(html).toContain('Run again');
+    expect(html).toContain('At 5×: 56.4% answered · breaks at about 3.1×');
+    expect(html).toContain('At 5×: 100% answered · breaks at about 9.2×');
+    expect(html).toMatch(/data-change="better"[^>]*>.*Better/);
+    // The one not running says what it found last.
+    expect(html).toContain('At 1×: 100% answered · breaks at about 3.1× · ');
+  });
+
+  it('says when what is running has been changed since the scenario was run', () => {
+    const html = panel(
+      scenarios({
+        list: [scenario('s1', 'Black Friday')],
+        running: { id: 's1', before: null, now: null, measuredOn: null },
+        changed: true,
+      }),
+    );
+    expect(html).toContain('Changed since you ran it');
+  });
+
+  it('says when a board keeps no more', () => {
+    const html = panel(scenarios({ full: true, list: [scenario('s1', 'Black Friday')] }));
+    expect(html).toMatch(/<button[^>]*disabled=""[^>]*data-testid="flow-scenario-save"/);
+    expect(html).toContain('A board keeps 20 scenarios at most');
   });
 });

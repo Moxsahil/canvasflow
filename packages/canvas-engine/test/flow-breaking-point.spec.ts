@@ -3,6 +3,7 @@ import {
   buildFlowGraph,
   buildSimModel,
   findBreakingPoint,
+  measureLoad,
   MOST_TRAFFIC,
   withFaults,
   type BreakingPoint,
@@ -152,5 +153,28 @@ describe('findBreakingPoint', () => {
   it('comes out the same every time', () => {
     const model = system(chain());
     expect(findBreakingPoint(model, inputs())).toEqual(findBreakingPoint(model, inputs()));
+  });
+});
+
+describe('measureLoad', () => {
+  it('says how the system does at the traffic sent, once it has settled', () => {
+    const calm = measureLoad(system(chain()), inputs({ traffic: 1 }));
+    expect(calm.answered).toBeGreaterThan(0.999);
+    // The API's 50 ms and Postgres's 20 ms, one after the other.
+    expect(calm.latencyMs).toBeGreaterThan(65);
+    expect(calm.latencyMs).toBeLessThan(75);
+    expect(calm.p95Ms).toBeCloseTo(calm.latencyMs * Math.log(20), 0);
+    expect(calm.holdingUp).toBeNull();
+
+    const busy = measureLoad(system(chain()), inputs({ traffic: 5 }));
+    expect(busy.answered).toBeLessThan(0.8);
+    expect(busy.holdingUp).not.toBeNull();
+  });
+
+  it('comes out the same every time', () => {
+    const model = system(chain());
+    expect(measureLoad(model, inputs({ traffic: 2 }))).toEqual(
+      measureLoad(model, inputs({ traffic: 2 })),
+    );
   });
 });
