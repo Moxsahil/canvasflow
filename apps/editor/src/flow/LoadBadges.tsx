@@ -1,4 +1,5 @@
 import { useSyncExternalStore } from 'react';
+import { Zap } from 'lucide-react';
 import { shapeBounds, type SimHealth, type Shape } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { formatLocale, useT, type TranslationKey } from '../i18n';
@@ -47,7 +48,9 @@ const DOT: Record<SimHealth, string> = {
  * The numbers under each box while a load test runs: how much it is sent
  * and how long it takes, what it fails once it fails any, and a dot for how
  * it is coping — or for where traffic starts, how much it sends and how much
- * of that comes back answered. A click opens the box's settings.
+ * of that comes back answered. A box being made to fail on purpose carries a
+ * bolt, so what is broken by hand reads apart from what broke under the load.
+ * A click opens the box's settings.
  */
 export function LoadBadges({ store, shapesById, camera, board, onOpen }: LoadBadgesProps) {
   const t = useT();
@@ -66,6 +69,7 @@ export function LoadBadges({ store, shapesById, camera, board, onOpen }: LoadBad
     const now = frame.state.nodes.get(node.key);
     if (!shape || !now) continue;
     const health = node.isSource ? sourceHealth(now.failure) : now.health;
+    const faulted = frame.faulted.has(node.shapeId);
     const bounds = shapeBounds(shape);
     const left = (bounds.x + bounds.width / 2 - camera.x) * camera.zoom;
     const top = (bounds.y + bounds.height - camera.y) * camera.zoom + GAP;
@@ -90,10 +94,15 @@ export function LoadBadges({ store, shapesById, camera, board, onOpen }: LoadBad
         key={node.key}
         type="button"
         onClick={() => onOpen(node.shapeId!)}
-        title={t(HEALTH_WORDS[health])}
+        title={
+          faulted
+            ? `${t(HEALTH_WORDS[health])} · ${t('flow.badge.faulted')}`
+            : t(HEALTH_WORDS[health])
+        }
         data-testid="load-badge"
         data-shape-id={node.shapeId}
         data-health={health}
+        data-faulted={faulted ? '' : undefined}
         style={{ left, top }}
         className={cn(
           'pointer-events-auto absolute flex -translate-x-1/2 cursor-pointer items-center gap-1.5 rounded-full border border-(--dock-border-color) bg-(--dock-bg-color) px-2 py-0.5 text-[11px] whitespace-nowrap tabular-nums text-neutral-950 backdrop-blur-xl dark:text-neutral-50',
@@ -101,6 +110,9 @@ export function LoadBadges({ store, shapesById, camera, board, onOpen }: LoadBad
         )}
       >
         <span aria-hidden="true" className={cn('size-2 shrink-0 rounded-full', DOT[health])} />
+        {faulted && (
+          <Zap aria-hidden="true" className="-mx-0.5 size-3 shrink-0 text-(--color-danger)" />
+        )}
         {words.join(' · ')}
       </button>,
     );

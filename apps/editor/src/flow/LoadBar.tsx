@@ -1,17 +1,19 @@
 import { useSyncExternalStore } from 'react';
-import { ListChecks } from 'lucide-react';
+import { ListChecks, TrendingUp } from 'lucide-react';
 import type { Shape, SimFinding } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { formatLocale, useT } from '../i18n';
 import { flowShapeName } from './flow-names';
 import { FlowSelect } from './FlowSelect';
-import { LOAD_TRAFFIC, type LoadStore } from './useLoadTest';
+import { LOAD_TRAFFIC, SPIKE_SECONDS, SPIKE_TRAFFIC, type LoadStore } from './useLoadTest';
 
 interface LoadBarProps {
   store: LoadStore;
   shapesById: ReadonlyMap<string, Shape>;
   traffic: number;
   onTraffic: (traffic: number) => void;
+  /** Start a spike, or end the one going early. */
+  onToggleSpike: () => void;
   findings: readonly SimFinding[];
   checksOpen: boolean;
   onToggleChecks: () => void;
@@ -24,13 +26,14 @@ const WORRYING = 0.99;
  * The system as a whole while a load test runs: how much comes in, how much
  * comes back answered, how long it takes on average and for the slowest one
  * in twenty, and what is holding it up — with how much traffic to send in,
- * and the checks on how it is set up.
+ * a sudden burst of it, and the checks on how it is set up.
  */
 export function LoadBar({
   store,
   shapesById,
   traffic,
   onTraffic,
+  onToggleSpike,
   findings,
   checksOpen,
   onToggleChecks,
@@ -47,6 +50,7 @@ export function LoadBar({
     ? flowShapeName(shapesById.get(totals.bottleneck), t)
     : t('flow.metrics.none');
   const problems = findings.filter((finding) => finding.severity === 'problem').length;
+  const spikeLeft = frame?.spikeLeft ?? 0;
 
   const figure = (label: string, value: string, worrying = false) => (
     <span className="flex flex-col leading-tight">
@@ -89,6 +93,22 @@ export function LoadBar({
           testId="load-traffic"
         />
       </span>
+      <button
+        type="button"
+        onClick={onToggleSpike}
+        aria-pressed={spikeLeft > 0}
+        title={t('flow.spikeHint', {
+          times: count.format(SPIKE_TRAFFIC),
+          seconds: count.format(SPIKE_SECONDS),
+        })}
+        data-testid="load-spike"
+        className="flex cursor-pointer items-center gap-1 rounded-md px-1.5 py-0.5 tabular-nums hover:bg-(--button-hover-bg) aria-pressed:bg-red-500/10 aria-pressed:text-(--color-danger)"
+      >
+        <TrendingUp aria-hidden="true" className="size-3.5" />
+        {spikeLeft > 0
+          ? t('flow.spikeLeft', { seconds: count.format(Math.ceil(spikeLeft)) })
+          : t('flow.spike')}
+      </button>
       <button
         type="button"
         onClick={onToggleChecks}

@@ -392,3 +392,59 @@ test('keeps the flow’s bar clear of the buttons at the top right, and its pane
   await page.getByTestId('load-checks').click();
   await expect(page.getByTestId('flow-checks')).toBeVisible();
 });
+
+test('makes a box fail on purpose, sends a spike of traffic, and repairs it all', async ({
+  page,
+}) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+
+  await shape(page, 'r', [100, 330], [240, 400], 'Users');
+  await shape(page, 'r', [420, 330], [560, 400], 'API');
+  await shape(page, 'r', [740, 330], [880, 400], 'Postgres');
+  await drag(page, 'a', [170, 365], [490, 365]);
+  await drag(page, 'a', [490, 365], [810, 365]);
+  await page.keyboard.press('Escape');
+
+  await page.getByTestId('flow-button').click();
+  await page.getByTestId('flow-load-toggle').click();
+  await expect(page.getByTestId('load-badge')).toHaveCount(3);
+  const status = page.getByTestId('flow-status');
+  const users = page.locator('[data-testid="load-badge"]').filter({ hasText: 'answered' });
+
+  // The database turned off: every request fails, which the users feel.
+  await page.mouse.click(810, 365);
+  const panel = page.getByTestId('flow-box-panel');
+  await expect(panel).toContainText('What if');
+  const database = page.locator(
+    `[data-testid="load-badge"][data-shape-id="${await panel.getAttribute('data-shape-id')}"]`,
+  );
+  await expect(panel.getByTestId('flow-fault-fewerCopies')).toHaveCount(0);
+  await panel.getByTestId('flow-fault-off').click();
+  await expect(panel.getByTestId('flow-fault-off')).toHaveAttribute('aria-pressed', 'true');
+  await expect(database).toHaveAttribute('data-health', 'down');
+  await expect(database).toHaveAttribute('data-faulted', '');
+  await expect(users).toHaveAttribute('data-health', 'overloaded', { timeout: 15_000 });
+  await expect(status).toContainText('1 box made to fail');
+
+  // Repair all mends it, and the users are answered again.
+  await page.getByTestId('flow-repair-all').click();
+  await expect(panel.getByTestId('flow-fault-off')).toHaveAttribute('aria-pressed', 'false');
+  await expect(database).not.toHaveAttribute('data-faulted', '');
+  await expect(status).not.toContainText('made to fail');
+  await expect(page.getByTestId('flow-repair-all')).toHaveCount(0);
+  await expect(users).toHaveAttribute('data-health', 'ok', { timeout: 15_000 });
+
+  // A spike: five times the traffic, which something gives under, until it
+  // is ended early.
+  const spike = page.getByTestId('load-spike');
+  await spike.click();
+  await expect(spike).toHaveAttribute('aria-pressed', 'true');
+  await expect(spike).toContainText('left');
+  await expect(page.getByTestId('load-bottleneck')).not.toContainText('none', {
+    timeout: 15_000,
+  });
+  await spike.click();
+  await expect(spike).toHaveAttribute('aria-pressed', 'false');
+  await expect(spike).toContainText('Traffic spike');
+});

@@ -24,6 +24,7 @@ const controls = ({ brokenArrows = 0, quietHops = 0, ...overrides }: Overrides =
         onTogglePlaying={noop}
         onSpeed={noop}
         onRepairAll={noop}
+        faultedBoxes={0}
         hasDecisions={false}
         onStepBy={noop}
         stepsOpen={false}
@@ -54,6 +55,15 @@ describe('FlowControls smoke', () => {
     expect(html.match(/data-testid="flow-speed-/g)).toHaveLength(4);
     expect(html).toMatch(/aria-pressed="true"[^>]*data-testid="flow-speed-2"/);
     expect(html).toMatch(/aria-pressed="false"[^>]*data-testid="flow-speed-1"/);
+  });
+
+  it('counts the boxes a load test is making fail, and offers to repair them', () => {
+    const html = controls({ faultedBoxes: 2 });
+    expect(html).toContain('2 boxes made to fail');
+    expect(html).toContain('Repair all');
+    expect(controls({ brokenArrows: 1, faultedBoxes: 1, quietHops: 2 })).toContain(
+      '1 arrow broken · 1 box made to fail · 2 paths stopped',
+    );
   });
 
   it('counts what is broken and stopped, and offers to repair it', () => {
