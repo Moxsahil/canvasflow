@@ -1,4 +1,4 @@
-import type { FlowGraph, FlowHop } from './graph.js';
+import { decisionAnswer, type FlowChoices, type FlowGraph, type FlowHop } from './graph.js';
 
 /**
  * The timing of a flow: one wave at a time, out from the sources.
@@ -10,6 +10,10 @@ import type { FlowGraph, FlowHop } from './graph.js';
  * however long its arrow is drawn, so stages land together and the eye can
  * follow which part of the drawing the wave has got to. When the last stage
  * lands there is a short rest, and the next wave sets off.
+ *
+ * A decision sends its packets down only the arrows of the answer chosen for
+ * it, and its other answers are off the route: nothing travels them, or
+ * whatever only they lead to.
  *
  * A broken arrow is where the flow stops: its packet is lost halfway along,
  * and nothing it would have reached is reached through it. Whatever is then
@@ -51,6 +55,12 @@ export interface WaveHop extends FlowHop {
   readonly stage: number;
   /** Whether its arrow is broken. */
   readonly broken: boolean;
+  /**
+   * Whether the route the decisions make runs along it, whatever is broken. A
+   * hop off the route is one a decision turned away from, or one only such a
+   * way leads to.
+   */
+  readonly taken: boolean;
 }
 
 export interface FlowWave {
@@ -62,19 +72,50 @@ export interface FlowWave {
   readonly period: number;
   /** How many of the graph's arrows are broken. */
   readonly brokenArrows: number;
-  /** How many hops no packet reaches, because the arrows into them are broken. */
+  /** How many hops on the route no packet reaches, because the arrows into them are broken. */
   readonly quietHops: number;
 }
 
+/** One step of a wave: the hops whose packets set off together. */
+export interface FlowStep {
+  readonly stage: number;
+  readonly hops: readonly WaveHop[];
+}
+
+const NO_CHOICES: FlowChoices = new Map();
+
 /**
- * The stages of a wave through this graph, with these arrows broken.
+ * The stages of a wave through this graph, with these arrows broken and these
+ * answers chosen at its decisions.
  *
  * A breadth-first walk from the sources, so each shape is reached at the
- * earliest stage any way to it allows, and sends its packets on from there.
- * A broken arrow's hop still has its stage — its packet sets off and is lost —
- * but the walk does not go on past it.
+ * earliest stage any way to it allows, and sends its packets on from there —
+ * down every way it has, or at a decision the arrows of the answer taken. A broken arrow's
+ * hop still has its stage — its packet sets off and is lost — but the walk
+ * does not go on past it.
  */
-export function stageFlow(graph: FlowGraph, broken: ReadonlySet<string>): FlowWave {
+export function stageFlow(
+  graph: FlowGraph,
+  broken: ReadonlySet<string>,
+  choices: FlowChoices = NO_CHOICES,
+): FlowWave {
+  const waysOut = (key: string): readonly FlowHop[] =>
+    decisionAnswer(graph, choices, key)?.hops ?? graph.outgoing.get(key) ?? [];
+
+  // The route: everything the decisions lead along, as if nothing were broken.
+  const route = new Set<string>();
+  const seen = new Set<string>();
+  const stack = [...graph.sources];
+  while (stack.length > 0) {
+    const key = stack.pop()!;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    for (const hop of waysOut(key)) {
+      route.add(hop.id);
+      stack.push(hop.to);
+    }
+  }
+
   const stageOf = new Map<string, number>();
   const visited = new Set<string>();
   const queue: Array<readonly [string, number]> = graph.sources.map((key) => [key, 0] as const);
@@ -82,7 +123,7 @@ export function stageFlow(graph: FlowGraph, broken: ReadonlySet<string>): FlowWa
     const [key, stage] = queue[i]!;
     if (visited.has(key)) continue;
     visited.add(key);
-    for (const hop of graph.outgoing.get(key) ?? []) {
+    for (const hop of waysOut(key)) {
       stageOf.set(hop.id, stage);
       if (!broken.has(hop.arrowId)) queue.push([hop.to, stage + 1]);
     }
@@ -94,10 +135,11 @@ export function stageFlow(graph: FlowGraph, broken: ReadonlySet<string>): FlowWa
   const hops = graph.hops.map((hop): WaveHop => {
     const stage = stageOf.get(hop.id) ?? -1;
     const isBroken = broken.has(hop.arrowId);
-    if (stage < 0) quietHops += 1;
-    else last = Math.max(last, stage);
+    const taken = route.has(hop.id);
+    if (stage >= 0) last = Math.max(last, stage);
+    else if (taken) quietHops += 1;
     if (isBroken) brokenArrows.add(hop.arrowId);
-    return { ...hop, stage, broken: isBroken };
+    return { ...hop, stage, broken: isBroken, taken };
   });
 
   const stages = last + 1;
@@ -153,6 +195,22 @@ export function landingGlows(wave: FlowWave, clock: number): Map<string, number>
     if (glow > (glows.get(hop.toShapeId) ?? 0)) glows.set(hop.toShapeId, glow);
   }
   return glows;
+}
+
+/** The steps of a wave in order, each with the hops that set off on it. */
+export function waveSteps(wave: FlowWave): FlowStep[] {
+  const steps: FlowStep[] = [];
+  for (let stage = 0; stage < wave.stages; stage++) {
+    const hops = wave.hops.filter((hop) => hop.stage === stage);
+    if (hops.length > 0) steps.push({ stage, hops });
+  }
+  return steps;
+}
+
+/** The stage a wave is on at this moment, or -1 while it rests before the next. */
+export function waveStageAt(wave: FlowWave, clock: number): number {
+  const stage = Math.floor(wavePhase(wave, clock));
+  return stage < wave.stages ? stage : -1;
 }
 
 /** Where in the current wave the clock is, in stages from its start. */

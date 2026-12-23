@@ -1,4 +1,5 @@
 import { canBindTo } from '../shapes/arrow-binding.js';
+import { arrowLabelOf } from '../shapes/arrow-label.js';
 import type { ArrowBinding, Shape } from '../shapes/shape.js';
 import { hiddenShapeIds } from '../shapes/visibility.js';
 
@@ -14,6 +15,13 @@ import { hiddenShapeIds } from '../shapes/visibility.js';
  * its own: an arrow out of a box into empty space still carries something away
  * from the box, and one drawn from nowhere into a box still brings something
  * in.
+ *
+ * A diamond with more than one answer is a decision. Its arrows are its
+ * answers, grouped by the words on them: every arrow saying "yes" is the one
+ * answer yes, and an arrow with no words is an answer of its own. Each wave
+ * takes one answer, down all of that answer's arrows, where any other shape
+ * sends something down every arrow it has. Which answer is up to `FlowChoices`:
+ * kept on one, or taking turns wave by wave.
  *
  * Read fresh from the shapes whenever they change. Nothing here is stored on
  * the board, so the flow is always the drawing as it stands, and a board made
@@ -40,6 +48,20 @@ export interface FlowHop {
   readonly toShapeId: string | null;
   /** Whether the hop runs from the arrow's end back to its start. */
   readonly reversed: boolean;
+  /** The words on its arrow, as written; empty for none. */
+  readonly label: string;
+}
+
+/** One answer of a decision: the arrows out of it that say the same thing. */
+export interface FlowAnswer {
+  /**
+   * What tells it from the decision's other answers: its words, without
+   * capitals or extra spaces, or for an arrow with no words, the hop's id.
+   */
+  readonly key: string;
+  /** Its words as written on the first of its arrows; empty for an arrow with none. */
+  readonly label: string;
+  readonly hops: readonly FlowHop[];
 }
 
 export interface FlowGraph {
@@ -54,7 +76,19 @@ export interface FlowGraph {
    * the first of its arrows in the board's order leaves from.
    */
   readonly sources: readonly string[];
+  /**
+   * The decisions: each diamond with more than one answer, by its id, with its
+   * answers in the order their first arrows stand in the graph.
+   */
+  readonly decisions: ReadonlyMap<string, readonly FlowAnswer[]>;
 }
+
+/**
+ * An answer for each of some decisions, by the decision's id, as the answer's
+ * key. A decision left out, or given a key it has no answer for, takes its
+ * first answer.
+ */
+export type FlowChoices = ReadonlyMap<string, string>;
 
 /** The flow along the arrows among these shapes. */
 export function buildFlowGraph(shapes: readonly Shape[]): FlowGraph {
@@ -85,6 +119,7 @@ export function buildFlowGraph(shapes: readonly Shape[]): FlowGraph {
         fromShapeId: start,
         toShapeId: end,
         reversed: false,
+        label: arrowLabelOf(shape),
       });
     }
     if (back) {
@@ -96,6 +131,7 @@ export function buildFlowGraph(shapes: readonly Shape[]): FlowGraph {
         fromShapeId: end,
         toShapeId: start,
         reversed: true,
+        label: arrowLabelOf(shape),
       });
     }
   }
@@ -118,7 +154,75 @@ export function buildFlowGraph(shapes: readonly Shape[]): FlowGraph {
     walk([key], outgoing, reached);
   }
 
-  return { hops, outgoing, sources };
+  const decisions = new Map<string, readonly FlowAnswer[]>();
+  for (const [key, leaving] of outgoing) {
+    if (ends.get(key)?.kind !== 'diamond') continue;
+    const answers = answersOf(leaving);
+    if (answers.length > 1) decisions.set(key, answers);
+  }
+
+  return { hops, outgoing, sources, decisions };
+}
+
+/** A decision's arrows grouped into its answers by their words. */
+function answersOf(leaving: readonly FlowHop[]): FlowAnswer[] {
+  const answers = new Map<string, { label: string; hops: FlowHop[] }>();
+  for (const hop of leaving) {
+    const words = hop.label.replace(/\s+/g, ' ').trim();
+    const key = words === '' ? `#${hop.id}` : words.toLowerCase();
+    const answer = answers.get(key);
+    if (answer) answer.hops.push(hop);
+    else answers.set(key, { label: words, hops: [hop] });
+  }
+  return [...answers].map(([key, { label, hops }]) => ({ key, label, hops }));
+}
+
+/** The answer a decision takes with these choices: the one chosen, or else its first. Null for no decision. */
+export function decisionAnswer(
+  graph: FlowGraph,
+  choices: FlowChoices,
+  decisionId: string,
+): FlowAnswer | null {
+  const answers = graph.decisions.get(decisionId);
+  if (!answers) return null;
+  const chosen = choices.get(decisionId);
+  return answers.find((answer) => answer.key === chosen) ?? answers[0]!;
+}
+
+/**
+ * The answer every decision takes on one round of the flow: the one it is kept
+ * on, if it is kept on one, and otherwise its answers in turn — the first on
+ * round 0, the next on round 1, and round again.
+ */
+export function choicesForRound(graph: FlowGraph, kept: FlowChoices, round: number): FlowChoices {
+  const choices = new Map<string, string>();
+  for (const [decisionId, answers] of graph.decisions) {
+    const keptOn = kept.get(decisionId);
+    const turn = answers[((round % answers.length) + answers.length) % answers.length]!;
+    choices.set(decisionId, answers.some((answer) => answer.key === keptOn) ? keptOn! : turn.key);
+  }
+  return choices;
+}
+
+/**
+ * What a click on a decision makes of the answers it is kept on: kept on the
+ * answer after the one it takes on this round; and once it is kept on its
+ * last, back to taking turns.
+ */
+export function withNextKept(
+  graph: FlowGraph,
+  kept: FlowChoices,
+  decisionId: string,
+  round: number,
+): FlowChoices {
+  const answers = graph.decisions.get(decisionId);
+  if (!answers) return kept;
+  const showing = decisionAnswer(graph, choicesForRound(graph, kept, round), decisionId)!;
+  const index = answers.indexOf(showing);
+  const next = new Map(kept);
+  if (kept.has(decisionId) && index === answers.length - 1) next.delete(decisionId);
+  else next.set(decisionId, answers[(index + 1) % answers.length]!.key);
+  return next;
 }
 
 /**

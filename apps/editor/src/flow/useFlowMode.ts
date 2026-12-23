@@ -1,7 +1,12 @@
 import { useCallback, useMemo, useRef, useState } from 'react';
 import {
   buildFlowGraph,
+  shapeContainsPoint,
+  choicesForRound,
   stageFlow,
+  waveStageAt,
+  withNextKept,
+  type FlowChoices,
   type FlowGraph,
   type FlowWave,
   type Shape,
@@ -29,8 +34,60 @@ import {
  *
  * The editor stays as it is around it. Only a press on the board belongs to
  * the flow: it moves the board or, if it comes up where it went down, breaks
- * or repairs the arrow under it. Picking a tool goes back to editing.
+ * or repairs the arrow under it — or, on a decision, keeps it on its next
+ * answer. Picking a tool goes back to editing.
+ *
+ * The flow plays in rounds, one wave each. A decision not kept on an answer
+ * takes its answers in turn, one a round, so every outcome of the drawing is
+ * shown without anyone having to ask for it — and a round's route, its steps
+ * and what it stops are that round's own.
  */
+
+/** What a click on the board would act on: an arrow, or a decision's diamond. */
+export interface FlowTarget {
+  readonly kind: 'arrow' | 'decision';
+  readonly id: string;
+}
+
+/** Where the flow is: the round, and the step of that round's wave, -1 while it rests. */
+export interface FlowPlayhead {
+  readonly round: number;
+  readonly stage: number;
+}
+
+/**
+ * Where the flow is, for whatever shows it — the list of steps, the line
+ * under the controls — to follow without the editor around it drawing again
+ * at every step. Set by the flow layer as it draws.
+ */
+export interface FlowPlayheadStore {
+  get: () => FlowPlayhead;
+  set: (round: number, stage: number) => void;
+  subscribe: (listener: () => void) => () => void;
+}
+
+/** The flow's clock: the round it is on, and how far into that round's wave, in stages. */
+export interface FlowClock {
+  round: number;
+  phase: number;
+}
+
+function createPlayheadStore(): FlowPlayheadStore {
+  let playhead: FlowPlayhead = { round: 0, stage: -1 };
+  const listeners = new Set<() => void>();
+  return {
+    get: () => playhead,
+    set: (round, stage) => {
+      if (round === playhead.round && stage === playhead.stage) return;
+      playhead = { round, stage };
+      for (const listener of listeners) listener();
+    },
+    subscribe: (listener) => {
+      listeners.add(listener);
+      return () => listeners.delete(listener);
+    },
+  };
+}
 
 interface FlowModeOptions {
   /** The board's shapes, as they stand. */
@@ -51,13 +108,23 @@ export interface FlowMode {
   readonly on: boolean;
   readonly playing: boolean;
   readonly speed: FlowSpeed;
-  readonly wave: FlowWave;
+  readonly graph: FlowGraph;
+  /** A round's wave: the route its decisions' answers make, with the breaks. */
+  readonly waveFor: (round: number) => FlowWave;
+  /** The answers decisions are kept on; the rest take turns. */
+  readonly kept: FlowChoices;
   readonly arrows: ReadonlyMap<string, FlowArrow>;
   readonly shapesById: ReadonlyMap<string, Shape>;
-  /** The flow's clock, in stages; see `advanceFlowClock`. Read and moved by the layer. */
-  readonly clockRef: React.MutableRefObject<number>;
-  /** The arrow under the pointer, which a click would break or repair. */
-  readonly hoveredArrowId: string | null;
+  /** The flow's clock; read and moved by the layer. */
+  readonly clockRef: React.MutableRefObject<FlowClock>;
+  /** What is under the pointer, which a click would act on. */
+  readonly hovered: FlowTarget | null;
+  /** Where the flow is, as the layer draws it. */
+  readonly playhead: FlowPlayheadStore;
+  /** Goes up when a paused flow has to be drawn again: a jump to another step. */
+  readonly redraw: number;
+  /** Whether the list of steps is open. */
+  readonly stepsOpen: boolean;
   /** A press is moving the board. */
   readonly dragging: boolean;
   enter: () => void;
@@ -66,6 +133,13 @@ export interface FlowMode {
   setSpeed: (speed: FlowSpeed) => void;
   toggleArrow: (arrowId: string) => void;
   repairAll: () => void;
+  /** Keep a decision on its next answer, or once on its last, back to taking turns. */
+  nextAnswer: (decisionId: string) => void;
+  toggleSteps: () => void;
+  /** Pause on this step of the round the flow is on, its packets halfway along. */
+  goToStep: (stage: number) => void;
+  /** Pause on the step before or after the one the flow is on, into the next or last round past either end. */
+  stepBy: (delta: -1 | 1) => void;
   /** The board's own pointer handlers, as the canvas calls them; see CanvasStack. */
   pointerDown: (
     point: Point,
@@ -87,6 +161,10 @@ export interface FlowMode {
 
 const NO_SHAPES: readonly Shape[] = [];
 const NO_BREAKS: ReadonlySet<string> = new Set();
+const NO_CHOICES: FlowChoices = new Map();
+
+/** The flow's clock at the start of its first round. */
+const START: FlowClock = { round: 0, phase: 0 };
 
 interface Press {
   readonly screen: Point;
@@ -113,9 +191,13 @@ export function useFlowMode({
   const [playing, setPlaying] = useState(true);
   const [speed, setSpeed] = useState<FlowSpeed>(1);
   const [broken, setBroken] = useState<ReadonlySet<string>>(NO_BREAKS);
-  const [hoveredArrowId, setHoveredArrowId] = useState<string | null>(null);
+  const [kept, setKept] = useState<FlowChoices>(NO_CHOICES);
+  const [hovered, setHovered] = useState<FlowTarget | null>(null);
   const [dragging, setDragging] = useState(false);
-  const clockRef = useRef(0);
+  const [stepsOpen, setStepsOpen] = useState(false);
+  const [redraw, setRedraw] = useState(0);
+  const [playhead] = useState(createPlayheadStore);
+  const clockRef = useRef<FlowClock>({ ...START });
   const pressRef = useRef<Press | null>(null);
   const spaceHeldRef = useRef(false);
 
@@ -124,17 +206,32 @@ export function useFlowMode({
   const shapesById = useMemo(() => new Map(shown.map((shape) => [shape.id, shape])), [shown]);
   const graph: FlowGraph = useMemo(() => buildFlowGraph(shown), [shown]);
   const arrows = useMemo(() => flowArrows(graph, shapesById), [graph, shapesById]);
-  const wave = useMemo(() => stageFlow(graph, broken), [graph, broken]);
+  // Each mix of answers is staged once, and the same wave handed back for
+  // every round that takes it, so what shows a round can tell it has not changed.
+  const waveFor = useMemo(() => {
+    const waves = new Map<string, FlowWave>();
+    return (round: number) => {
+      const choices = choicesForRound(graph, kept, round);
+      const key = [...choices].map(([decision, answer]) => `${decision}=${answer}`).join('\u0000');
+      let wave = waves.get(key);
+      if (!wave) {
+        wave = stageFlow(graph, broken, choices);
+        waves.set(key, wave);
+      }
+      return wave;
+    };
+  }, [graph, broken, kept]);
 
   const enter = useCallback(() => {
     if (buildFlowGraph(getShapes()).hops.length === 0) {
       onNothingToPlay();
       return;
     }
-    clockRef.current = 0;
+    clockRef.current = { ...START };
     setBroken(NO_BREAKS);
+    setKept(NO_CHOICES);
     setPlaying(!(reduceMotion || systemReducesMotion()));
-    setHoveredArrowId(null);
+    setHovered(null);
     setDragging(false);
     pressRef.current = null;
     setOn(true);
@@ -143,28 +240,97 @@ export function useFlowMode({
   const exit = useCallback(() => {
     pressRef.current = null;
     setDragging(false);
-    setHoveredArrowId(null);
+    setHovered(null);
     setBroken(NO_BREAKS);
+    setKept(NO_CHOICES);
     setOn(false);
   }, []);
 
   const togglePlaying = useCallback(() => setPlaying((was) => !was), []);
 
-  // A break or a repair starts the wave again, so what it changed is the
-  // first thing the next wave shows.
+  // A break or a repair starts the round's wave again, so what it changed is
+  // the first thing shown.
   const toggleArrow = useCallback((arrowId: string) => {
     setBroken((was) => {
       const next = new Set(was);
       if (!next.delete(arrowId)) next.add(arrowId);
       return next;
     });
-    clockRef.current = 0;
+    clockRef.current.phase = 0;
   }, []);
 
   const repairAll = useCallback(() => {
     setBroken(NO_BREAKS);
-    clockRef.current = 0;
+    clockRef.current.phase = 0;
   }, []);
+
+  // So does a decision kept on another answer.
+  const nextAnswer = useCallback(
+    (decisionId: string) => {
+      setKept(withNextKept(graph, kept, decisionId, clockRef.current.round));
+      clockRef.current.phase = 0;
+      setRedraw((was) => was + 1);
+    },
+    [graph, kept],
+  );
+
+  const toggleSteps = useCallback(() => setStepsOpen((was) => !was), []);
+
+  const pauseOn = useCallback((round: number, stage: number) => {
+    setPlaying(false);
+    clockRef.current = { round, phase: stage + 0.5 };
+    setRedraw((was) => was + 1);
+  }, []);
+
+  const goToStep = useCallback(
+    (stage: number) => pauseOn(clockRef.current.round, stage),
+    [pauseOn],
+  );
+
+  const stepBy = useCallback(
+    (delta: -1 | 1) => {
+      const { round, phase } = clockRef.current;
+      const wave = waveFor(round);
+      const current = waveStageAt(wave, phase);
+      if (delta > 0) {
+        // On from the last step, or from the rest after it, is the next round's first.
+        if (current < 0 || current + 1 >= wave.stages) pauseOn(round + 1, 0);
+        else pauseOn(round, current + 1);
+      } else if (current < 0) {
+        pauseOn(round, wave.stages - 1);
+      } else if (current > 0) {
+        pauseOn(round, current - 1);
+      } else if (round > 0) {
+        pauseOn(round - 1, waveFor(round - 1).stages - 1);
+      } else {
+        pauseOn(0, wave.stages - 1);
+      }
+    },
+    [waveFor, pauseOn],
+  );
+
+  /** The decision whose diamond is under the point, if any. */
+  const decisionAt = useCallback(
+    (point: Point): string | null => {
+      for (const id of graph.decisions.keys()) {
+        const shape = shapesById.get(id);
+        if (shape && shapeContainsPoint(shape, point.x, point.y)) return id;
+      }
+      return null;
+    },
+    [graph, shapesById],
+  );
+
+  /** What a click at the point would act on: an arrow first, as they meet a diamond at its edge. */
+  const targetAt = useCallback(
+    (point: Point, reach: number): FlowTarget | null => {
+      const arrowId = flowArrowAt(arrows, point, reach);
+      if (arrowId) return { kind: 'arrow', id: arrowId };
+      const decisionId = decisionAt(point);
+      return decisionId ? { kind: 'decision', id: decisionId } : null;
+    },
+    [arrows, decisionAt],
+  );
 
   const pointerDown = useCallback(
     (
@@ -176,6 +342,13 @@ export function useFlowMode({
       pointerType: string = 'mouse',
     ) => {
       pressRef.current = button === 0 ? { screen, pointerType, moved: false } : null;
+      // A press on the board takes the keys back from a flow button clicked
+      // a moment ago, so the arrow keys step through the flow rather than
+      // move along the buttons.
+      const focused = document.activeElement;
+      if (focused instanceof HTMLButtonElement && focused.closest('[data-flow-controls]')) {
+        focused.blur();
+      }
     },
     [],
   );
@@ -204,10 +377,11 @@ export function useFlowMode({
       setDragging(false);
       if (!press || press.moved) return;
       const reach = (press.pointerType === 'mouse' ? FLOW_REACH_MOUSE : FLOW_REACH_COARSE) / zoom;
-      const arrowId = flowArrowAt(arrows, point, reach);
-      if (arrowId) toggleArrow(arrowId);
+      const target = targetAt(point, reach);
+      if (target?.kind === 'arrow') toggleArrow(target.id);
+      else if (target?.kind === 'decision') nextAnswer(target.id);
     },
-    [arrows, zoom, toggleArrow],
+    [targetAt, zoom, toggleArrow, nextAnswer],
   );
 
   const pointerCancel = useCallback(() => {
@@ -217,10 +391,10 @@ export function useFlowMode({
 
   const hover = useCallback(
     (point: Point | null) => {
-      const id = point ? flowArrowAt(arrows, point, FLOW_REACH_MOUSE / zoom) : null;
-      setHoveredArrowId((was) => (was === id ? was : id));
+      const target = point ? targetAt(point, FLOW_REACH_MOUSE / zoom) : null;
+      setHovered((was) => (was?.kind === target?.kind && was?.id === target?.id ? was : target));
     },
-    [arrows, zoom],
+    [targetAt, zoom],
   );
 
   const spaceDown = useCallback(() => {
@@ -236,11 +410,16 @@ export function useFlowMode({
     on,
     playing,
     speed,
-    wave,
+    graph,
+    waveFor,
+    kept,
     arrows,
     shapesById,
     clockRef,
-    hoveredArrowId,
+    hovered,
+    playhead,
+    redraw,
+    stepsOpen,
     dragging,
     enter,
     exit,
@@ -248,6 +427,10 @@ export function useFlowMode({
     setSpeed,
     toggleArrow,
     repairAll,
+    nextAnswer,
+    toggleSteps,
+    goToStep,
+    stepBy,
     pointerDown,
     pointerMove,
     pointerUp,
