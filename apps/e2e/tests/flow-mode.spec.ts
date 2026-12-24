@@ -83,6 +83,7 @@ test('plays the arrows, breaks and repairs them, and leaves the board as it was'
 
   const playButton = page.getByTestId('flow-button');
   await expect(playButton).toHaveText('Play');
+  const before = await playButton.boundingBox();
   await playButton.click();
   const status = page.getByTestId('flow-status');
   await expect(page.getByTestId('flow-controls')).toBeVisible();
@@ -92,6 +93,8 @@ test('plays the arrows, breaks and repairs them, and leaves the board as it was'
   await expect(page.getByTestId('diagrams-button')).toBeVisible();
   await expect(playButton).toHaveText('Stop');
   await expect(playButton).toHaveAttribute('aria-pressed', 'true');
+  // Just as wide as it said Play, so the buttons to its left have not moved.
+  expect(await playButton.boundingBox()).toEqual(before);
   // Something moves along the arrows.
   await expect.poll(() => flowDrawn(page)).toBe(true);
 
