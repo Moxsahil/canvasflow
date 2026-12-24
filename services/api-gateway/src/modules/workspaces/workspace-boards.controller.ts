@@ -13,7 +13,13 @@ import {
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
-import { createBoardInWorkspace, listWorkspaceBoards, type BoardSummary } from '@canvasflow/db';
+import {
+  createBoardInWorkspace,
+  listDeletedBoards,
+  listWorkspaceBoards,
+  type BoardSummary,
+  type DeletedBoard,
+} from '@canvasflow/db';
 import { isAllowedOrigin } from '../../common/allowed-origins.js';
 import { parseEnv } from '../../config/env.js';
 import { DatabaseService } from '../../infra/database/database.service.js';
@@ -24,8 +30,8 @@ import { MAX_BOARD_TITLE } from '../boards/board-details.js';
 import { WorkspaceEventsService } from './workspace-events.service.js';
 
 /**
- * The boards in one workspace — the editor sidebar's list — and the only place
- * new boards are created.
+ * The boards in one workspace — the editor sidebar's list, and its Recently
+ * deleted — and the only place new boards are created.
  *
  * Membership is the whole check, and it is made inside the one query each
  * handler runs rather than as a lookup before it. Both answer 404 for a
@@ -56,6 +62,23 @@ export class WorkspaceBoardsController {
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<{ data: BoardSummary[] }> {
     const data = await listWorkspaceBoards(this.database.db, user.id, workspaceId);
+    if (!data) throw new NotFoundException('Workspace not found');
+    return { data };
+  }
+
+  /**
+   * The workspace's Recently deleted, as far as the caller may restore it:
+   * every board in it for an owner or admin, their own for anyone else. Read
+   * when the window opens and when the workspace changes, so the list's rate.
+   */
+  @Get('deleted')
+  @Throttle({ default: { limit: 120, ttl: 60_000 } })
+  @Header('Cache-Control', 'private, no-store')
+  async listDeleted(
+    @Param('workspaceId', new ParseUUIDPipe({ version: '4' })) workspaceId: string,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<{ data: DeletedBoard[] }> {
+    const data = await listDeletedBoards(this.database.db, user.id, workspaceId);
     if (!data) throw new NotFoundException('Workspace not found');
     return { data };
   }

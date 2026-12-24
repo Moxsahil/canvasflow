@@ -72,6 +72,8 @@ export const USER_REFERENCE_FATES = {
   'library_items.owner_id': 'deleted',
   'added_libraries.owner_id': 'deleted',
   'boards.owner_id': 'with-boards',
+  // Someone else's board they put in Recently deleted says "Deleted user" did.
+  'boards.deleted_by': 'kept',
   'board_updates.author_id': 'kept',
   'board_versions.author_id': 'kept',
   'board_images.uploaded_by': 'kept',

@@ -2,10 +2,12 @@ import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common'
 import {
   DeleteObjectsCommand,
   GetObjectCommand,
+  ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
+import type { ObjectStore } from '@canvasflow/db';
 import { parseEnv } from '../../config/env.js';
 
 /**
@@ -184,6 +186,40 @@ export class StorageService {
         ContentLength: options.body.length,
       }),
     );
+  }
+
+  /**
+   * The bucket as erasing needs it: list a folder, delete keys, and hear
+   * exactly which were not deleted. Unlike `deleteObjects`, nothing here is
+   * swallowed — erasing a board stops at the first file that stayed, so the
+   * board is never removed while its pictures remain.
+   */
+  objectStore(): ObjectStore {
+    const { client, bucket } = this.require();
+    return {
+      async list(prefix, after) {
+        const page = await client.send(
+          new ListObjectsV2Command({ Bucket: bucket, Prefix: prefix, ContinuationToken: after }),
+        );
+        return {
+          keys: (page.Contents ?? []).flatMap((object) => (object.Key ? [object.Key] : [])),
+          next: page.IsTruncated ? page.NextContinuationToken : undefined,
+        };
+      },
+      async remove(keys) {
+        const answer = await client.send(
+          new DeleteObjectsCommand({
+            Bucket: bucket,
+            // Quiet: the answer lists only what was not deleted.
+            Delete: { Objects: keys.map((Key) => ({ Key })), Quiet: true },
+          }),
+        );
+        return (answer.Errors ?? []).map((error) => ({
+          key: error.Key ?? '(unknown)',
+          reason: `${error.Code ?? 'Error'}: ${error.Message ?? 'no reason given'}`,
+        }));
+      },
+    };
   }
 
   /**

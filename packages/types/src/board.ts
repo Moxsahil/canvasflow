@@ -2,6 +2,12 @@ import type { BoardId, WorkspaceId, UserId, BoardVersionId, ISODateString } from
 
 export type BoardVisibility = 'private' | 'workspace' | 'public-link';
 
+/**
+ * How long a deleted board stays in Recently deleted, where its owner or a
+ * workspace admin can restore it, before it is erased for good.
+ */
+export const BOARD_TRASH_DAYS = 30;
+
 /** The tag colour beside a board in the switcher. `gray` means untagged. */
 export type BoardColor = 'red' | 'orange' | 'yellow' | 'green' | 'blue' | 'purple' | 'gray';
 

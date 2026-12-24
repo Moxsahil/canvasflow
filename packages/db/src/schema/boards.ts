@@ -1,5 +1,5 @@
 import { pgTable, text, timestamp, uuid, pgEnum, bigint, index } from 'drizzle-orm/pg-core';
-import { relations } from 'drizzle-orm';
+import { relations, sql } from 'drizzle-orm';
 import { users } from './users.js';
 import { workspaces } from './workspaces.js';
 
@@ -45,6 +45,18 @@ export const boards = pgTable(
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
     /**
+     * Who put the board in Recently deleted. Null for a board deleted before
+     * anyone was recorded, and for one hidden by its owner's account deletion.
+     */
+    deletedBy: uuid('deleted_by').references(() => users.id, { onDelete: 'set null' }),
+    /**
+     * Set while the board is in Recently deleted: when it is erased for good,
+     * and until when it can be restored. Null for a live board, and for one
+     * hidden by its owner's account deletion, which that deletion finishes or
+     * undoes itself — so "in Recently deleted" is exactly "this is set".
+     */
+    purgeAfter: timestamp('purge_after', { withTimezone: true }),
+    /**
      * Put away, not gone: an archived board leaves the board lists and turns
      * read-only for everyone until it is unarchived. Nothing in it is removed.
      */
@@ -58,6 +70,10 @@ export const boards = pgTable(
       table.workspaceId,
       table.deletedAt,
     ),
+    // The nightly erase: "boards in Recently deleted whose time is up".
+    purgeAfterIdx: index('boards_purge_after_idx')
+      .on(table.purgeAfter)
+      .where(sql`${table.purgeAfter} is not null`),
   }),
 );
 
