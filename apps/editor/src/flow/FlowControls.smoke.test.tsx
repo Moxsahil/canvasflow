@@ -116,6 +116,8 @@ describe('FlowButton smoke', () => {
   it('says Play, with the play mark, until the flow plays', () => {
     const html = button(false);
     expect(html).toContain('<span>Play</span>');
+    // The other word, which keeps it as wide while it plays.
+    expect(html).toContain('data-other="Stop"');
     expect(html).toContain('lucide-play');
     expect(html).toContain('title="Play the flow"');
     expect(html).toContain('aria-pressed="false"');
@@ -124,6 +126,7 @@ describe('FlowButton smoke', () => {
   it('says Stop, with the stop mark, while it plays', () => {
     const html = button(true);
     expect(html).toContain('<span>Stop</span>');
+    expect(html).toContain('data-other="Play"');
     expect(html).toContain('lucide-square');
     expect(html).toContain('title="Stop the flow"');
     expect(html).toContain('aria-pressed="true"');
