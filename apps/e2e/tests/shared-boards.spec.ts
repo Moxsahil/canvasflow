@@ -15,6 +15,7 @@ import {
 } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
+import { openSidebar } from './support/sidebar';
 
 /**
  * Two things about boards shared by link, end to end:
@@ -63,12 +64,11 @@ const ids: Record<string, string> = {};
 
 /**
  * The open board's More menu, at the top of the sidebar under its main
- * actions, which include Copy board link. Opened from the full sidebar rather
- * than the rail it starts folded to, so it is expanded first when folded.
+ * actions, which include Copy board link. The sidebar starts closed, so it is
+ * opened first.
  */
 async function openBoardActions(page: Page) {
-  const expand = page.getByRole('button', { name: 'Expand sidebar' });
-  if (await expand.isVisible()) await expand.click();
+  await openSidebar(page);
   await page.getByTestId('menu-board-more').click();
 }
 
@@ -227,6 +227,7 @@ test('an account let onto somebody else’s board sees it under Shared with you'
 
   // Settings → Workspace says whose board this is, and that its workspace is
   // not theirs to run — not their own workspace's controls under it.
+  await openSidebar(friend);
   await friend.getByTestId('menu-account').click();
   await friend.getByTestId('menu-item-settings').click();
   await friend.getByTestId('settings-tab-workspace').click();
@@ -246,9 +247,7 @@ test('an account let onto somebody else’s board sees it under Shared with you'
   await friend.keyboard.press('Escape');
 
   // Their own workspace is one step away, and the shared list stays in the menu.
-  // The header is in the open sidebar only, not the rail it starts folded to.
-  const expand = friend.getByRole('button', { name: 'Expand sidebar' });
-  if (await expand.isVisible()) await expand.click();
+  await openSidebar(friend);
   // Opening it from Settings listed it in the sidebar too.
   await expect(header).toContainText(`${FRIEND.name}'s workspace`);
   await header.click();

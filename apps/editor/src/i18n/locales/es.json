@@ -60,7 +60,6 @@
   "boards.deleteWarning": "Esto elimina el tablero para todas las personas con acceso y desconecta a quien lo tenga abierto. No se puede deshacer desde aquí.",
   "boards.sharedWithYou": "Compartidos contigo",
   "boards.nothingShared": "Ahora mismo no hay nada compartido contigo.",
-  "boards.sharedTooltip": "{{title}} — {{owner}}, {{workspace}}",
   "access.canView": "Puede ver",
   "access.canEdit": "Puede editar",
   "boards.saveFailed": "No se pudo guardar el tablero.",

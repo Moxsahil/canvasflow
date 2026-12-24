@@ -39,6 +39,25 @@
   gap: 0.25rem;
 }
 
+/* The sidebar closed: the account button the second note points at has gone
+   with it, and the first points at the button left in the corner instead,
+   which brings the sidebar back. */
+[data-slot='sidebar'][data-state='collapsed'] ~ [data-slot='sidebar-inset'] .cf-welcome-hint--help {
+  display: none;
+}
+
+/* Its arrow's tip just right of that button, level with its middle. */
+[data-slot='sidebar'][data-state='collapsed'] ~ [data-slot='sidebar-inset'] .cf-welcome-hint--menu {
+  top: 1.5625rem;
+  left: 3.25rem;
+}
+
+/* Shown over the board for a moment, the sidebar covers most of that note:
+   none of it rather than the end of it poking out. */
+[data-slot='sidebar'][data-peeking='true'] ~ [data-slot='sidebar-inset'] .cf-welcome-hint--menu {
+  visibility: hidden;
+}
+
 /* Over the toolbar, high enough to leave the line about moving the board
    between the two. */
 .cf-welcome-hint--toolbar {

@@ -11,6 +11,7 @@ import {
 } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
+import { openSidebar } from './support/sidebar';
 
 /**
  * Settings → Profile → Username, end to end, through the real editor.
@@ -89,6 +90,7 @@ function watchChecks(page: Page): string[][] {
 
 /** Settings, which opens on Profile, and its username row. */
 async function openUsername(page: Page) {
+  await openSidebar(page);
   await page.getByTestId('menu-account').click();
   await page.getByTestId('menu-item-settings').click();
   const pane = page.getByTestId('settings-dialog');

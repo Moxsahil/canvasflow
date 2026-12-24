@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { EDITOR, WEB, urlOn } from './support/urls';
+import { openSidebar } from './support/sidebar';
 
 /**
  * Signing out, end to end, across the two origins it spans.
@@ -24,6 +25,7 @@ test('signing out from the editor ends the session on the web app', async ({ bro
   const boardUrl = new URL(page.url());
   boardUrl.hash = '';
 
+  await openSidebar(page);
   await page.getByTestId('menu-account').click();
   await page.getByTestId('menu-item-signOut').click();
   await page.getByTestId('sign-out-confirm').click();

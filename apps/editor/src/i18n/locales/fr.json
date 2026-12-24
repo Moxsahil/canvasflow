@@ -60,7 +60,6 @@
   "boards.deleteWarning": "Le tableau est supprimé pour toutes les personnes qui y ont accès, et quiconque l’a ouvert est déconnecté. Cette action est irréversible ici.",
   "boards.sharedWithYou": "Partagés avec vous",
   "boards.nothingShared": "Rien n’est partagé avec vous pour le moment.",
-  "boards.sharedTooltip": "{{title}} — {{owner}}, {{workspace}}",
   "access.canView": "Peut consulter",
   "access.canEdit": "Peut modifier",
   "boards.saveFailed": "Impossible d’enregistrer le tableau.",

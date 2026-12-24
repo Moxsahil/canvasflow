@@ -60,7 +60,6 @@
   "boards.deleteWarning": "このボードにアクセスできるすべての人からボードが削除され、開いている人は切断されます。ここでは元に戻せません。",
   "boards.sharedWithYou": "共有されたボード",
   "boards.nothingShared": "現在、あなたに共有されているものはありません。",
-  "boards.sharedTooltip": "{{title}} — {{owner}}、{{workspace}}",
   "access.canView": "閲覧可",
   "access.canEdit": "編集可",
   "boards.saveFailed": "ボードを保存できませんでした。",

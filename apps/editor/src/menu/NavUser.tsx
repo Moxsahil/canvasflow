@@ -3,11 +3,7 @@ import { PLAN_NAMES, type WorkspacePlan } from '@canvasflow/types';
 import { Check, ChevronsUpDown, Monitor, Moon, Sun, UserRound } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { menuDangerRowClasses } from '@/components/ui/menu-look';
-import {
-  identityDetailClasses,
-  identityRowClasses,
-  InitialBadge,
-} from '@/components/ui/initial-badge';
+import { identityRowClasses, InitialBadge } from '@/components/ui/initial-badge';
 import {
   InlineDropdownMenu,
   InlineDropdownMenuBadge,
@@ -116,18 +112,16 @@ export function NavUser({
             avatarUrl={user?.avatarUrl ?? null}
             // No name to take letters from: "Not signed in" is not one.
             icon={accountless ? <UserRound className="size-4" aria-hidden="true" /> : undefined}
-            className={identityDetailClasses}
           />
-          <ChevronsUpDown className={cn('ml-auto size-4 shrink-0', identityDetailClasses)} />
+          <ChevronsUpDown className="ml-auto size-4 shrink-0" />
         </InlineDropdownMenuTrigger>
 
         {/* Opens straight up the sidebar rather than out over the canvas: the
-            account row is the last thing in the rail, so there is room above it
-            and none below, and a menu that leaves the sidebar reads as
+            account row is the last thing in the sidebar, so there is room above
+            it and none below, and a menu that leaves the sidebar reads as
             belonging to the board instead of to the account.
 
-            It takes the trigger's width so the two line up as one column, with
-            a floor for the collapsed rail, where the trigger is icon-sized. */}
+            It takes the trigger's width so the two line up as one column. */}
         <InlineDropdownMenuContent
           side="top"
           align="start"
@@ -156,8 +150,8 @@ export function NavUser({
             </>
           )}
 
-          {/* These open beside the menu, out over the canvas: up the rail there
-              is only the menu itself, and below it nothing at all. */}
+          {/* These open beside the menu, out over the canvas: up the sidebar
+              there is only the menu itself, and below it nothing at all. */}
           <PreferencesMenu preferences={preferences} portalContainer={portalContainer} />
           <ThemeSub value={theme} onChange={onThemeChange} portalContainer={portalContainer} />
           <LanguageSub portalContainer={portalContainer} />

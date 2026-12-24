@@ -15,6 +15,7 @@ import {
 } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
+import { openSidebar } from './support/sidebar';
 
 /**
  * Settings → Data & Privacy → Delete account, end to end, through the real
@@ -81,6 +82,7 @@ async function signedIn(browser: Browser, email: string): Promise<Page> {
 
 /** Settings → Data & Privacy → Delete account, and the dialog it opens. */
 async function openDeleteDialog(page: Page) {
+  await openSidebar(page);
   await page.getByTestId('menu-account').click();
   await page.getByTestId('menu-item-settings').click();
   await page.getByTestId('settings-tab-privacy').click();

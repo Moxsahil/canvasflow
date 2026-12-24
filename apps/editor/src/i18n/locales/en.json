@@ -60,7 +60,6 @@
   "boards.deleteWarning": "This deletes the board for everyone who can reach it, and disconnects anyone who has it open. You can’t undo this here.",
   "boards.sharedWithYou": "Shared with you",
   "boards.nothingShared": "Nothing is shared with you right now.",
-  "boards.sharedTooltip": "{{title}} — {{owner}}, {{workspace}}",
   "access.canView": "Can view",
   "access.canEdit": "Can edit",
   "boards.saveFailed": "Couldn’t save the board.",

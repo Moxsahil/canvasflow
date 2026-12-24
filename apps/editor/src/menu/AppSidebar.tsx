@@ -7,6 +7,7 @@ import {
   SidebarFooter,
   SidebarHeader,
   SidebarMenu,
+  SidebarOpener,
   SidebarTrigger,
   useSidebar,
 } from '@/components/ui/sidebar';
@@ -71,9 +72,9 @@ interface AppSidebarProps {
   /** The library, which a phone opens from its drawer; left out where it is not one. */
   library?: PhoneDrawerLibrary;
   /**
-   * The library's row at the top of the sidebar, opening the same panel as
-   * the button over the board. Left out where there is no library: a guest,
-   * the board kept in this browser.
+   * The library's row at the top of the sidebar, the one way to it off a
+   * phone. Left out where there is no library: a guest, the board kept in
+   * this browser.
    */
   libraryRow?: ReactNode;
 }
@@ -86,8 +87,10 @@ interface AppSidebarProps {
  *
  * Everything in it is drawn from the sidebar's own palette — no chrome tokens,
  * no hand-rolled rows — so it reads as one surface with the popups it opens.
- * Collapses to an icon rail and back by the button beside the workspace or ⌘B;
- * the state persists in the cookie the sidebar writes for itself.
+ * Closed by the button before the workspace or ⌘B, it goes off the edge and
+ * leaves one button in the board's corner: resting the pointer there shows it
+ * over the board for as long as the pointer stays, and a click pins it open
+ * again. Open or closed persists in the cookie the sidebar writes for itself.
  */
 export function AppSidebar({
   boardSwitcher,
@@ -122,7 +125,7 @@ export function AppSidebar({
         right up to it with no rule down the edge. */}
       <Sidebar
         variant="floating"
-        collapsible="icon"
+        collapsible="offcanvas"
         className="group-data-[side=left]:border-r-0"
         portalContainer={portalContainer}
       >
@@ -144,24 +147,24 @@ export function AppSidebar({
           />
         ) : (
           <>
-            <SidebarHeader className="flex-row items-center gap-1 group-data-[collapsible=icon]:flex-col">
-              {/* The rail starts at the button that opens it again: the workspace
-            has nothing to show there that the open sidebar doesn't. */}
-              <SidebarMenu className="min-w-0 flex-1 group-data-[collapsible=icon]:hidden">
+            <SidebarHeader className="flex-row items-center gap-1">
+              {/* First, on the spot where the button left on the board while
+                  it is closed sits: shown by resting on that one, the sidebar
+                  is pinned by a click without moving the pointer. */}
+              <CollapseButton />
+              <SidebarMenu className="min-w-0 flex-1">
                 <WorkspaceSwitcher state={boardSwitcher} portalContainer={portalContainer} />
               </SidebarMenu>
-              <CollapseButton />
             </SidebarHeader>
 
             {/* The one scroll in the sidebar: the rows at the top and every
-                list under them move together, as far as the lists run. The
-                rail scrolls too, with no bar, rather than cutting its dots off. */}
+                list under them move together, as far as the lists run. */}
             <SidebarContent
               ref={scrollRef}
               onScroll={(event) => {
                 lastScrollTop = event.currentTarget.scrollTop;
               }}
-              className="gap-0 [scrollbar-width:thin] group-data-[collapsible=icon]:overflow-x-hidden group-data-[collapsible=icon]:overflow-y-auto group-data-[collapsible=icon]:[scrollbar-width:none]"
+              className="gap-0 [scrollbar-width:thin]"
             >
               <SidebarNav
                 state={boardSwitcher}
@@ -222,8 +225,8 @@ export function AppSidebar({
 }
 
 /**
- * Beside the workspace, where the sidebar can be put away from; above the rail
- * once it has been, where it comes back from. Named for what it will do.
+ * Before the workspace, where the sidebar is put away from — or, while it is
+ * only shown over the board, pinned open from. Named for what it will do.
  */
 function CollapseButton() {
   const t = useT();
@@ -238,6 +241,23 @@ function CollapseButton() {
       aria-label={label}
       data-testid="sidebar-collapse"
       className="shrink-0 text-sidebar-foreground/70 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+    />
+  );
+}
+
+/**
+ * The one button left on the board while the sidebar is closed, in the corner
+ * it went from: resting on it shows the sidebar, clicking it pins it open.
+ */
+export function SidebarCornerButton({ className }: { className?: string }) {
+  const t = useT();
+  const label = t('sidebar.expand');
+  return (
+    <SidebarOpener
+      title={`${label} · ${formatShortcut('mod+b')}`}
+      aria-label={label}
+      data-testid="sidebar-opener"
+      className={className}
     />
   );
 }

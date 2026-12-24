@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { flowPanelStyle } from './flow-place';
+import { flowBarOffset, flowPanelStyle } from './flow-place';
 
 const panel = (extra: Partial<Parameters<typeof flowPanelStyle>[0]> = {}) =>
   flowPanelStyle({
@@ -38,5 +38,39 @@ describe('flowPanelStyle', () => {
     expect(
       panel({ phone: true, boardWidth: 390, place: { left: 8, right: 382, bottom: 210 } }).top,
     ).toBe(218);
+  });
+});
+
+describe('flowBarOffset', () => {
+  // The bar's buttons as a flow plays them: 461 px; a load test's numbers under them: 864.
+  const bar = (extra: Partial<Parameters<typeof flowBarOffset>[0]> = {}) =>
+    flowBarOffset({
+      boardWidth: 1920,
+      barWidth: 461,
+      buttonsWidth: 461,
+      row: { left: 1500, right: 1904 },
+      ...extra,
+    });
+
+  it('stays centred where the buttons at the top right leave it room', () => {
+    expect(bar()).toBe(0);
+    expect(bar({ row: null })).toBe(0);
+    // The chrome away: the row is there but empty.
+    expect(bar({ row: { left: 1904, right: 1904 } })).toBe(0);
+  });
+
+  it('moves left of the middle on a tablet, as far as clears the buttons and no further', () => {
+    // 1180 wide, the row from 766: centred, the buttons would run on to 821.
+    expect(bar({ boardWidth: 1180, row: { left: 766, right: 1164 } })).toBe(63);
+    // With a load test's numbers under it too, which stay on the board.
+    expect(bar({ boardWidth: 1180, barWidth: 864, row: { left: 766, right: 1164 } })).toBe(63);
+  });
+
+  it('steps down where it would reach the top-left corner', () => {
+    expect(bar({ boardWidth: 900, row: { left: 486, right: 884 } })).toBeNull();
+  });
+
+  it('steps down where its numbers would run off the board', () => {
+    expect(bar({ boardWidth: 1000, barWidth: 980, row: { left: 640, right: 984 } })).toBeNull();
   });
 });

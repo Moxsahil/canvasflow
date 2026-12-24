@@ -60,7 +60,6 @@
   "boards.deleteWarning": "इससे बोर्ड उन सभी के लिए मिट जाएगा जिनकी इस तक पहुँच है, और जिसने भी इसे खोल रखा है वह डिस्कनेक्ट हो जाएगा। इसे यहाँ से वापस नहीं लिया जा सकता।",
   "boards.sharedWithYou": "आपके साथ शेयर किए गए",
   "boards.nothingShared": "अभी आपके साथ कुछ भी शेयर नहीं किया गया है।",
-  "boards.sharedTooltip": "{{title}} — {{owner}}, {{workspace}}",
   "access.canView": "देख सकते हैं",
   "access.canEdit": "बदल सकते हैं",
   "boards.saveFailed": "बोर्ड सेव नहीं हो सका।",

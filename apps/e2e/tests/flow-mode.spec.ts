@@ -356,7 +356,7 @@ test('runs the board as a load test, names what overloads, and keeps box setting
 test('keeps the flow’s bar clear of the buttons at the top right, and its panels clear of the bar', async ({
   page,
 }) => {
-  // A laptop's window: too narrow for the bar and the top row side by side.
+  // A laptop's window: too narrow for the bar centred beside the top row.
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto(`${EDITOR}/`);
   await expect(page.getByTestId('local-account-button')).toBeVisible();
@@ -391,6 +391,32 @@ test('keeps the flow’s bar clear of the buttons at the top right, and its pane
   // The checks, at the bar's far end, can still be reached with the panel open.
   await page.getByTestId('load-checks').click();
   await expect(page.getByTestId('flow-checks')).toBeVisible();
+});
+
+test('keeps the flow’s bar up in the top row on a tablet, as on a wide screen', async ({
+  page,
+}) => {
+  // An 11-inch tablet held sideways.
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+
+  await shape(page, 'r', [100, 330], [240, 400], 'Users');
+  await shape(page, 'r', [420, 330], [560, 400], 'API');
+  await drag(page, 'a', [170, 365], [490, 365]);
+  await page.keyboard.press('Escape');
+
+  const topRight = page.locator('.cf-top-right-dock');
+  const buttons = page.getByTestId('flow-controls').getByRole('toolbar');
+  await page.getByTestId('flow-button').click();
+  await expect(buttons).toBeVisible();
+
+  // Level with the buttons at the top right and short of them, not under them.
+  const ours = (await buttons.boundingBox())!;
+  const row = (await topRight.boundingBox())!;
+  expect(Math.abs(ours.y + ours.height / 2 - (row.y + row.height / 2))).toBeLessThan(2);
+  expect(ours.x + ours.width).toBeLessThanOrEqual(row.x - 8);
+  await expect(page.getByTestId('flow-controls')).not.toHaveAttribute('data-lower', '');
 });
 
 test('makes a box fail on purpose, sends a spike of traffic, and repairs it all', async ({

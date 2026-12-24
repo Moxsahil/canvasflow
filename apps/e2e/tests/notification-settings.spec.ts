@@ -11,6 +11,7 @@ import {
 } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
+import { openSidebar } from './support/sidebar';
 
 /**
  * Settings → Notifications, end to end, through the real editor.
@@ -58,6 +59,7 @@ async function signedIn(browser: Browser): Promise<Page> {
 }
 
 async function openNotifications(page: Page) {
+  await openSidebar(page);
   await page.getByTestId('menu-account').click();
   await page.getByTestId('menu-item-settings').click();
   const pane = page.getByTestId('settings-dialog');

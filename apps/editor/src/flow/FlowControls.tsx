@@ -22,7 +22,7 @@ import { formatShortcut } from '../help/platform';
 import { formatLocale, useT } from '../i18n';
 import type { FlowWave } from '@canvasflow/canvas-engine';
 import { FLOW_SPEEDS, type FlowSpeed } from './flow-arrows';
-import { FLOW_GAP, type FlowBarPlace } from './flow-place';
+import { flowBarOffset, type FlowBarPlace } from './flow-place';
 import type { FlowPlayheadStore } from './useFlowMode';
 
 interface FlowControlsProps {
@@ -53,9 +53,10 @@ interface FlowControlsProps {
    */
   compact: boolean;
   /**
-   * The top row of buttons runs across the middle: a phone, or a narrow
-   * window. Wider, the bar still steps down under the row wherever its
-   * buttons would reach the ones at the top right.
+   * The top row of buttons runs across the board: a phone. Elsewhere the bar
+   * stays up in the top row, left of the middle as far as it has to be to
+   * clear the buttons at the top right, and steps down under the row only
+   * where even that leaves it no room.
    */
   belowTopRow: boolean;
   /** Told where the bar stands on the board whenever that changes, and null once it is gone. */
@@ -80,10 +81,11 @@ const DIVIDER = 'mx-1 h-4 self-center bg-(--dock-separator-color) data-[orientat
 const INK = 'text-neutral-950 dark:text-neutral-50';
 
 /**
- * What a flow is played with, at the top of the board, centred: play and
- * pause with a step either side, how fast, the list of steps, and the way to
- * mend every arrow broken so far and every box made to fail — with a line
- * under it saying what a click does, or what has been broken and stopped.
+ * What a flow is played with, at the top of the board, centred where there is
+ * room (see flowBarOffset): play and pause with a step either side, how fast,
+ * the list of steps, and the way to mend every arrow broken so far and every
+ * box made to fail — with a line under it saying what a click does, or what
+ * has been broken and stopped.
  */
 export function FlowControls({
   playing,
@@ -108,10 +110,12 @@ export function FlowControls({
 }: FlowControlsProps) {
   const t = useT();
   const rootRef = useRef<HTMLDivElement>(null);
-  // Whether the bar's buttons, up in the top row, would run into the ones at
-  // the top right: it grows with what is open, and that row with who is here.
-  const [crowded, setCrowded] = useState(false);
-  const lower = belowTopRow || crowded;
+  // How far left of the middle the bar's buttons stand to clear the ones at
+  // the top right, or null where they can't stay up beside them: the bar
+  // grows with what is open, and that row with who is here.
+  const [offset, setOffset] = useState<number | null>(0);
+  const lower = belowTopRow || offset === null;
+  const shift = lower ? 0 : (offset ?? 0);
 
   useLayoutEffect(() => {
     const root = rootRef.current;
@@ -121,17 +125,19 @@ export function FlowControls({
     const measure = () => {
       const buttons = root.querySelector('[role="toolbar"]')?.getBoundingClientRect();
       const row = topRight?.getBoundingClientRect();
-      setCrowded(
-        Boolean(
-          buttons &&
-          row &&
-          row.width > 0 &&
-          buttons.right + FLOW_GAP > row.left &&
-          buttons.left < row.right,
-        ),
-      );
       const ours = root.getBoundingClientRect();
       const within = board.getBoundingClientRect();
+      // Worked out from widths alone, so it is the same wherever the bar stands now.
+      setOffset(
+        buttons
+          ? flowBarOffset({
+              boardWidth: within.width,
+              barWidth: ours.width,
+              buttonsWidth: buttons.width,
+              row: row ? { left: row.left - within.left, right: row.right - within.left } : null,
+            })
+          : 0,
+      );
       onPlace?.({
         left: ours.left - within.left,
         right: ours.right - within.left,
@@ -148,8 +154,8 @@ export function FlowControls({
       observer.disconnect();
       window.removeEventListener('resize', measure);
     };
-    // Measured again once it has stepped down, for where it now ends.
-  }, [onPlace, lower]);
+    // Measured again once it has moved, for where it now stands.
+  }, [onPlace, lower, shift]);
 
   useLayoutEffect(() => () => onPlace?.(null), [onPlace]);
   const number = new Intl.NumberFormat(formatLocale());
@@ -188,6 +194,7 @@ export function FlowControls({
         'absolute left-1/2 z-(--zIndex-layerUI) flex w-max max-w-[calc(100vw-1rem)] -translate-x-1/2 flex-col items-center gap-1.5',
         lower ? 'top-16' : 'top-4',
       )}
+      style={shift > 0 ? { left: `calc(50% - ${shift}px)` } : undefined}
       data-lower={lower ? '' : undefined}
       data-testid="flow-controls"
       data-flow-controls=""

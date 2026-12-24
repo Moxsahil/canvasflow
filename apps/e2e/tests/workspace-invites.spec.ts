@@ -13,6 +13,7 @@ import {
 } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
+import { openSidebar } from './support/sidebar';
 
 /**
  * Inviting people into a workspace by email, end to end: the gateway's rules,
@@ -93,6 +94,7 @@ async function inviteWithToken(email: string): Promise<{ id: string; token: stri
 }
 
 async function openMembers(page: Page) {
+  await openSidebar(page);
   await page.getByTestId('menu-account').click();
   await page.getByTestId('menu-item-settings').click();
   await page.getByTestId('settings-tab-workspace').click();
