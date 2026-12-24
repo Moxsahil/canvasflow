@@ -3,7 +3,7 @@ import type { BoardId, WorkspaceId, UserId, BoardVersionId, ISODateString } from
 export type BoardVisibility = 'private' | 'workspace' | 'public-link';
 
 /**
- * How long a deleted board stays in Recently deleted, where its owner or a
+ * How long a deleted board stays in the Recycle bin, where its owner or a
  * workspace admin can restore it, before it is erased for good.
  */
 export const BOARD_TRASH_DAYS = 30;

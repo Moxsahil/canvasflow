@@ -55,7 +55,7 @@ export async function updateBoardDetails(
 }
 
 /**
- * Delete a board, softly: into Recently deleted.
+ * Delete a board, softly: into the Recycle bin.
  *
  * The row and its update log stay put — every read path already filters on
  * `deletedAt`, so a tombstoned board disappears from the switcher, stops

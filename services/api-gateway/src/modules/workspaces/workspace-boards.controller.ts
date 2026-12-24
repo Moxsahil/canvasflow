@@ -67,7 +67,7 @@ export class WorkspaceBoardsController {
   }
 
   /**
-   * The workspace's Recently deleted, as far as the caller may restore it:
+   * The workspace's Recycle bin, as far as the caller may restore it:
    * every board in it for an owner or admin, their own for anyone else. Read
    * when the window opens and when the workspace changes, so the list's rate.
    */

@@ -45,6 +45,7 @@ function state(
   };
   const merged: Omit<BoardSwitcherState, 'listedId'> = {
     boardId: 'open',
+    userId: 'me',
     title: 'Onboarding flow',
     color: 'green',
     workspaceId: 'home',
@@ -77,6 +78,9 @@ function state(
     manageTarget: null,
     beginManage: noop,
     endManage: noop,
+    trashWorkspaceId: null,
+    openTrash: noop,
+    closeTrash: noop,
     busy: false,
     error: null,
     dismissError: noop,

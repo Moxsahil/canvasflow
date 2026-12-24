@@ -48,6 +48,16 @@ export interface BoardSummary {
   pin?: string | null;
 }
 
+/** A board in the Recycle bin, as its list there shows it. */
+export interface DeletedBoard extends BoardSummary {
+  /** ISO-8601. */
+  deletedAt: string;
+  /** ISO-8601: when it is deleted for good. It can be restored until then. */
+  purgeAfter: string;
+  /** Who deleted it; null for a board deleted before that was recorded. */
+  deletedBy: { id: string; name: string } | null;
+}
+
 /** A rename, a re-tag, or both. An absent field is left as it is. */
 export interface BoardDetailsPatch {
   title?: string;
@@ -225,6 +235,40 @@ export async function deleteBoard(boardId: string): Promise<BoardSummary> {
   if (!res.ok) throw await failure(res, 'board');
   const body = (await res.json()) as { data: BoardSummary };
   return body.data;
+}
+
+/**
+ * A workspace's Recycle bin, as far as you may restore it: every board in
+ * it if you own or run the workspace, only your own boards otherwise. Most
+ * recently deleted first.
+ */
+export async function listDeletedBoards(workspaceId: string): Promise<DeletedBoard[]> {
+  const res = await fetch(`${workspaceBoardsUrl(workspaceId)}/deleted`, {
+    credentials: 'include',
+  });
+  if (!res.ok) throw await failure(res, 'workspace');
+  const body = (await res.json()) as { data: DeletedBoard[] };
+  return body.data;
+}
+
+/** Bring a board back from the Recycle bin, as it was. */
+export async function restoreBoard(boardId: string): Promise<BoardSummary> {
+  const res = await fetch(`${boardUrl(boardId)}/restore`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+  if (!res.ok) throw await failure(res, 'board');
+  const body = (await res.json()) as { data: BoardSummary };
+  return body.data;
+}
+
+/** Delete a board in the Recycle bin for good, now. There is no way back. */
+export async function eraseBoard(boardId: string): Promise<void> {
+  const res = await fetch(`${boardUrl(boardId)}/forever`, {
+    method: 'DELETE',
+    credentials: 'include',
+  });
+  if (!res.ok) throw await failure(res, 'board');
 }
 
 /**

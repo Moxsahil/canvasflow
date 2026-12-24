@@ -30,6 +30,7 @@ const board = (id: string, title: string): BoardSummary => ({
 function state(manageTarget: ManageTarget | null, lists: Record<string, WorkspaceBoards> = {}) {
   return {
     boardId: 'open',
+    userId: 'me',
     title: 'Onboarding flow',
     color: 'green',
     workspaceId: 'home',
@@ -65,6 +66,9 @@ function state(manageTarget: ManageTarget | null, lists: Record<string, Workspac
     manageTarget,
     beginManage: noop,
     endManage: noop,
+    trashWorkspaceId: null,
+    openTrash: noop,
+    closeTrash: noop,
     busy: false,
     error: null,
     dismissError: noop,

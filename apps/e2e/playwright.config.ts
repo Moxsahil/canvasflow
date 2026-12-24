@@ -24,7 +24,7 @@ export default defineConfig({
       // Password recovery, account security, the legal pages and account
       // deletion run in their own projects, below.
       testIgnore:
-        /(password-reset|account-security|legal|account-deletion(-request|-ui)?|account-purge|account-restore|username|workspace-invites|workspace-members|shared-boards|notification-settings|mention-emails|join-and-access-emails|weekly-digest|pen-mode|local-board|flow-mode|flow-explain|arrow-branch)\.spec\.ts/,
+        /(password-reset|account-security|legal|account-deletion(-request|-ui)?|account-purge|account-restore|username|workspace-invites|workspace-members|shared-boards|notification-settings|mention-emails|join-and-access-emails|weekly-digest|pen-mode|local-board|flow-mode|flow-explain|arrow-branch|recycle-bin)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         // Every test in this project starts already signed in, from the file
@@ -146,6 +146,14 @@ export default defineConfig({
       name: 'pen',
       testMatch: /pen-mode\.spec\.ts/,
       use: { ...devices['Desktop Chrome'], hasTouch: true },
+    },
+    // The Recycle bin, with a throwaway account of its own: the sign-out test
+    // ends the shared session, and this signs in after it. Run on its own
+    // with `--project=bin`.
+    {
+      name: 'bin',
+      testMatch: /recycle-bin\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
     },
     // Deleting an account: the data layer, the daily purge and support's
     // restore straight against the development database, asking for it through

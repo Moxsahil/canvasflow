@@ -12,7 +12,7 @@ import {
 import { addMember, createBoard, createTeam } from '../../testing/seed.js';
 
 /**
- * Recently deleted, through the real routes: a deleted board waits there for
+ * The Recycle bin, through the real routes: a deleted board waits there for
  * the people who could have deleted it, comes back as it was, and can be
  * erased ahead of time — and nobody else learns it is there.
  */
@@ -64,7 +64,7 @@ const row = async (boardId: string) =>
   (await gateway.db.select().from(boards).where(eq(boards.id, boardId)))[0];
 
 describe('deleting a board', () => {
-  it('puts it in Recently deleted for 30 days, saying who deleted it', async () => {
+  it('puts it in the Recycle bin for 30 days, saying who deleted it', async () => {
     const boardId = await createBoard(owner, workspaceId, 'Roadmap');
     const before = Date.now();
     expect((await admin.client.delete(`/boards/${boardId}`)).status).toBe(200);
@@ -261,7 +261,7 @@ describe('deleting a board forever', () => {
     expect((await owner.client.delete(`/boards/${boardId}/forever`)).status).toBe(404);
   });
 
-  it('is only for a board already in Recently deleted', async () => {
+  it('is only for a board already in the Recycle bin', async () => {
     const boardId = await createBoard(owner, workspaceId);
     connectStorage();
     expect((await owner.client.delete(`/boards/${boardId}/forever`)).status).toBe(404);

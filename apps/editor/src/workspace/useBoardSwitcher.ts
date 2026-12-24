@@ -12,6 +12,7 @@ import {
   listWorkspaces,
   pinBoard as requestPinBoard,
   renameWorkspace as requestRenameWorkspace,
+  restoreBoard as requestRestoreBoard,
   unarchiveBoard as requestUnarchiveBoard,
   unpinBoard as requestUnpinBoard,
   updateBoard as requestUpdateBoard,
@@ -25,7 +26,8 @@ import { track } from '../analytics/analytics';
 import { t } from '../i18n';
 import { mergeBoards } from './merge-boards';
 import { listSharedBoards, type SharedBoard } from './people-api';
-import { useWorkspaceChanges } from './workspace-events';
+import { announceWorkspaceChanged, useWorkspaceChanges } from './workspace-events';
+import type { ToastAction } from '../ui/Toast';
 
 /** One workspace's board list, as far as it has got. */
 export type WorkspaceBoards =
@@ -67,6 +69,8 @@ export const SHARED_WITH_YOU = 'shared-with-you';
 
 export interface BoardSwitcherState {
   boardId: string;
+  /** Who is signed in, from the editor token; null for a guest or before it decodes. */
+  userId: string | null;
   /** The board's title once it is known, and its id until then. */
   title: string;
   /** The board's tag colour; gray until the list that carries it has loaded. */
@@ -176,6 +180,10 @@ export interface BoardSwitcherState {
   /** What the manage dialog is showing, or null when it is closed. */
   manageTarget: ManageTarget | null;
   beginManage: (target: ManageTarget) => void;
+  /** The workspace whose Recycle bin is open, or null when it is closed. */
+  trashWorkspaceId: string | null;
+  openTrash: (workspaceId: string) => void;
+  closeTrash: () => void;
   endManage: () => void;
   /** A create is in flight; the menu disables its buttons rather than queueing. */
   busy: boolean;
@@ -202,8 +210,11 @@ interface UseBoardSwitcherOptions {
    * again rather than taken as final.
    */
   account?: boolean;
-  /** Says something went wrong, or right, where a menu that has closed cannot. */
-  onNotice?: (message: string) => void;
+  /**
+   * Says something went wrong, or right, where a menu that has closed cannot —
+   * with a way to take it back, for a board just deleted.
+   */
+  onNotice?: (message: string, tone?: 'warn', action?: ToastAction) => void;
 }
 
 /** Pins sort by their order key, compared as written, ties by id. */
@@ -370,6 +381,7 @@ export function useBoardSwitcher({
   // Held here for the same reason the rename target is: the menu that opens it
   // closes as it appears, so the dialog cannot live inside the menu.
   const [manageTarget, setManageTarget] = useState<ManageTarget | null>(null);
+  const [trashWorkspaceId, setTrashWorkspaceId] = useState<string | null>(null);
 
   // Which workspaces have been asked for already. A ref rather than derived
   // from `boards`, so a second ask while a request is in flight doesn't start
@@ -799,9 +811,27 @@ export function useBoardSwitcher({
         // An archived board was not counted.
         if (!removed.archivedAt) countBoards(removed.workspaceId, -1);
 
-        if (removed.id === boardId) {
+        const wasOpen = removed.id === boardId;
+        if (wasOpen) {
           openNextBoard({ boardId: removed.id, preferWorkspaceId: removed.workspaceId });
         }
+
+        // Said with a way back. Deleting the open board has just moved the
+        // editor to another one, which builds all of this again, so the undo
+        // leans on nothing here: the server, the change announcement every
+        // list listens to, and the router, which outlives the editor.
+        onNotice?.(t('trash.moved', { title: removed.title }), undefined, {
+          label: t('common.undo'),
+          run: () => {
+            requestRestoreBoard(removed.id).then(
+              (restored) => {
+                announceWorkspaceChanged(restored.workspaceId);
+                if (wasOpen) navigate(`/boards/${restored.id}`);
+              },
+              (err: unknown) => onNotice?.(messageOf(err), 'warn'),
+            );
+          },
+        });
       } catch (err: unknown) {
         const message = messageOf(err);
         setError(message);
@@ -811,7 +841,7 @@ export function useBoardSwitcher({
         setBusy(false);
       }
     },
-    [boardId, openNextBoard, countBoards],
+    [boardId, openNextBoard, countBoards, onNotice, navigate],
   );
 
   const renameWorkspace = useCallback(async (id: string, name: string) => {
@@ -872,6 +902,9 @@ export function useBoardSwitcher({
     setManageTarget(null);
     setError(null);
   }, []);
+
+  const openTrash = useCallback((id: string) => setTrashWorkspaceId(id), []);
+  const closeTrash = useCallback(() => setTrashWorkspaceId(null), []);
 
   const dismissError = useCallback(() => setError(null), []);
 
@@ -1009,6 +1042,7 @@ export function useBoardSwitcher({
   return useMemo<BoardSwitcherState>(
     () => ({
       boardId,
+      userId,
       title: local ? localTitle : current.title,
       color: current.color,
       workspaceId,
@@ -1047,12 +1081,16 @@ export function useBoardSwitcher({
       manageTarget,
       beginManage,
       endManage,
+      trashWorkspaceId,
+      openTrash,
+      closeTrash,
       busy,
       error,
       dismissError,
     }),
     [
       boardId,
+      userId,
       local,
       localTitle,
       current,
@@ -1086,6 +1124,9 @@ export function useBoardSwitcher({
       manageTarget,
       beginManage,
       endManage,
+      trashWorkspaceId,
+      openTrash,
+      closeTrash,
       busy,
       error,
       dismissError,

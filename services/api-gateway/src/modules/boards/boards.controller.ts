@@ -177,7 +177,7 @@ export class BoardsController {
   }
 
   /**
-   * Delete a board, into Recently deleted — see `softDeleteBoard`.
+   * Delete a board, into the Recycle bin — see `softDeleteBoard`.
    *
    * Held to a higher bar than renaming: every workspace member resolves to
    * editor on its boards, which is fine for a title and far too loose for
@@ -209,7 +209,7 @@ export class BoardsController {
   }
 
   /**
-   * Bring a board back from Recently deleted, as it was. The same people who
+   * Bring a board back from the Recycle bin, as it was. The same people who
    * could delete it: its owner, or an owner or admin of its workspace.
    */
   @Post(':id/restore')
@@ -224,7 +224,7 @@ export class BoardsController {
     const access = await this.enterDeleted(id, user, origin);
 
     const board = await restoreDeletedBoard(this.database.db, id);
-    // Resolved a moment ago, so a miss means it left Recently deleted in
+    // Resolved a moment ago, so a miss means it left the Recycle bin in
     // between: restored by somebody else, or its time ran out.
     if (!board) throw new NotFoundException(`Board ${id} not found`);
 
@@ -233,7 +233,7 @@ export class BoardsController {
   }
 
   /**
-   * Erase a board in Recently deleted now, rather than when its time is up:
+   * Erase a board in the Recycle bin now, rather than when its time is up:
    * its pictures, then everything else. The same people who could delete it.
    *
    * Once it is marked, it is out of every list and past restoring, so the
@@ -405,7 +405,7 @@ export class BoardsController {
   }
 
   /**
-   * `enter`, for a board in Recently deleted: from the editor itself, and by
+   * `enter`, for a board in the Recycle bin: from the editor itself, and by
    * somebody who may restore it — 404 for everyone else, as for a board that
    * does not exist.
    */
