@@ -9,12 +9,14 @@ import {
   Header,
   Headers,
   HttpCode,
+  Logger,
   NotFoundException,
   Param,
   ParseUUIDPipe,
   Patch,
   Post,
   Put,
+  ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
 import { Throttle } from '@nestjs/throttler';
@@ -24,8 +26,12 @@ import {
   boardOverview,
   canEdit,
   canManageBoard,
+  eraseDueBoard,
+  markBoardForErasure,
   pinBoard,
   resolveBoardAccess,
+  resolveDeletedBoardAccess,
+  restoreDeletedBoard,
   setBoardArchived,
   softDeleteBoard,
   unpinBoard,
@@ -35,10 +41,12 @@ import {
   type BoardRow,
   type BoardRole,
   type BoardSummary,
+  type DeletedBoardAccess,
 } from '@canvasflow/db';
 import { isAllowedOrigin } from '../../common/allowed-origins.js';
 import { parseEnv } from '../../config/env.js';
 import { DatabaseService } from '../../infra/database/database.service.js';
+import { StorageService } from '../../infra/storage/storage.service.js';
 import { AccountThrottlerGuard } from '../auth/account-throttler.guard.js';
 import { JwtAuthGuard } from '../auth/jwt.guard.js';
 import type { AuthenticatedUser } from '../auth/jwt.guard.js';
@@ -56,11 +64,13 @@ const createBoardSchema = z.object({
 @UseGuards(JwtAuthGuard)
 export class BoardsController {
   private readonly env = parseEnv();
+  private readonly logger = new Logger(BoardsController.name);
 
   constructor(
     private readonly boards: BoardsService,
     private readonly database: DatabaseService,
     private readonly events: WorkspaceEventsService,
+    private readonly storage: StorageService,
   ) {}
 
   @Get()
@@ -167,7 +177,7 @@ export class BoardsController {
   }
 
   /**
-   * Delete a board, softly — see `softDeleteBoard`.
+   * Delete a board, into Recently deleted — see `softDeleteBoard`.
    *
    * Held to a higher bar than renaming: every workspace member resolves to
    * editor on its boards, which is fine for a title and far too loose for
@@ -190,12 +200,79 @@ export class BoardsController {
       );
     }
 
-    const board = await softDeleteBoard(this.database.db, id);
+    const board = await softDeleteBoard(this.database.db, id, user.id);
     // Already gone by the time the write landed — a double-submit, most likely.
     if (!board) throw new NotFoundException(`Board ${id} not found`);
 
     this.events.changed(board.workspaceId);
     return { data: board };
+  }
+
+  /**
+   * Bring a board back from Recently deleted, as it was. The same people who
+   * could delete it: its owner, or an owner or admin of its workspace.
+   */
+  @Post(':id/restore')
+  @HttpCode(200)
+  @UseGuards(AccountThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async restore(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Headers('origin') origin: string | undefined,
+  ): Promise<{ data: BoardSummary }> {
+    const access = await this.enterDeleted(id, user, origin);
+
+    const board = await restoreDeletedBoard(this.database.db, id);
+    // Resolved a moment ago, so a miss means it left Recently deleted in
+    // between: restored by somebody else, or its time ran out.
+    if (!board) throw new NotFoundException(`Board ${id} not found`);
+
+    this.events.changed(access.workspaceId);
+    return { data: board };
+  }
+
+  /**
+   * Erase a board in Recently deleted now, rather than when its time is up:
+   * its pictures, then everything else. The same people who could delete it.
+   *
+   * Once it is marked, it is out of every list and past restoring, so the
+   * answer is "done" even if storage then fails part-way: the board stays due,
+   * and the nightly erase finishes it.
+   */
+  @Delete(':id/forever')
+  @HttpCode(204)
+  @UseGuards(AccountThrottlerGuard)
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  async erase(
+    @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
+    @CurrentUser() user: AuthenticatedUser,
+    @Headers('origin') origin: string | undefined,
+  ): Promise<void> {
+    const access = await this.enterDeleted(id, user, origin);
+    // Asked before anything changes: with no storage its pictures could not
+    // go, and it should still be there to restore.
+    if (!this.storage.isConfigured) {
+      throw new ServiceUnavailableException('Object storage is not configured');
+    }
+
+    const db = this.database.db;
+    const now = new Date();
+    if (!(await markBoardForErasure(db, id, now))) {
+      throw new NotFoundException(`Board ${id} not found`);
+    }
+
+    try {
+      await eraseDueBoard(db, this.storage.objectStore(), id, now);
+    } catch (error) {
+      this.logger.error(
+        `Board ${id} is marked for erasing, but erasing it failed: ${
+          error instanceof Error ? error.message : String(error)
+        }`,
+      );
+    }
+
+    this.events.changed(access.workspaceId);
   }
 
   /**
@@ -323,6 +400,24 @@ export class BoardsController {
     const access = await resolveBoardAccess(this.database.db, user.id, id);
     // 404 rather than 403 for "exists but you may not": board ids must not be
     // probeable for existence.
+    if (!access) throw new NotFoundException(`Board ${id} not found`);
+    return access;
+  }
+
+  /**
+   * `enter`, for a board in Recently deleted: from the editor itself, and by
+   * somebody who may restore it — 404 for everyone else, as for a board that
+   * does not exist.
+   */
+  private async enterDeleted(
+    id: string,
+    user: AuthenticatedUser,
+    origin: string | undefined,
+  ): Promise<DeletedBoardAccess> {
+    if (!isAllowedOrigin(origin, this.env)) {
+      throw new ForbiddenException('Cross-origin requests are not allowed');
+    }
+    const access = await resolveDeletedBoardAccess(this.database.db, user.id, id);
     if (!access) throw new NotFoundException(`Board ${id} not found`);
     return access;
   }

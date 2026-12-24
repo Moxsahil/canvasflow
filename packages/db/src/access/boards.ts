@@ -4,6 +4,7 @@ import { boards } from '../schema/boards.js';
 import { users } from '../schema/users.js';
 import { boardPins } from '../schema/board-pins.js';
 import { toBoardSummary, type BoardSummary } from './workspaces.js';
+import { trashPurgeAfter } from './board-trash.js';
 
 /**
  * Edits to a board's own record, as opposed to its document or its membership.
@@ -54,21 +55,27 @@ export async function updateBoardDetails(
 }
 
 /**
- * Delete a board, softly.
+ * Delete a board, softly: into Recently deleted.
  *
  * The row and its update log stay put — every read path already filters on
  * `deletedAt`, so a tombstoned board disappears from the switcher, stops
  * resolving through `resolveBoardAccess`, and drops anyone who has it open at
- * the sync-server's next re-authorization sweep. Nothing is actually
- * destroyed, which is what makes this recoverable by an operator.
+ * the sync-server's next re-authorization sweep. Nothing is destroyed yet: the
+ * board can be restored for `BOARD_TRASH_DAYS`, and is erased after that (see
+ * board-trash.ts).
  *
  * Returns null for a board that doesn't exist or was already deleted, so a
  * double-submit answers "not found" rather than a second success.
  */
-export async function softDeleteBoard(db: Database, boardId: string): Promise<BoardSummary | null> {
+export async function softDeleteBoard(
+  db: Database,
+  boardId: string,
+  deletedBy: string,
+  now: Date = new Date(),
+): Promise<BoardSummary | null> {
   const [board] = await db
     .update(boards)
-    .set({ deletedAt: new Date() })
+    .set({ deletedAt: now, deletedBy, purgeAfter: trashPurgeAfter(now) })
     .where(and(eq(boards.id, boardId), isNull(boards.deletedAt)))
     .returning();
 

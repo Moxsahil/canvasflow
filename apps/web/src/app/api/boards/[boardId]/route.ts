@@ -164,7 +164,7 @@ export async function DELETE(_request: NextRequest, ctx: { params: Promise<{ boa
   const authorized = await authorizeDelete(boardId);
   if ('error' in authorized) return authorized.error;
 
-  const board = await softDeleteBoard(db, boardId);
+  const board = await softDeleteBoard(db, boardId, authorized.userId);
   // Already gone by the time the write landed — a double-submit, most likely.
   if (!board) return corsJson({ error: 'Board not found' }, { status: 404 });
 
