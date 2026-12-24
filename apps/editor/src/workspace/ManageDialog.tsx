@@ -19,7 +19,7 @@ import {
   InlineDropdownMenuSeparator,
   InlineDropdownMenuTrigger,
 } from '@/components/ui/inline-dropdown-menu';
-import { PLAN_NAMES, type WorkspacePlan } from '@canvasflow/types';
+import { BOARD_TRASH_DAYS, PLAN_NAMES, type WorkspacePlan } from '@canvasflow/types';
 import { cachedBilling, loadBilling } from '../billing/billing-cache';
 import { formatDay } from '../billing/format';
 import { rich, useT } from '../i18n';
@@ -277,7 +277,7 @@ export function ManageDialog({ state, theme, onOpenBilling, onShowBoards }: Mana
               {endingPlan && ` ${t('manage.planEndsWith', { plan: PLAN_NAMES[endingPlan] })}`}
             </>
           ) : (
-            t('boards.deleteWarning')
+            t('boards.deleteWarning', { days: BOARD_TRASH_DAYS })
           )
         }
       />

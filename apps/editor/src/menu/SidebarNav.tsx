@@ -1,5 +1,5 @@
 import { Fragment, type ReactNode } from 'react';
-import { Ellipsis, Plus, Search } from 'lucide-react';
+import { Ellipsis, Plus, Search, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { menuDangerRowClasses } from '@/components/ui/menu-look';
 import {
@@ -23,6 +23,7 @@ import { ariaKeyShortcut } from '../help/platform';
 import { useT } from '../i18n';
 import { SHARED_WITH_YOU, type BoardSwitcherState } from '../workspace';
 import { useBoardName } from '../workspace/useBoardName';
+import { prefetchDeletedBoards } from '../workspace/useDeletedBoards';
 import {
   liveAction,
   MENU_ITEMS,
@@ -47,8 +48,8 @@ interface SidebarNavProps {
 
 /**
  * The top of the sidebar: the search through the boards listed below, then a
- * new board, the library, and what can be done to the open board, a row each,
- * with the less used of those behind More.
+ * new board, the library, the Recycle bin, and what can be done to the open
+ * board, a row each, with the less used of those behind More.
  *
  * Rows rather than a card of icons, so each says what it does, and the board
  * lists start straight under them in the same scroll.
@@ -115,6 +116,24 @@ export function SidebarNav({
 
         <SidebarMenu>
           {library}
+          {/* The workspace's deleted boards, for their 30 days: beside the
+              library, the other place that belongs to the workspace rather
+              than to the board on screen. */}
+          {creates && workspaceId && (
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                onClick={() => state.openTrash(workspaceId)}
+                // Read as the pointer or focus reaches it, so the window opens
+                // with its list in it rather than growing around it after.
+                onPointerEnter={() => prefetchDeletedBoards(workspaceId)}
+                onFocus={() => prefetchDeletedBoards(workspaceId)}
+                data-testid="sidebar-recycle-bin"
+              >
+                <Trash2 aria-hidden="true" />
+                <span>{t('trash.title')}</span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          )}
           {SIDEBAR_BOARD_ACTIONS.map((id) =>
             actions?.[id] === false ? null : <ActionRow key={id} id={id} action={actions?.[id]} />,
           )}

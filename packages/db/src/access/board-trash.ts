@@ -9,11 +9,11 @@ import { emptyFolder, type ObjectStore } from './account-purge.js';
 import { toBoardSummary, workspaceRoleOf, type BoardSummary } from './workspaces.js';
 
 /**
- * Recently deleted: where a deleted board waits `BOARD_TRASH_DAYS` before it
+ * The Recycle bin: where a deleted board waits `BOARD_TRASH_DAYS` before it
  * is erased, and from where its owner or an admin of its workspace can bring
  * it back.
  *
- * A board is in Recently deleted exactly while `purgeAfter` is set and still
+ * A board is in the Recycle bin exactly while `purgeAfter` is set and still
  * ahead. Deleting a board sets it (`softDeleteBoard`); restoring clears it;
  * once it has passed the board is due, and nothing but erasing it is offered.
  * Boards an account deletion hid never have it set: that deletion finishes or
@@ -46,16 +46,16 @@ export function boardStorageFolder(boardId: string): string {
   return `boards/${boardId}/`;
 }
 
-/** In Recently deleted, and still restorable. */
+/** In the Recycle bin, and still restorable. */
 const inTrash = (now: Date) => and(isNotNull(boards.deletedAt), gt(boards.purgeAfter, now));
 
-/** In Recently deleted, and its time is up: to be erased, never restored. */
+/** In the Recycle bin, and its time is up: to be erased, never restored. */
 const due = (now: Date) =>
   and(isNotNull(boards.deletedAt), isNotNull(boards.purgeAfter), lte(boards.purgeAfter, now));
 
 /**
  * The owner's account deletion is waiting to finish. That erases every board
- * they own, the ones in Recently deleted too, so none of theirs is offered
+ * they own, the ones in the Recycle bin too, so none of theirs is offered
  * back: a board restored now would go with the account a few days later.
  */
 const ownerLeaving = sql`exists (
@@ -64,7 +64,7 @@ const ownerLeaving = sql`exists (
     and ${accountDeletions.status} = 'scheduled'
 )`;
 
-/** A board in Recently deleted, as the list of them shows it. */
+/** A board in the Recycle bin, as the list of them shows it. */
 export interface DeletedBoard extends BoardSummary {
   deletedAt: Date;
   /** When it is erased for good; it can be restored until then. */
@@ -74,7 +74,7 @@ export interface DeletedBoard extends BoardSummary {
 }
 
 /**
- * The boards in one workspace's Recently deleted that the caller may restore,
+ * The boards in one workspace's Recycle bin that the caller may restore,
  * most recently deleted first: all of them for an owner or admin of the
  * workspace, and only their own boards for anyone else in it — the same
  * people who could have deleted each one.
@@ -122,7 +122,7 @@ export async function listDeletedBoards(
   });
 }
 
-/** What a route needs to know about a board in Recently deleted it may act on. */
+/** What a route needs to know about a board in the Recycle bin it may act on. */
 export interface DeletedBoardAccess {
   boardId: string;
   workspaceId: string;
@@ -130,10 +130,10 @@ export interface DeletedBoardAccess {
 
 /**
  * Whether the caller may restore this board, or erase it now: it is in
- * Recently deleted, its workspace still exists, and they are its owner or an
+ * the Recycle bin, its workspace still exists, and they are its owner or an
  * owner or admin of its workspace — the bar for deleting it, `canManageBoard`.
  *
- * Null for "no such board", "not in Recently deleted" and "not yours" alike,
+ * Null for "no such board", "not in the Recycle bin" and "not yours" alike,
  * so ids cannot be probed through these routes either.
  */
 export async function resolveDeletedBoardAccess(
@@ -164,12 +164,12 @@ export async function resolveDeletedBoardAccess(
 }
 
 /**
- * Bring a board back from Recently deleted, exactly as it was: its document,
+ * Bring a board back from the Recycle bin, exactly as it was: its document,
  * pictures, share links, embeds, members and pins were never removed. An
  * archived board goes back to being archived. `updatedAt` stays put, so it
  * returns to where it used to sit in the list.
  *
- * Null for a board that is not in Recently deleted any more — restored a
+ * Null for a board that is not in the Recycle bin any more — restored a
  * moment ago, or its time ran out.
  */
 export async function restoreDeletedBoard(
@@ -187,12 +187,12 @@ export async function restoreDeletedBoard(
 }
 
 /**
- * Make a board in Recently deleted due now, the first step of erasing it ahead
+ * Make a board in the Recycle bin due now, the first step of erasing it ahead
  * of time. From here it cannot be restored or listed, so nobody brings back a
  * board whose pictures are being deleted; if the erase that follows fails, the
  * nightly job finishes it.
  *
- * False when it was not in Recently deleted.
+ * False when it was not in the Recycle bin.
  */
 export async function markBoardForErasure(
   db: Database,
@@ -208,7 +208,7 @@ export async function markBoardForErasure(
 }
 
 /**
- * Erase a board whose time in Recently deleted is up: its pictures first,
+ * Erase a board whose time in the Recycle bin is up: its pictures first,
  * then its row, which takes everything else that hangs off it — its update
  * log, versions, members, share links, embed, pins, activity and
  * notifications.

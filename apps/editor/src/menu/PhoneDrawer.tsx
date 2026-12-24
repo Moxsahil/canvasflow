@@ -1,6 +1,12 @@
-import { Fragment, useCallback, useMemo, useRef, useState, type ReactNode } from 'react';
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import type { Shape } from '@canvasflow/canvas-engine';
-import { PLAN_NAMES, PLAN_PRICES, formatPlanPrice, type WorkspacePlan } from '@canvasflow/types';
+import {
+  BOARD_TRASH_DAYS,
+  PLAN_NAMES,
+  PLAN_PRICES,
+  formatPlanPrice,
+  type WorkspacePlan,
+} from '@canvasflow/types';
 import {
   Archive,
   ArchiveRestore,
@@ -41,6 +47,7 @@ import { DeleteWarningDialog } from '../workspace/DeleteWarningDialog';
 import { SharedBadge } from '../workspace/WorkspaceSwitcher';
 import { ColorDot, formatUpdatedAt } from '../workspace/board-presentation';
 import { pinnedOf } from '../workspace/useBoardSwitcher';
+import { prefetchDeletedBoards } from '../workspace/useDeletedBoards';
 import type { BoardSummary } from '../workspace/workspace-api';
 import {
   BOARD_MENU_GROUPS,
@@ -161,6 +168,14 @@ export function PhoneDrawer({
   const listed = boards.filter((board) => !board.archivedAt && !board.pin && matches(board));
   const archived = boards.filter((board) => board.archivedAt && matches(board));
   const sharedBoards = (state.sharedBoards ?? []).filter(matches);
+  // A workspace's own list, as an account sees it: the boards shared with you
+  // belong to other people's workspaces, and their bins to them.
+  const canOpenBin = state.available && !state.local && !shared && listedId !== null;
+  // Read as the drawer opens: a touch has no hover to read it ahead of, and
+  // the sheet should rise with its list already in it.
+  useEffect(() => {
+    if (canOpenBin && listedId) prefetchDeletedBoards(listedId);
+  }, [canOpenBin, listedId]);
   const current = boards.find((board) => board.id === state.boardId);
 
   const thumbnail = useMemo(
@@ -716,25 +731,45 @@ export function PhoneDrawer({
         </button>
       </div>
 
-      {/* The library: shapes for every board, so above any one of them. */}
-      {library && (
+      {/* The library: shapes for every board, so above any one of them. And
+          the Recycle bin beside it, which is the workspace's too. */}
+      {(library || canOpenBin) && (
         <div className="mb-3 flex shrink-0 flex-col border-b border-sidebar-border pb-2">
-          <button
-            type="button"
-            onClick={() => {
-              closeDrawer();
-              library.open();
-            }}
-            aria-label={t('ps.lib.row', { count: library.count })}
-            className="flex h-[46px] w-full items-center gap-[13px] rounded-[10px] px-2.5 text-left text-[15.5px] text-sidebar-foreground/90 active:bg-sidebar-foreground/5 [&>svg]:size-[21px] [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground/55"
-            data-testid="drawer-library"
-          >
-            <LibraryBig aria-hidden="true" />
-            <span>{t('library.title')}</span>
-            <span className="ml-auto font-mono text-[11px] text-sidebar-foreground/40">
-              {library.count}
-            </span>
-          </button>
+          {library && (
+            <button
+              type="button"
+              onClick={() => {
+                closeDrawer();
+                library.open();
+              }}
+              aria-label={t('ps.lib.row', { count: library.count })}
+              className="flex h-[46px] w-full items-center gap-[13px] rounded-[10px] px-2.5 text-left text-[15.5px] text-sidebar-foreground/90 active:bg-sidebar-foreground/5 [&>svg]:size-[21px] [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground/55"
+              data-testid="drawer-library"
+            >
+              <LibraryBig aria-hidden="true" />
+              <span>{t('library.title')}</span>
+              <span className="ml-auto font-mono text-[11px] text-sidebar-foreground/40">
+                {library.count}
+              </span>
+            </button>
+          )}
+          {/* A sheet of its own, outside the drawer, which goes first so it
+              does not take the taps. */}
+          {canOpenBin && listedId && (
+            <button
+              type="button"
+              onPointerDown={() => prefetchDeletedBoards(listedId)}
+              onClick={() => {
+                closeDrawer();
+                state.openTrash(listedId);
+              }}
+              className="flex h-[46px] w-full items-center gap-[13px] rounded-[10px] px-2.5 text-left text-[15.5px] text-sidebar-foreground/90 active:bg-sidebar-foreground/5 [&>svg]:size-[21px] [&>svg]:shrink-0 [&>svg]:text-sidebar-foreground/55"
+              data-testid="drawer-recycle-bin"
+            >
+              <Trash2 aria-hidden="true" />
+              <span>{t('trash.title')}</span>
+            </button>
+          )}
         </div>
       )}
 
@@ -891,7 +926,7 @@ export function PhoneDrawer({
         onConfirm={confirmDelete}
         title={t('boards.deleteTitle', { title: pendingDelete?.title ?? t('boards.thisBoard') })}
         confirmLabel={t('boards.deleteConfirm')}
-        description={t('boards.deleteWarning')}
+        description={t('boards.deleteWarning', { days: BOARD_TRASH_DAYS })}
       />
     </div>
   );

@@ -8,7 +8,7 @@ export const metadata: Metadata = {
 };
 
 /** Move this whenever the text below changes: the page tells readers it did. */
-const LAST_UPDATED = '2026-11-10';
+const LAST_UPDATED = '2026-12-24';
 
 const privacyEmail = <a href={`mailto:${CONTACT.privacy}`}>{CONTACT.privacy}</a>;
 const supportEmail = <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>;
@@ -19,9 +19,11 @@ const supportEmail = <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>
  * provider's tokens are stored. Sessions keep the device and a location from
  * Cloudflare's headers; the audit log keeps the IP address and device.
  * Cleanup jobs remove failed sign-ins and reset requests after 24 hours and
- * email links after 7 days. Nothing yet removes deleted boards, guest rows or
- * the audit log, and there is no way to restore a deleted board — the
- * retention section says exactly that. Usage analytics goes to PostHog's EU
+ * email links after 7 days. A deleted board waits in the Recycle bin, where it
+ * can be restored for 30 days or deleted for good by hand
+ * (packages/db/src/access/board-trash.ts); nothing yet erases one on its own,
+ * and nothing removes guest rows or the audit log — the retention section says
+ * exactly that. Usage analytics goes to PostHog's EU
  * cloud only after a yes saved on the account: the editor sends a short list
  * of named events (apps/editor/src/analytics), with page addresses stripped,
  * keeps PostHog's id in local storage rather than a cookie, and deletes it on
@@ -260,8 +262,9 @@ const SECTIONS: LegalSection[] = [
             then delete them within 30 days, as our Terms of Service say.
           </li>
           <li>
-            <strong>Boards you delete:</strong> hidden from you straight away, but kept until your
-            account is closed.
+            <strong>Boards you delete:</strong> moved to the Recycle bin, where you can restore them
+            for 30 days or delete them for good straight away. A board nobody deletes for good is
+            kept until the account that owns it is closed.
           </li>
           <li>
             <strong>Guest names:</strong> kept with the board the guest joined. They aren’t deleted

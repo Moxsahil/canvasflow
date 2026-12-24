@@ -15,6 +15,7 @@ import { formatShortcut } from '../help/platform';
 import { useT } from '../i18n';
 import {
   ManageDialog,
+  RecycleBinDialog,
   RenameBoardDialog,
   WorkspaceSwitcher,
   type BoardSwitcherState,
@@ -22,6 +23,8 @@ import {
 import { type PreferencesState } from '../preferences';
 import type { ThemePreference } from '../theme';
 import type { SurfaceTheme } from '../ui/surface-palette';
+import { cn } from '@/lib/utils';
+import { BoardGlide, glideAreaClasses } from './BoardGlide';
 import { BoardList } from './BoardList';
 import { NavUser, type SidebarUser } from './NavUser';
 import { PhoneDrawer, type PhoneDrawerLibrary } from './PhoneDrawer';
@@ -164,8 +167,12 @@ export function AppSidebar({
               onScroll={(event) => {
                 lastScrollTop = event.currentTarget.scrollTop;
               }}
-              className="gap-0 [scrollbar-width:thin]"
+              className={cn('relative gap-0 [scrollbar-width:thin]', glideAreaClasses)}
             >
+              {/* One highlight for every row in here — the menu's and the
+                  boards' alike — so it glides from one to the next across the
+                  lists instead of snapping at each one's edge. */}
+              <BoardGlide as="div" />
               <SidebarNav
                 state={boardSwitcher}
                 actions={actions}
@@ -220,6 +227,9 @@ export function AppSidebar({
         onOpenBilling={onOpenBilling}
         onShowBoards={() => setOpenMobile(true)}
       />
+
+      {/* Opened from the foot of the list, and from the phone's drawer. */}
+      <RecycleBinDialog state={boardSwitcher} theme={surfaceTheme} />
     </>
   );
 }

@@ -1,4 +1,4 @@
-import { BoardGlide, glideRowClasses } from './BoardGlide';
+import { glideRowClasses } from './BoardGlide';
 import {
   useCallback,
   useEffect,
@@ -21,6 +21,7 @@ import {
   RotateCw,
   Trash2,
 } from 'lucide-react';
+import { BOARD_TRASH_DAYS } from '@canvasflow/types';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { menuDangerRowClasses } from '@/components/ui/menu-look';
@@ -220,8 +221,7 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
         )}
 
         {isOpen('recents') && (
-          <SidebarMenu className="relative">
-            <BoardGlide />
+          <SidebarMenu>
             {(entry === undefined || entry.status === 'loading') &&
               [0, 1, 2].map((key) => (
                 <SidebarMenuItem key={key}>
@@ -296,7 +296,7 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
         onConfirm={confirmDelete}
         title={t('boards.deleteTitle', { title: pendingDelete?.title ?? t('boards.thisBoard') })}
         confirmLabel={t('boards.deleteConfirm')}
-        description={t('boards.deleteWarning')}
+        description={t('boards.deleteWarning', { days: BOARD_TRASH_DAYS })}
       />
     </SidebarGroup>
   );
@@ -534,13 +534,7 @@ function PinnedList({
   };
 
   return (
-    <SidebarMenu
-      ref={listRef}
-      aria-label={t('boards.pinned')}
-      data-testid="sidebar-pinned-boards"
-      className="relative"
-    >
-      <BoardGlide />
+    <SidebarMenu ref={listRef} aria-label={t('boards.pinned')} data-testid="sidebar-pinned-boards">
       {order.map((id) => {
         const board = byId.get(id)!;
         const held = drag?.id === id;
@@ -563,6 +557,7 @@ function PinnedList({
             onContextMenu={(event) => {
               if (endPress.current) event.preventDefault();
             }}
+            data-dragging={held || undefined}
             className={cn(
               'select-none [-webkit-touch-callout:none]',
               held && 'z-10 rounded-md bg-sidebar-accent shadow-lg',
@@ -605,8 +600,7 @@ function SharedList({ state, query }: { state: BoardSwitcherState; query: string
       <SidebarGroupContent className="flex flex-col gap-1">
         <SidebarGroupLabel>{t('boards.sharedWithYou')}</SidebarGroupLabel>
 
-        <SidebarMenu data-testid="sidebar-shared-boards" className="relative">
-          <BoardGlide />
+        <SidebarMenu data-testid="sidebar-shared-boards">
           {boards === null &&
             [0, 1].map((key) => (
               <SidebarMenuItem key={key}>

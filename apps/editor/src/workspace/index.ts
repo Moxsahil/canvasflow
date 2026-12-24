@@ -1,5 +1,6 @@
 export { WorkspaceSwitcher } from './WorkspaceSwitcher';
 export { ManageDialog } from './ManageDialog';
+export { RecycleBinDialog } from './RecycleBinDialog';
 export { RenameBoardDialog } from './RenameBoardDialog';
 export {
   liveBoards,
