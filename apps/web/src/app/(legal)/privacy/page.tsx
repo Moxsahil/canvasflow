@@ -21,8 +21,9 @@ const supportEmail = <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>
  * Cleanup jobs remove failed sign-ins and reset requests after 24 hours and
  * email links after 7 days. A deleted board waits in the Recycle bin, where it
  * can be restored for 30 days or deleted for good by hand
- * (packages/db/src/access/board-trash.ts); nothing yet erases one on its own,
- * and nothing removes guest rows or the audit log — the retention section says
+ * (packages/db/src/access/board-trash.ts), and a daily job erases it, pictures
+ * and all, once its 30 days are up (.github/workflows/purge-deleted-boards.yml).
+ * Nothing yet removes guest rows or the audit log — the retention section says
  * exactly that. Usage analytics goes to PostHog's EU
  * cloud only after a yes saved on the account: the editor sends a short list
  * of named events (apps/editor/src/analytics), with page addresses stripped,
@@ -263,8 +264,8 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>Boards you delete:</strong> moved to the Recycle bin, where you can restore them
-            for 30 days or delete them for good straight away. A board nobody deletes for good is
-            kept until the account that owns it is closed.
+            for 30 days or delete them for good straight away. After 30 days, we delete them for
+            good, with their pictures.
           </li>
           <li>
             <strong>Guest names:</strong> kept with the board the guest joined. They aren’t deleted
