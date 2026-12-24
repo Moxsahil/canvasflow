@@ -60,7 +60,6 @@
   "boards.deleteWarning": "这会为所有能访问此白板的人删除它,并断开正在打开它的人的连接。此操作无法在这里撤销。",
   "boards.sharedWithYou": "与你共享",
   "boards.nothingShared": "目前没有与你共享的内容。",
-  "boards.sharedTooltip": "{{title}} — {{owner}},{{workspace}}",
   "access.canView": "可查看",
   "access.canEdit": "可编辑",
   "boards.saveFailed": "无法保存白板。",

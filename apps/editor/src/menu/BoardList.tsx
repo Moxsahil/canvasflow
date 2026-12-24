@@ -42,7 +42,6 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   SidebarMenuSkeleton,
-  useSidebar,
 } from '@/components/ui/sidebar';
 import type { SurfaceTheme } from '../ui/surface-palette';
 import { BOARD_COLORS } from '../workspace/board-colors';
@@ -58,10 +57,6 @@ import type { SharedBoard } from '../workspace/people-api';
 import type { BoardDetailsPatch } from '../workspace/workspace-api';
 
 const noteClasses = 'px-2 py-1.5 text-xs text-sidebar-foreground/60';
-
-/** A short rule between the rail's runs of icons, as wide as an icon. Rail only. */
-const railSeparatorClasses =
-  'hidden h-px w-5 shrink-0 self-center bg-sidebar-border group-data-[collapsible=icon]:block';
 
 /** How many boards a section lists before the rest wait behind View all. */
 export const SECTION_LIMIT = 20;
@@ -83,15 +78,10 @@ const viewingAll = new Set<SidebarSection>();
  * before a View all row; a search through them, in the field above, shows
  * every match. All of it scrolls with the rest of the sidebar, in one scroll.
  *
- * Collapsed to the icon rail, each board keeps its colour tag as its icon and
- * its name as a tooltip, so the rail still switches boards.
- *
  * A guest let in by share link has no workspace, and no list.
  */
 export function BoardList({ state, portalContainer, theme, query }: BoardListProps) {
   const t = useT();
-  const { state: sidebarState, isMobile } = useSidebar();
-  const collapsed = sidebarState === 'collapsed' && !isMobile;
   // The board a row's menu asked to delete, held here rather than in the row:
   // the row goes the moment the delete succeeds, and the dialog asking about it
   // has to outlive it long enough to close.
@@ -159,9 +149,8 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
   const shownCount = pinned.length + listed.length + archived.length;
   // A search reaches into the archive too, and shows what it found there.
   const archiveShown = archivedOpen || (needle !== '' && archived.length > 0);
-  // A search looks through everything, folded away or not. The rail has no
-  // heading to unfold a section from, so it shows them all.
-  const isOpen = (section: SidebarSection) => needle !== '' || collapsed || !folded.has(section);
+  // A search looks through everything, folded away or not.
+  const isOpen = (section: SidebarSection) => needle !== '' || !folded.has(section);
   const capped = (section: SidebarSection, run: BoardSummary[]) =>
     needle !== '' || allShown.has(section) ? run : run.slice(0, SECTION_LIMIT);
 
@@ -184,13 +173,8 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
   });
 
   return (
-    // No padding under the list in the rail: the rule after it keeps the
-    // same space on both sides as the rule after find does.
-    <SidebarGroup className="pt-0 group-data-[collapsible=icon]:pb-0">
+    <SidebarGroup className="pt-0">
       <SidebarGroupContent className="flex flex-col gap-1">
-        {/* Between the rows above and the boards, in the rail only. */}
-        <div aria-hidden="true" className={cn(railSeparatorClasses, 'mb-1')} />
-
         {pinned.length > 0 && (
           <>
             <SectionHeading
@@ -203,9 +187,8 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
               <>
                 <PinnedList
                   boards={capped('pinned', pinned)}
-                  // Dragged only in the full list: a search shows a part of it,
-                  // and the rail has no room to aim a drop.
-                  reorderable={!needle && !collapsed && renamingId === null}
+                  // Dragged only in the full list: a search shows a part of it.
+                  reorderable={!needle && renamingId === null}
                   onReorder={state.reorderPins}
                   rowProps={rowProps}
                 />
@@ -219,13 +202,12 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
                 </SidebarMenu>
               </>
             )}
-            <div aria-hidden="true" className={cn(railSeparatorClasses, 'my-1')} />
           </>
         )}
 
         {entry === undefined || entry.status === 'loading' ? (
           // Until the list answers this may turn out to be "Shared with you".
-          <div className="flex h-8 items-center px-2 group-data-[collapsible=icon]:hidden">
+          <div className="flex h-8 items-center px-2">
             <Skeleton className="h-[11px] w-20" />
           </div>
         ) : (
@@ -250,7 +232,6 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
             {entry?.status === 'error' && (
               <SidebarMenuItem>
                 <SidebarMenuButton
-                  tooltip={t('boards.loadFailed')}
                   onClick={() => state.browseWorkspace(workspaceId)}
                   className={menuDangerRowClasses}
                 >
@@ -261,14 +242,10 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
             )}
 
             {entry?.status === 'ready' && liveCount === 0 && !needle && (
-              <li className={`${noteClasses} group-data-[collapsible=icon]:hidden`}>
-                {t('boards.none')}
-              </li>
+              <li className={noteClasses}>{t('boards.none')}</li>
             )}
             {entry?.status === 'ready' && boards.length > 0 && needle && shownCount === 0 && (
-              <li className={`${noteClasses} group-data-[collapsible=icon]:hidden`}>
-                {t('boards.noMatch')}
-              </li>
+              <li className={noteClasses}>{t('boards.noMatch')}</li>
             )}
 
             {capped('recents', listed).map((board) => (
@@ -282,7 +259,7 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
             />
 
             {archived.length > 0 && (
-              <SidebarMenuItem className="group-data-[collapsible=icon]:hidden">
+              <SidebarMenuItem>
                 <SidebarMenuButton
                   aria-expanded={archiveShown}
                   onClick={() => setArchivedOpen(!archiveShown)}
@@ -301,13 +278,7 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
               </SidebarMenuItem>
             )}
             {archiveShown &&
-              archived.map((board) => (
-                <BoardRow
-                  key={board.id}
-                  {...rowProps(board)}
-                  className="group-data-[collapsible=icon]:hidden"
-                />
-              ))}
+              archived.map((board) => <BoardRow key={board.id} {...rowProps(board)} />)}
           </SidebarMenu>
         )}
       </SidebarGroupContent>
@@ -333,8 +304,7 @@ export function BoardList({ state, portalContainer, theme, query }: BoardListPro
 
 /**
  * A section's heading, which folds it away and back: the name, and a chevron
- * that points down while the section is open. Not in the rail, which shows
- * every section.
+ * that points down while the section is open.
  */
 function SectionHeading({
   label,
@@ -350,7 +320,7 @@ function SectionHeading({
   return (
     <SidebarGroupLabel
       asChild
-      className="w-fit cursor-pointer gap-1 hover:text-sidebar-foreground group-data-[collapsible=icon]:hidden [&>svg]:size-3.5"
+      className="w-fit cursor-pointer gap-1 hover:text-sidebar-foreground [&>svg]:size-3.5"
     >
       <button type="button" aria-expanded={open} onClick={onToggle} data-testid={testId}>
         <span>{label}</span>
@@ -385,7 +355,6 @@ function ViewAllRow({
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        tooltip={label}
         aria-expanded={expanded}
         onClick={onToggle}
         data-testid={testId}
@@ -632,12 +601,9 @@ function SharedList({ state, query }: { state: BoardSwitcherState; query: string
   );
 
   return (
-    <SidebarGroup className="pt-0 group-data-[collapsible=icon]:pb-0">
+    <SidebarGroup className="pt-0">
       <SidebarGroupContent className="flex flex-col gap-1">
-        <div aria-hidden="true" className={cn(railSeparatorClasses, 'mb-1')} />
-        <SidebarGroupLabel className="group-data-[collapsible=icon]:hidden">
-          {t('boards.sharedWithYou')}
-        </SidebarGroupLabel>
+        <SidebarGroupLabel>{t('boards.sharedWithYou')}</SidebarGroupLabel>
 
         <SidebarMenu data-testid="sidebar-shared-boards" className="relative">
           <BoardGlide />
@@ -647,15 +613,9 @@ function SharedList({ state, query }: { state: BoardSwitcherState; query: string
                 <SidebarMenuSkeleton showIcon />
               </SidebarMenuItem>
             ))}
-          {boards?.length === 0 && (
-            <li className={`${noteClasses} group-data-[collapsible=icon]:hidden`}>
-              {t('boards.nothingShared')}
-            </li>
-          )}
+          {boards?.length === 0 && <li className={noteClasses}>{t('boards.nothingShared')}</li>}
           {boards && boards.length > 0 && shown.length === 0 && (
-            <li className={`${noteClasses} group-data-[collapsible=icon]:hidden`}>
-              {t('boards.noMatch')}
-            </li>
+            <li className={noteClasses}>{t('boards.noMatch')}</li>
           )}
           {shown.map((board) => (
             <SharedRow
@@ -687,11 +647,6 @@ function SharedRow({
       <SidebarMenuButton
         isActive={current}
         aria-current={current ? 'page' : undefined}
-        tooltip={t('boards.sharedTooltip', {
-          title: board.title,
-          owner: board.ownerName,
-          workspace: board.workspaceName,
-        })}
         onClick={onOpen}
         data-testid={`sidebar-shared-board-${board.id}`}
         className={cn('h-auto py-1.5', glideRowClasses)}
@@ -785,7 +740,6 @@ function BoardRow({
       <SidebarMenuButton
         isActive={current}
         aria-current={current ? 'page' : undefined}
-        tooltip={board.title}
         onClick={(event) => {
           onOpen();
           // A double press renames the board where it stands, as the menu's
@@ -804,7 +758,7 @@ function BoardRow({
           archived && 'text-sidebar-foreground/60',
         )}
       >
-        {/* Sized as an icon, so the dot sits in the rail's icon column. */}
+        {/* Sized as an icon, so the dot lines up with the icons of the rows above. */}
         <span className={cn('grid size-4 shrink-0 place-items-center', archived && 'opacity-60')}>
           <ColorDot color={board.color} />
         </span>

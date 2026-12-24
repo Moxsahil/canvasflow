@@ -71,7 +71,7 @@ export function BoardGlide() {
       attributes: true,
       attributeFilter: ['data-active'],
     });
-    // The sidebar collapsing to its rail, or being dragged wider.
+    // The list changing width under the rows, as when its scroll bar comes.
     const resize = new ResizeObserver(place);
     resize.observe(list);
     place();

@@ -19,12 +19,7 @@ export const identityRowClasses = cn(
   'outline-hidden ring-sidebar-ring transition-colors focus-visible:ring-2',
   'hover:bg-sidebar-accent hover:text-sidebar-accent-foreground',
   'data-[state=open]:bg-sidebar-accent data-[state=open]:text-sidebar-accent-foreground',
-  // Collapsed: exactly the badge, in the same 8px-inset column as every icon.
-  'group-data-[collapsible=icon]:size-8! group-data-[collapsible=icon]:gap-0! group-data-[collapsible=icon]:p-0!',
 );
-
-/** Everything in an identity row except the badge, which the collapse hides. */
-export const identityDetailClasses = 'group-data-[collapsible=icon]:hidden';
 
 interface InitialBadgeProps {
   /** The name behind the badge, which its letters are taken from. */
@@ -38,7 +33,7 @@ interface InitialBadgeProps {
    * list, the photo in settings — and they abbreviate to two letters, one per
    * name, where a board takes just its first. They also sit on the quiet fill
    * the access list uses, rather than the accent a board is marked with: in a
-   * rail full of boards, the account at the foot is not another one of them.
+   * sidebar full of boards, the account at the foot is not another one of them.
    */
   person?: boolean;
   /** Drawn in place of the letters, for a badge with no name to take them from. */
@@ -55,7 +50,7 @@ interface InitialBadgeProps {
  */
 export function InitialBadge({ label, src, person = false, icon, className }: InitialBadgeProps) {
   // A photo that will not load falls back to the letters rather than leaving a
-  // broken image in the rail. Sign-in providers hand out a URL for accounts
+  // broken image in the sidebar. Sign-in providers hand out a URL for accounts
   // that never set a picture, and those are exactly the ones that fail.
   const [failed, setFailed] = useState(false);
 

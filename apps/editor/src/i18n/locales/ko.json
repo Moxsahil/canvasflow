@@ -60,7 +60,6 @@
   "boards.deleteWarning": "이 보드에 접근할 수 있는 모든 사람에게서 보드가 삭제되고, 보드를 열어 둔 사람은 연결이 끊겨요. 여기서는 되돌릴 수 없어요.",
   "boards.sharedWithYou": "나와 공유됨",
   "boards.nothingShared": "지금은 나와 공유된 항목이 없어요.",
-  "boards.sharedTooltip": "{{title}} — {{owner}}, {{workspace}}",
   "access.canView": "보기 가능",
   "access.canEdit": "편집 가능",
   "boards.saveFailed": "보드를 저장하지 못했어요.",

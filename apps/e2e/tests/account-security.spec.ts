@@ -11,6 +11,7 @@ import {
 } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
+import { openSidebar } from './support/sidebar';
 
 /**
  * Settings → Account & Security, end to end, through the real editor.
@@ -75,6 +76,7 @@ async function signedInDevice(browser: Browser): Promise<Page> {
 
 /** Settings → Account & Security, once its numbers have loaded. */
 async function openAccountPane(page: Page) {
+  await openSidebar(page);
   await page.getByTestId('menu-account').click();
   await page.getByTestId('menu-item-settings').click();
   await page.getByTestId('settings-tab-account').click();

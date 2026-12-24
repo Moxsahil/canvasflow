@@ -3,11 +3,7 @@ import { Check, ChevronsUpDown, Plus, Settings2, Users } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { Skeleton } from '@/components/ui/skeleton';
 import { useBoardName } from './useBoardName';
-import {
-  identityDetailClasses,
-  identityRowClasses,
-  InitialBadge,
-} from '@/components/ui/initial-badge';
+import { identityRowClasses, InitialBadge } from '@/components/ui/initial-badge';
 import { MenuBadge, MenuRowEnd, menuButtonRowClasses } from '@/components/ui/menu-look';
 import { SidebarMenuItem } from '@/components/ui/sidebar';
 import { Workspaces, WorkspaceContent, WorkspaceTrigger } from '@/components/ui/workspaces';
@@ -120,7 +116,7 @@ export function WorkspaceSwitcher({ state, portalContainer }: WorkspaceSwitcherP
       <SidebarMenuItem>
         <div className={cn(identityRowClasses, 'hover:bg-transparent')} aria-busy="true">
           <Skeleton aria-hidden="true" className="size-8 shrink-0 rounded-full" />
-          <span className={cn('grid min-w-0 flex-1 gap-[6px]', identityDetailClasses)}>
+          <span className="grid min-w-0 flex-1 gap-[6px]">
             <Skeleton className="h-[13px] w-24" />
             <Skeleton className="h-[11px] w-16" />
           </span>
@@ -154,7 +150,7 @@ export function WorkspaceSwitcher({ state, portalContainer }: WorkspaceSwitcherP
                 <InitialBadge label={listed.name} src={listed.logoUrl} className="rounded-full" />
               )}
               <Lines primary={listed.name} />
-              <ChevronsUpDown className={cn('ml-auto size-4 shrink-0', identityDetailClasses)} />
+              <ChevronsUpDown className="ml-auto size-4 shrink-0" />
             </>
           )}
         />
@@ -163,10 +159,10 @@ export function WorkspaceSwitcher({ state, portalContainer }: WorkspaceSwitcherP
           // Down from the header, inside the sidebar: the menu is about what
           // the sidebar lists, so it stays over the list it changes. As wide as
           // the header row, collapse button included — the sidebar's width
-          // less its padding, which follows the edge as it is dragged. The rail
-          // has no workspace row to open it from.
+          // less its padding, which follows the edge as it is dragged — and
+          // lined up with its right end, the button being at the left.
           side="bottom"
-          align="start"
+          align="end"
           sideOffset={4}
           className="max-w-none"
           style={{ width: `calc(${SIDEBAR_WIDTH_PX}px - 2rem)` }}
@@ -242,12 +238,10 @@ export function WorkspaceSwitcher({ state, portalContainer }: WorkspaceSwitcherP
   );
 }
 
-/** The two lines of an identity row, which the collapsed rail hides. */
+/** The two lines of an identity row, beside its badge. */
 function Lines({ primary, secondary }: { primary: string; secondary?: string }) {
   return (
-    <span
-      className={cn('grid min-w-0 flex-1 text-left text-sm leading-tight', identityDetailClasses)}
-    >
+    <span className="grid min-w-0 flex-1 text-left text-sm leading-tight">
       <span className="truncate font-medium">{primary}</span>
       {secondary && <span className="truncate text-xs opacity-70">{secondary}</span>}
     </span>

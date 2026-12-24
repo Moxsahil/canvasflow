@@ -11,6 +11,7 @@ import {
 } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
+import { openSidebar } from './support/sidebar';
 
 /**
  * The board at the editor's own address, which anyone can draw on without an
@@ -89,7 +90,8 @@ test('welcomes an empty board until something is put on it', async ({ page }) =>
   await expect(welcome).toBeVisible();
   await expect(welcome).toContainText('This board is kept in this browser only.');
   await expect(page.getByText('Export, share, open and more…')).toBeVisible();
-  await expect(page.getByText('Preferences, languages & shortcuts')).toBeVisible();
+  // The sidebar starts closed, and the account button this note points at with it.
+  await expect(page.getByText('Preferences, languages & shortcuts')).toBeHidden();
   await expect(page.getByText('Search, Ask AI & share live')).toBeVisible();
   await expect(page.getByText('Pick a tool to start drawing')).toBeVisible();
   await expect(page.getByTestId('panning-hint')).toBeVisible();
@@ -314,6 +316,7 @@ test.describe('signed in', () => {
     await expect(page.getByTestId('board-loading')).toHaveCount(0, { timeout: 15_000 });
 
     // Signed out, the address opens the local board again, straight away.
+    await openSidebar(page);
     await page.getByTestId('menu-account').click();
     await page.getByTestId('menu-item-signOut').click();
     await page.getByTestId('sign-out-confirm').click();
@@ -373,6 +376,7 @@ test.describe('signed in', () => {
   }) => {
     await signIn(page);
     const lastBoard = page.url().split('#')[0];
+    await openSidebar(page);
     await page.getByTestId('sidebar-new-board').click();
     await page.waitForURL(
       (url) => /\/boards\//.test(url.pathname) && url.href.split('#')[0] !== lastBoard,

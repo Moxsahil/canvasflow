@@ -60,7 +60,6 @@
   "boards.deleteWarning": "La lavagna viene eliminata per chiunque vi abbia accesso e chi la tiene aperta viene disconnesso. Non è possibile annullare da qui.",
   "boards.sharedWithYou": "Condivise con te",
   "boards.nothingShared": "Al momento non c’è nulla condiviso con te.",
-  "boards.sharedTooltip": "{{title}} — {{owner}}, {{workspace}}",
   "access.canView": "Può vedere",
   "access.canEdit": "Può modificare",
   "boards.saveFailed": "Impossibile salvare la lavagna.",

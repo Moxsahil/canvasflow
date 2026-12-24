@@ -13,6 +13,7 @@ import {
 } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
+import { openSidebar } from './support/sidebar';
 
 /**
  * Who is in a workspace, end to end: changing people between member and admin,
@@ -87,6 +88,7 @@ async function roleOf(who: Who) {
 async function openWorkspaceSettings(page: Page) {
   // Settings may still be open from the step before; the tab is all it needs.
   if (!(await page.getByTestId('settings-dialog').isVisible())) {
+    await openSidebar(page);
     await page.getByTestId('menu-account').click();
     await page.getByTestId('menu-item-settings').click();
   }

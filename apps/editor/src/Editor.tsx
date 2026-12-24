@@ -199,7 +199,7 @@ import { BucketEyedropper } from './tools/BucketEyedropper';
 import { isTypingTarget } from './tools/shortcuts';
 import { useCanvasResize } from './canvas/hooks/useCanvasResize';
 import { useEdgeScroll } from './canvas/hooks/useEdgeScroll';
-import { AppSidebar, readSidebarState } from './menu';
+import { AppSidebar, readSidebarState, SidebarCornerButton } from './menu';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { PhoneToolTray, Toolbar } from './toolbar/Toolbar';
 import { ToolLockButton } from './toolbar/ToolLockButton';
@@ -1254,7 +1254,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
   }, [accountHere]);
   // The account's own library, kept across boards. A guest has none.
   const library = useLibrary({ userId, token: authToken, isGuest: user?.isGuest ?? true });
-  // A phone's library is a sheet opened from the drawer, not a button up top.
+  // A phone's library is a sheet opened from the drawer, not the sidebar's row.
   const [phoneLibraryOpen, setPhoneLibraryOpen] = useState(false);
   // Diagrams generated from a description, counted against the month's
   // allowance. The panel is the one place they are asked for and placed from.
@@ -7853,10 +7853,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
           }
           libraryRow={
             libraryEnabled && !phone ? (
-              // The same panel as the button over the board, opened from the
-              // top of the sidebar beside it.
               <LibraryMenu
-                variant="sidebar"
                 library={library}
                 darkMode={resolvedTheme === 'dark'}
                 canAdd={selectedIds.length > 0}
@@ -8315,18 +8312,6 @@ export function Editor({ boardId, local = false }: EditorProps) {
               {/* Under the buttons, out of their row: the dock is laid out
                   the same with or without it. */}
               {showWelcome && !phone && <WelcomeTopHint />}
-              {!chromeHidden && libraryEnabled && !phone && (
-                <LibraryMenu
-                  library={library}
-                  darkMode={resolvedTheme === 'dark'}
-                  canAdd={selectedIds.length > 0}
-                  canPlace={!readOnly}
-                  onAdd={handleAddToLibrary}
-                  onPlace={placeLibraryItem}
-                  onNotify={showToast}
-                  container={editorRoot}
-                />
-              )}
               {!chromeHidden && !local && (
                 <CommentsMenu
                   threads={comments.threads}
@@ -8387,7 +8372,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 drawing stands — which steps down below it while both are up. */}
             {flowOn && (
               <FlowControls
-                belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
+                belowTopRow={phone}
                 onPlace={setFlowPlace}
                 // With the chrome away the button that stops it is too.
                 onStop={chromeHidden ? flow.exit : undefined}
@@ -8567,10 +8552,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
               </Suspense>
             )}
 
-            {/* Opens the sidebar on a phone, where it is a sheet that leaves no
-          rail behind to open it from. Wider, the sidebar's own button beside
-          the workspace does this, so the canvas corner stays clear. Gone
-          with the rest of the chrome once it is away. */}
+            {/* Opens the sidebar on a phone, where it is a sheet over the board.
+                Wider, the button left in the corner while the sidebar is
+                closed shows it on a rest and pins it on a click; while it is
+                open, its own button before the workspace puts it away. Both
+                go with the rest of the chrome once it is away. */}
             {!chromeHidden && (
               <SidebarTrigger
                 icon={phone ? <Menu aria-hidden="true" /> : undefined}
@@ -8579,6 +8565,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   phone ? 'cf-phone-menu-button' : 'top-4 left-4',
                 )}
               />
+            )}
+            {!chromeHidden && !phone && (
+              <SidebarCornerButton className="cf-sidebar-opener absolute top-4 left-4 z-(--zIndex-layerUI) max-md:hidden" />
             )}
 
             {/* The dock goes with the rest of the chrome. The tools themselves

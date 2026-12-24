@@ -1,4 +1,4 @@
-import { Fragment, useEffect, useRef, useState, type ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { Ellipsis, Plus, Search } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { menuDangerRowClasses } from '@/components/ui/menu-look';
@@ -18,7 +18,6 @@ import {
   SidebarMenuBadge,
   SidebarMenuButton,
   SidebarMenuItem,
-  useSidebar,
 } from '@/components/ui/sidebar';
 import { ariaKeyShortcut } from '../help/platform';
 import { useT } from '../i18n';
@@ -52,9 +51,7 @@ interface SidebarNavProps {
  * with the less used of those behind More.
  *
  * Rows rather than a card of icons, so each says what it does, and the board
- * lists start straight under them in the same scroll. Collapsed to the rail,
- * each row is its icon, named by a tooltip, and the search opens the sidebar
- * with its field ready to type in.
+ * lists start straight under them in the same scroll.
  */
 export function SidebarNav({
   state,
@@ -65,18 +62,6 @@ export function SidebarNav({
   library,
 }: SidebarNavProps) {
   const t = useT();
-  const { state: sidebarState, isMobile, setOpen } = useSidebar();
-  const collapsed = sidebarState === 'collapsed' && !isMobile;
-  const inputRef = useRef<HTMLInputElement>(null);
-  const [findRequested, setFindRequested] = useState(false);
-
-  // Focused once the sidebar has opened: the field is not on screen in the
-  // rail, and a hidden input cannot take focus.
-  useEffect(() => {
-    if (!findRequested || collapsed) return;
-    inputRef.current?.focus();
-    setFindRequested(false);
-  }, [findRequested, collapsed]);
 
   const workspaceId = state.listedId;
   // A guest let in by a link, and the board kept in this browser, list no boards.
@@ -88,13 +73,12 @@ export function SidebarNav({
     <SidebarGroup>
       <SidebarGroupContent className="flex flex-col gap-1">
         {listed && (
-          <div className="relative group-data-[collapsible=icon]:hidden">
+          <div className="relative">
             <Search
               aria-hidden="true"
               className="pointer-events-none absolute top-1/2 left-2 size-4 -translate-y-1/2 text-sidebar-foreground/50"
             />
             <input
-              ref={inputRef}
               type="search"
               value={query}
               onChange={(event) => onQueryChange(event.target.value)}
@@ -115,24 +99,9 @@ export function SidebarNav({
         )}
 
         <SidebarMenu>
-          {listed && (
-            <SidebarMenuItem className="hidden group-data-[collapsible=icon]:block">
-              <SidebarMenuButton
-                tooltip={t('boards.find')}
-                onClick={() => {
-                  setOpen(true);
-                  setFindRequested(true);
-                }}
-              >
-                <Search aria-hidden="true" />
-                <span>{t('boards.find')}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          )}
           {creates && (
             <SidebarMenuItem>
               <SidebarMenuButton
-                tooltip={t('boards.new')}
                 disabled={state.busy}
                 onClick={() => state.createBoard(workspaceId)}
                 data-testid="sidebar-new-board"
@@ -164,7 +133,6 @@ function ActionRow({ id, action }: { id: MenuItemId; action: MenuActions[MenuIte
   return (
     <SidebarMenuItem>
       <SidebarMenuButton
-        tooltip={t(labelKey)}
         disabled={!onSelect}
         onClick={onSelect ?? undefined}
         aria-keyshortcuts={onSelect && shortcut ? ariaKeyShortcut(shortcut) : undefined}
@@ -197,7 +165,7 @@ function MoreRow({
   return (
     <SidebarMenuItem>
       <InlineDropdownMenu>
-        <SidebarMenuButton asChild tooltip={t('common.more')}>
+        <SidebarMenuButton asChild>
           <InlineDropdownMenuTrigger
             aria-label={t('board.moreActions')}
             data-testid="menu-board-more"

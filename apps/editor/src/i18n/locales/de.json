@@ -60,7 +60,6 @@
   "boards.deleteWarning": "Das Board wird für alle gelöscht, die darauf zugreifen können, und wer es geöffnet hat, wird getrennt. Das lässt sich hier nicht rückgängig machen.",
   "boards.sharedWithYou": "Mit dir geteilt",
   "boards.nothingShared": "Gerade ist nichts mit dir geteilt.",
-  "boards.sharedTooltip": "{{title}} — {{owner}}, {{workspace}}",
   "access.canView": "Kann ansehen",
   "access.canEdit": "Kann bearbeiten",
   "boards.saveFailed": "Das Board konnte nicht gespeichert werden.",

@@ -4,6 +4,7 @@ import { eq, inArray } from 'drizzle-orm';
 import { auditLog, createClient, memberships, users, workspaces } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
+import { closeSidebar, openSidebar } from './support/sidebar';
 
 /**
  * Pen mode, end to end, through the real editor on an emulated touch screen.
@@ -445,11 +446,14 @@ test('a pen draws, fingers move the board, and a resting hand leaves it alone', 
     await page.getByTestId('exit-pen-mode').click();
     await expect(page.getByTestId('exit-pen-mode')).toHaveCount(0);
     // Set by the pen and the button alone: there is no row for it in Preferences.
+    await openSidebar(page);
     await page.getByTestId('menu-account').click();
     await page.getByTestId('menu-preferences').click();
     await expect(page.getByTestId('preference-snapToObjects')).toBeVisible();
     await expect(page.getByTestId('preference-penMode')).toHaveCount(0);
     await page.keyboard.press('Escape');
+    // The strokes below start where the open sidebar would be.
+    await closeSidebar(page);
 
     await pickTool('freehand');
     // In the clear band between the strokes above: lower down, the shape

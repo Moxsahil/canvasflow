@@ -20,6 +20,7 @@ import {
 } from '@/components/ui/sheet';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@/components/ui/tooltip';
+import { createSidebarPeek, type SidebarPeek } from './sidebar-peek';
 
 /**
  * How the sidebar opens and closes: off quickly, then a long soft settle — the
@@ -36,6 +37,21 @@ const SIDEBAR_WIDTH_MOBILE = '18rem';
 const SIDEBAR_WIDTH_ICON = '3rem';
 const SIDEBAR_KEYBOARD_SHORTCUT = 'b';
 
+/**
+ * A trigger in the sidebar whose menu or panel is open. While one is, the
+ * sidebar shown over the board stays: the menu hangs from it. Folding headings
+ * say whether they are open too, but open nothing, so they don't count.
+ */
+const OPEN_POPUP_TRIGGER = '[aria-haspopup][aria-expanded="true"]';
+
+/**
+ * Where the pointer was before its latest move. The button that shows the
+ * sidebar slides in under a pointer resting where the sidebar was just put
+ * away from — its own button is on the same spot — and that is not a reach
+ * for it: the pointer was already inside when it arrived.
+ */
+let lastPointer: { x: number; y: number } | null = null;
+
 type SidebarContextProps = {
   state: 'expanded' | 'collapsed';
   open: boolean;
@@ -44,6 +60,9 @@ type SidebarContextProps = {
   setOpenMobile: (open: boolean) => void;
   isMobile: boolean;
   toggleSidebar: () => void;
+  /** Closed, but shown over the board for now, while the pointer is on it. */
+  peeking: boolean;
+  peek: SidebarPeek;
 };
 
 const SidebarContext = React.createContext<SidebarContextProps | null>(null);
@@ -78,6 +97,17 @@ const SidebarProvider = React.forwardRef<
 ) {
   const isMobile = useIsMobile();
   const [openMobile, setOpenMobile] = React.useState(false);
+  const [peeking, setPeeking] = React.useState(false);
+  const [peek] = React.useState(() => createSidebarPeek(setPeeking));
+  React.useEffect(() => () => peek.dispose(), [peek]);
+
+  React.useEffect(() => {
+    const note = (event: PointerEvent) => {
+      lastPointer = { x: event.clientX, y: event.clientY };
+    };
+    window.addEventListener('pointermove', note, { passive: true });
+    return () => window.removeEventListener('pointermove', note);
+  }, []);
 
   // This is the internal state of the sidebar.
   // We use openProp and setOpenProp for control from outside the component.
@@ -86,6 +116,8 @@ const SidebarProvider = React.forwardRef<
   const setOpen = React.useCallback(
     (value: boolean | ((value: boolean) => boolean)) => {
       const openState = typeof value === 'function' ? value(open) : value;
+      // Pinned open, or closed outright: either way, no longer a peek.
+      peek.stop();
       if (setOpenProp) {
         setOpenProp(openState);
       } else {
@@ -95,7 +127,7 @@ const SidebarProvider = React.forwardRef<
       // This sets the cookie to keep the sidebar state.
       document.cookie = `${SIDEBAR_COOKIE_NAME}=${openState}; path=/; max-age=${SIDEBAR_COOKIE_MAX_AGE}`;
     },
-    [setOpenProp, open],
+    [setOpenProp, open, peek],
   );
 
   // Helper to toggle the sidebar.
@@ -129,8 +161,10 @@ const SidebarProvider = React.forwardRef<
       openMobile,
       setOpenMobile,
       toggleSidebar,
+      peeking,
+      peek,
     }),
-    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar],
+    [state, open, setOpen, isMobile, openMobile, setOpenMobile, toggleSidebar, peeking, peek],
   );
 
   return (
@@ -181,23 +215,60 @@ const Sidebar = React.forwardRef<
   ref,
 ) {
   const t = useT();
-  const { isMobile, state, openMobile, setOpenMobile } = useSidebar();
+  const { isMobile, state, openMobile, setOpenMobile, peeking, peek } = useSidebar();
   const reduceMotion = useReduceMotion();
 
   const innerRef = React.useRef<HTMLDivElement>(null);
+  const containerRef = React.useRef<HTMLDivElement>(null);
+
+  // Put away off the edge: out of the tab order and the accessibility tree,
+  // as well as out of sight, until it is shown again.
+  const away = collapsible === 'offcanvas' && state === 'collapsed' && !peeking;
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (container) container.inert = away;
+  }, [away]);
+
+  // Held out while a menu opened from it is open, wherever the pointer goes;
+  // once that closes, it goes too unless the pointer is back over it.
+  React.useEffect(() => {
+    const container = containerRef.current;
+    if (!peeking || !container) return;
+    let held = false;
+    const check = () => {
+      const next = container.querySelector(OPEN_POPUP_TRIGGER) !== null;
+      if (next === held) return;
+      held = next;
+      peek.hold(next, next ? undefined : container.matches(':hover'));
+    };
+    check();
+    const observer = new MutationObserver(check);
+    observer.observe(container, {
+      subtree: true,
+      attributes: true,
+      attributeFilter: ['aria-expanded'],
+    });
+    return () => observer.disconnect();
+  }, [peeking, peek]);
 
   // The panel's width eases between open and the rail, but what is in it
   // cannot: the open sidebar's rows and the rail's icons are laid out
   // differently, and the one swaps for the other the moment the state turns.
   // So the contents fade up as the width moves, and the swap reads as one
-  // motion instead of a jump. Skipped on the first render and for whoever
-  // asked for less motion.
+  // motion instead of a jump. Skipped on the first render, for whoever asked
+  // for less motion, and for a sidebar that slides away whole, which has
+  // nothing to swap.
   const previousState = React.useRef(state);
   React.useEffect(() => {
     if (previousState.current === state) return;
     previousState.current = state;
     const inner = innerRef.current;
-    if (!inner || reduceMotion || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) {
+    if (
+      !inner ||
+      collapsible !== 'icon' ||
+      reduceMotion ||
+      window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+    ) {
       return;
     }
     inner.animate?.([{ opacity: 0 }, { opacity: 1 }], {
@@ -206,7 +277,7 @@ const Sidebar = React.forwardRef<
       easing: 'cubic-bezier(0.22, 1, 0.36, 1)',
       fill: 'backwards',
     });
-  }, [state, reduceMotion]);
+  }, [state, reduceMotion, collapsible]);
 
   if (collapsible === 'none') {
     return (
@@ -256,7 +327,10 @@ const Sidebar = React.forwardRef<
       ref={ref}
       className="group peer hidden text-sidebar-foreground md:block"
       data-state={state}
-      data-collapsible={state === 'collapsed' ? collapsible : ''}
+      // Shown for a peek, it lies where it lies when open, but over the board:
+      // the gap beside it stays shut, so nothing on the board moves.
+      data-collapsible={state === 'collapsed' && !peeking ? collapsible : ''}
+      data-peeking={peeking ? 'true' : undefined}
       data-variant={variant}
       data-side={side}
       data-slot="sidebar"
@@ -267,7 +341,7 @@ const Sidebar = React.forwardRef<
         className={cn(
           'relative w-(--sidebar-width) bg-transparent transition-[width]',
           SIDEBAR_MOTION,
-          'group-data-[collapsible=offcanvas]:w-0',
+          'group-data-[collapsible=offcanvas]:w-0 group-data-[peeking=true]:w-0',
           'group-data-[side=right]:rotate-180',
           variant === 'floating' || variant === 'inset'
             ? 'group-data-[collapsible=icon]:w-[calc(var(--sidebar-width-icon)+(--spacing(4)))]'
@@ -275,9 +349,15 @@ const Sidebar = React.forwardRef<
         )}
       />
       <div
+        ref={containerRef}
         data-slot="sidebar-container"
+        aria-hidden={away || undefined}
+        onPointerEnter={peek.enter}
+        onPointerLeave={peek.leave}
         className={cn(
           'fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] md:flex',
+          // Over the board's own panels while it is shown over the board.
+          'group-data-[peeking=true]:z-20',
           SIDEBAR_MOTION,
           side === 'left'
             ? 'left-0 group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)]'
@@ -299,7 +379,7 @@ const Sidebar = React.forwardRef<
           ref={innerRef}
           data-sidebar="sidebar"
           data-slot="sidebar-inner"
-          className="flex h-full w-full flex-col bg-sidebar group-data-[variant=floating]:rounded-card group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border"
+          className="flex h-full w-full flex-col bg-sidebar group-data-[variant=floating]:rounded-card group-data-[variant=floating]:border group-data-[variant=floating]:border-sidebar-border group-data-[peeking=true]:shadow-[0_12px_32px_-8px_rgb(0_0_0/0.18),0_2px_6px_rgb(0_0_0/0.06)]"
         >
           {children}
         </div>
@@ -372,6 +452,75 @@ const SidebarTrigger = React.forwardRef<
     </Button>
   );
 });
+
+/**
+ * The button left on the board while the sidebar is closed, in its corner.
+ *
+ * Resting the pointer on it shows the sidebar over the board, and the sidebar
+ * goes again a moment after the pointer leaves both. A click pins it open
+ * beside the board, where it stays until it is closed from its own button.
+ * The sidebar's own button lands on this one's spot, so a click after the
+ * sidebar has come out still pins it.
+ *
+ * Nothing on a phone, or while the sidebar is open.
+ */
+const SidebarOpener = React.forwardRef<HTMLButtonElement, React.ComponentPropsWithoutRef<'button'>>(
+  function SidebarOpener(
+    { className, onClick, onPointerEnter, onPointerLeave, children, ...props },
+    ref,
+  ) {
+    const { state, isMobile, peeking, peek, toggleSidebar } = useSidebar();
+    if (isMobile || state === 'expanded') return null;
+
+    return (
+      <button
+        ref={ref}
+        type="button"
+        data-slot="sidebar-opener"
+        // The sidebar's own button stands over this one while it is out, and
+        // does the same: one of them in the tree at a time.
+        aria-hidden={peeking || undefined}
+        tabIndex={peeking ? -1 : undefined}
+        className={cn(
+          'flex size-9 items-center justify-center rounded-[10px] border border-(--default-border-color) bg-(--island-bg-color) text-(--icon-fill-color) transition-colors hover:bg-(--button-hover-bg) focus-visible:shadow-[0_0_0_2px_var(--focus-highlight-color)] focus-visible:outline-none',
+          className,
+        )}
+        onPointerEnter={(event) => {
+          onPointerEnter?.(event);
+          // A mouse rests; a finger or a pen taps, and the tap pins it instead.
+          if (event.pointerType !== 'mouse') return;
+          // Moved onto it, rather than it onto a resting pointer: the button
+          // slides into place as the sidebar goes, and can arrive under a
+          // pointer left on the sidebar's own button. That entry comes with
+          // no movement, or from a spot already inside, and shows nothing.
+          const before = lastPointer;
+          const rect = event.currentTarget.getBoundingClientRect();
+          const still = before?.x === event.clientX && before?.y === event.clientY;
+          // Half-open, as hit testing is: the right and bottom edges are the
+          // first pixels outside.
+          const wasInside =
+            before !== null &&
+            before.x >= rect.left &&
+            before.x < rect.right &&
+            before.y >= rect.top &&
+            before.y < rect.bottom;
+          if (!still && !wasInside) peek.show();
+        }}
+        onPointerLeave={(event) => {
+          onPointerLeave?.(event);
+          peek.leave();
+        }}
+        onClick={(event) => {
+          onClick?.(event);
+          toggleSidebar();
+        }}
+        {...props}
+      >
+        {children ?? <SidebarIcon open={false} />}
+      </button>
+    );
+  },
+);
 
 const SidebarInset = React.forwardRef<HTMLElement, React.ComponentPropsWithoutRef<'main'>>(
   function SidebarInset({ className, ...props }, ref) {
@@ -607,7 +756,7 @@ const SidebarMenuButton = React.forwardRef<
   ref,
 ) {
   const Comp = asChild ? Slot.Root : 'button';
-  const { isMobile, state } = useSidebar();
+  const { isMobile, state, peeking } = useSidebar();
 
   const button = (
     <Comp
@@ -637,7 +786,7 @@ const SidebarMenuButton = React.forwardRef<
       <TooltipContent
         side="right"
         align="center"
-        hidden={state !== 'collapsed' || isMobile}
+        hidden={state !== 'collapsed' || isMobile || peeking}
         {...tooltip}
       />
     </Tooltip>
@@ -815,6 +964,7 @@ export {
   SidebarMenuSub,
   SidebarMenuSubButton,
   SidebarMenuSubItem,
+  SidebarOpener,
   SidebarProvider,
   SidebarSeparator,
   SidebarTrigger,

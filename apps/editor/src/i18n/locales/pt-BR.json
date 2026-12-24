@@ -60,7 +60,6 @@
   "boards.deleteWarning": "Isso exclui o quadro para todos que têm acesso a ele e desconecta quem estiver com ele aberto. Não é possível desfazer isso aqui.",
   "boards.sharedWithYou": "Compartilhados com você",
   "boards.nothingShared": "Nada está compartilhado com você no momento.",
-  "boards.sharedTooltip": "{{title}} — {{owner}}, {{workspace}}",
   "access.canView": "Pode ver",
   "access.canEdit": "Pode editar",
   "boards.saveFailed": "Não foi possível salvar o quadro.",

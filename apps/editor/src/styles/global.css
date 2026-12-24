@@ -166,8 +166,7 @@ html[data-theme='dark'] #root {
 }
 
 /* The editor's sidebar scrolls its lists with the same thin bar, in its own
-   neutral palette. A base rule, so a list that hides its bar (the collapsed
-   rail's) still can. */
+   neutral palette. A base rule, so a list that hides its bar still can. */
 @layer base {
   [data-slot='sidebar'],
   [data-slot='sidebar'] * {
@@ -345,7 +344,8 @@ html[data-theme='dark'] #root {
    reachable from the palette, and they portal out to the editor root, so they
    go on working from behind a sidebar nobody can see. */
 .cf-editor[data-chrome-hidden] [data-slot='sidebar'],
-.cf-editor[data-diagrams-open] [data-slot='sidebar'] {
+.cf-editor[data-diagrams-open] [data-slot='sidebar'],
+.cf-editor[data-diagrams-open] .cf-sidebar-opener {
   display: none;
 }
 
