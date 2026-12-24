@@ -743,8 +743,6 @@
   "sync.unknown": "不明",
   "zoom.reset": "ズームをリセット",
   "search.close": "検索を閉じる",
-  "search.placeholder": "検索…",
-  "search.label": "検索",
   "sidebar.title": "サイドバー",
   "sidebar.mobileDescription": "モバイル用サイドバーを表示します。",
   "sidebar.toggle": "サイドバーを切り替え",

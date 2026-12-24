@@ -763,8 +763,6 @@
   "sync.unknown": "Unknown",
   "zoom.reset": "Reset zoom",
   "search.close": "Close search",
-  "search.placeholder": "Search…",
-  "search.label": "Search",
   "sidebar.title": "Sidebar",
   "sidebar.mobileDescription": "Displays the mobile sidebar.",
   "sidebar.toggle": "Toggle Sidebar",

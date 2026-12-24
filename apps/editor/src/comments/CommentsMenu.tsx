@@ -23,6 +23,7 @@ import {
 } from './comment-list';
 import type { CommentThread } from './comment-model';
 import { fullDateTime, relativeTime } from './comment-time';
+import { TOP_ACTION_BUTTON } from '../toolbar/top-actions';
 
 interface CommentsMenuProps {
   threads: readonly CommentThread[];
@@ -72,10 +73,10 @@ export function CommentsMenu({
     <Popover
       open={open}
       onOpenChange={(next) => {
-        // The list hangs from the end of the row this button stands in, not
-        // from the button: how far the row runs on past it is measured as the
-        // list opens, since the row's other buttons come and go.
-        const row = button.current?.parentElement;
+        // The list hangs from the end of the top-right row this button
+        // stands in, not from the button: how far the row runs on past it is
+        // measured as the list opens, since the row's other buttons come and go.
+        const row = button.current?.closest('.cf-top-right-dock');
         if (next && button.current && row) {
           setOverhang(
             row.getBoundingClientRect().right - button.current.getBoundingClientRect().right,
@@ -89,12 +90,10 @@ export function CommentsMenu({
           ref={button}
           type="button"
           aria-label={label}
-          title={t('comments.title')}
-          // The search button's build, which it stands beside.
-          className="relative flex size-9 items-center justify-center rounded-[10px] border border-(--default-border-color) bg-(--island-bg-color) text-(--icon-fill-color) transition-colors hover:bg-(--button-hover-bg) focus-visible:shadow-[0_0_0_2px_var(--focus-highlight-color)] focus-visible:outline-none data-[state=open]:bg-(--button-hover-bg)"
+          className={TOP_ACTION_BUTTON}
           data-testid="comments-button"
         >
-          <MessageSquare className="size-4" aria-hidden="true" />
+          <MessageSquare aria-hidden="true" />
           {waiting > 0 && (
             <span
               aria-hidden="true"

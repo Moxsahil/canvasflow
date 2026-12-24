@@ -756,8 +756,6 @@
   "sync.unknown": "Inconnu",
   "zoom.reset": "Réinitialiser le zoom",
   "search.close": "Fermer la recherche",
-  "search.placeholder": "Rechercher…",
-  "search.label": "Rechercher",
   "sidebar.title": "Barre latérale",
   "sidebar.mobileDescription": "Affiche la barre latérale sur mobile.",
   "sidebar.toggle": "Afficher ou masquer la barre latérale",

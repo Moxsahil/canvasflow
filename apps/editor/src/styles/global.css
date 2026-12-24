@@ -510,6 +510,13 @@ html:not([data-input='keyboard']) .cf-shapes-picker__item:focus-visible {
   height: 2.25rem;
 }
 
+/* The bar of comments, search, play and Ask AI fits the row's 36px too:
+   32px buttons, under the phone's 40px finger size, with a pixel round them. */
+.cf-editor[data-phone] .cf-top-actions {
+  --default-button-size: 2rem;
+  padding-block: 1px;
+}
+
 /* The faces fit the bar's 36px rather than stretching it to 40. */
 .cf-editor[data-phone] .cf-peer-stack {
   padding-block: 5px;
@@ -694,14 +701,12 @@ html:not([data-input='keyboard']) .cf-shapes-picker__item:focus-visible {
   color: var(--icon-fill-color);
 }
 
-/* Searching on a phone: the find bar takes the whole top row, and the rest
-   of the row steps aside until it closes. */
-.cf-editor[data-phone][data-searching] .cf-top-right-dock {
-  left: calc(0.5rem + env(safe-area-inset-left));
-}
-
-.cf-editor[data-phone][data-searching] .cf-top-right-dock > :not([data-find-bar]),
-.cf-editor[data-phone][data-searching] .cf-phone-menu-button {
+/* Searching where the top row has no room beside the find bar (a phone, a
+   narrow window): the bar comes down into the row, and the rest of the row
+   steps aside until it closes. */
+.cf-editor[data-searching] .cf-top-right-dock,
+.cf-editor[data-searching] .cf-sidebar-opener,
+.cf-editor[data-searching] .cf-phone-menu-button {
   display: none;
 }
 

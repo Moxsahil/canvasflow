@@ -15,8 +15,10 @@ import { cn } from '@/lib/utils';
 const ITEM_SPRING = { type: 'spring', stiffness: 300, damping: 24 } as const;
 /** The tooltip slides between items rather than reappearing at each one. */
 const TOOLTIP_SPRING = { type: 'spring', stiffness: 120, damping: 18 } as const;
-/** How far above the surface the tooltip floats. */
-const TOOLTIP_OFFSET = -54;
+/** How far above the surface the tooltip floats, for a dock along the bottom. */
+const TOOLTIP_ABOVE = -54;
+/** How far below the surface's top edge it floats, for a dock along the top. */
+const TOOLTIP_BELOW = 48;
 
 interface HoverTarget {
   key: string;
@@ -28,6 +30,12 @@ interface HoverTarget {
 interface GlassDockContextValue {
   hoveredKey: string | null;
   onEnter: (key: string, label: string, el: HTMLElement | null) => void;
+  /**
+   * How far a hovered item rises, in pixels: up towards the tooltip in the
+   * bottom dock, not at all in a bar along the top, where a button sinking
+   * under the pointer reads as a jolt.
+   */
+  lift: number;
 }
 
 const GlassDockContext = createContext<GlassDockContextValue | null>(null);
@@ -42,6 +50,11 @@ interface GlassDockProps {
   children: ReactNode;
   'aria-label': string;
   className?: string;
+  /**
+   * Where the tooltip floats: above for the dock along the bottom edge, below
+   * for a bar along the top, where above would be off the screen.
+   */
+  tooltipSide?: 'above' | 'below';
 }
 
 /**
@@ -53,7 +66,16 @@ interface GlassDockProps {
  * controls inside it — the tools are a radio group whose choice has to persist
  * after the pointer leaves, which hover state cannot express.
  */
-export function GlassDock({ children, 'aria-label': ariaLabel, className }: GlassDockProps) {
+export function GlassDock({
+  children,
+  'aria-label': ariaLabel,
+  className,
+  tooltipSide = 'above',
+}: GlassDockProps) {
+  const below = tooltipSide === 'below';
+  const offset = below ? TOOLTIP_BELOW : TOOLTIP_ABOVE;
+  // Where it rises from, and sinks back to: from inside the bar, on its way out.
+  const tucked = below ? offset - 16 : 8;
   const surfaceRef = useRef<HTMLDivElement>(null);
   const lastTargetRef = useRef<HoverTarget | null>(null);
   const [target, setTarget] = useState<HoverTarget | null>(null);
@@ -73,7 +95,15 @@ export function GlassDock({ children, 'aria-label': ariaLabel, className }: Glas
     const center = itemBox.left - surfaceBox.left + itemBox.width / 2;
 
     const previous = lastTargetRef.current;
-    if (previous?.key === key) return;
+    if (previous?.key === key) {
+      // The same item, renamed while the pointer rests on it: a button that
+      // plays turns into one that stops, and its name follows at once.
+      if (previous.label !== label) {
+        lastTargetRef.current = { ...previous, label };
+        setTarget(lastTargetRef.current);
+      }
+      return;
+    }
 
     // Tracked in a ref alongside the state: deriving the slide direction needs
     // the previous centre, and reading it from a setState updater would run
@@ -97,8 +127,8 @@ export function GlassDock({ children, 'aria-label': ariaLabel, className }: Glas
   }, [clear]);
 
   const context = useMemo<GlassDockContextValue>(
-    () => ({ hoveredKey: target?.key ?? null, onEnter }),
-    [target?.key, onEnter],
+    () => ({ hoveredKey: target?.key ?? null, onEnter, lift: below ? 0 : -3 }),
+    [target?.key, onEnter, below],
   );
 
   return (
@@ -130,9 +160,9 @@ export function GlassDock({ children, 'aria-label': ariaLabel, className }: Glas
         <AnimatePresence>
           {target && (
             <motion.div
-              initial={{ opacity: 0, scale: 0.92, y: 8, x: target.center }}
-              animate={{ opacity: 1, scale: 1, y: TOOLTIP_OFFSET, x: target.center }}
-              exit={{ opacity: 0, scale: 0.92, y: 8 }}
+              initial={{ opacity: 0, scale: 0.92, y: tucked, x: target.center }}
+              animate={{ opacity: 1, scale: 1, y: offset, x: target.center }}
+              exit={{ opacity: 0, scale: 0.92, y: tucked }}
               transition={TOOLTIP_SPRING}
               className="pointer-events-none absolute left-0 top-0 z-30"
             >
@@ -180,11 +210,16 @@ interface GlassDockItemProps {
  * so the tools keep their radio semantics and undo/redo stay real buttons.
  */
 export function GlassDockItem({ id, label, children }: GlassDockItemProps) {
-  const { hoveredKey, onEnter } = useGlassDock();
+  const { hoveredKey, onEnter, lift } = useGlassDock();
   const ref = useRef<HTMLDivElement>(null);
   const hovered = hoveredKey === id;
 
   const show = useCallback(() => onEnter(id, label, ref.current), [id, label, onEnter]);
+
+  // A name that changes while its tooltip is up follows into the tooltip.
+  useEffect(() => {
+    if (hovered) show();
+  }, [hovered, show]);
 
   return (
     <motion.div
@@ -202,7 +237,7 @@ export function GlassDockItem({ id, label, children }: GlassDockItemProps) {
       onFocus={() => {
         if (document.documentElement.dataset.input === 'keyboard') show();
       }}
-      animate={{ scale: hovered ? 1.1 : 1, y: hovered ? -3 : 0 }}
+      animate={{ scale: hovered ? 1.1 : 1, y: hovered ? lift : 0 }}
       whileTap={{ scale: 0.95 }}
       transition={ITEM_SPRING}
       className="relative flex items-center justify-center"
