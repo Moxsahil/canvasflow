@@ -1,28 +1,114 @@
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { expect, test, type Page } from '@playwright/test';
+import { eq, inArray, like } from 'drizzle-orm';
+import {
+  auditLog,
+  boards,
+  createClient,
+  memberships,
+  signInFailures,
+  users,
+  workspaces,
+} from '@canvasflow/db';
+import { TERMS_VERSION } from '@canvasflow/types';
 import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
 import { openSidebar } from './support/sidebar';
 
 /**
- * Recycle bin, end to end, as the signed-in account: a deleted board can
- * be taken back from the toast — even the open one, from the board the editor
- * moved on to — or restored from the Recycle bin window, and a board
- * there can be deleted for good.
+ * Recycle bin, end to end: a deleted board can be taken back from the toast —
+ * even the open one, from the board the editor moved on to — or restored from
+ * the Recycle bin window, and a board there can be deleted for good.
  *
- * Every board here is made for the run and named for it, so nothing else on
- * the account is touched.
+ * Needs the local web app, editor, gateway and sync-server running. One
+ * throwaway account on Resend's test inbox, signed in afresh for each test and
+ * removed afterwards, so nothing here leans on the shared session — which the
+ * sign-out test ends.
  *
- *   pnpm --filter @canvasflow/e2e test:e2e --project=chromium recycle-bin
+ *   pnpm --filter @canvasflow/e2e test:e2e --project=bin
  */
+
+try {
+  process.loadEnvFile(new URL('../../../.env', import.meta.url));
+} catch {
+  // Already in the environment, or not available; the check below says which.
+}
+
+const RUN = randomUUID().slice(0, 8);
+const PREFIX = 'delivered+e2e-bin-';
+const EMAIL = `${PREFIX}${RUN}@resend.dev`;
+const PASSWORD = 'E2e!Recycle-bin1';
+
+const db = process.env.DATABASE_URL ? createClient(process.env.DATABASE_URL) : null;
 
 test.describe.configure({ mode: 'serial', timeout: 120_000 });
 
-const RUN = randomUUID().slice(0, 6);
-const made: string[] = [];
+test.skip(!db, 'DATABASE_URL is not set');
+test.skip(process.env.NODE_ENV === 'production', 'refusing to run against production');
 
+async function cleanUp() {
+  if (!db) return;
+  const people = await db
+    .select({ id: users.id, email: users.email })
+    .from(users)
+    .where(like(users.email, `${PREFIX}%`));
+  const found = people.map((person) => person.id);
+  if (found.length > 0) {
+    const owned = await db
+      .select({ workspaceId: memberships.workspaceId })
+      .from(memberships)
+      .where(inArray(memberships.userId, found));
+    // Boards name their owner without a cascade, so they go first; the bin's
+    // with them.
+    await db.delete(boards).where(inArray(boards.ownerId, found));
+    if (owned.length > 0) {
+      await db.delete(workspaces).where(
+        inArray(
+          workspaces.id,
+          owned.map((row) => row.workspaceId),
+        ),
+      );
+    }
+    await db.delete(auditLog).where(inArray(auditLog.actorId, found));
+    await db.delete(users).where(inArray(users.id, found));
+  }
+  for (const { email } of [{ email: EMAIL }, ...people]) {
+    const digest = createHash('sha256').update(email).digest('hex');
+    await db.delete(signInFailures).where(eq(signInFailures.emailHash, digest));
+  }
+}
+
+test.beforeAll(async () => {
+  test.setTimeout(120_000);
+  await cleanUp();
+  const response = await fetch(`${GATEWAY}/auth/signup`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Origin: WEB },
+    body: JSON.stringify({
+      email: EMAIL,
+      password: PASSWORD,
+      name: 'Bin Tester',
+      termsVersion: TERMS_VERSION,
+    }),
+  });
+  expect(response.status, 'signup through the gateway').toBe(201);
+  // Confirmed, so the "Confirm your email" notice does not sit where the
+  // toast stands.
+  await db!.update(users).set({ emailVerifiedAt: new Date() }).where(eq(users.email, EMAIL));
+});
+
+test.afterAll(async () => {
+  test.setTimeout(120_000);
+  await cleanUp();
+});
+
+/** Signed in through the login form, on a board of the account's, the sidebar pinned. */
 async function openBoard(page: Page) {
-  await page.goto(`${WEB}/open`);
-  await page.waitForURL(urlOn(EDITOR, /\/boards\//), { timeout: 30_000 });
+  await page.goto(`${WEB}/login`);
+  await page.waitForLoadState('networkidle');
+  await page.getByLabel('Email', { exact: true }).fill(EMAIL);
+  await page.getByLabel('Password', { exact: true }).fill(PASSWORD);
+  await page.getByRole('button', { name: /^sign in$/i }).click();
+  await page.waitForURL(urlOn(EDITOR, /\/boards\//), { timeout: 45_000 });
   await expect(page.locator('canvas').first()).toBeVisible({ timeout: 20_000 });
   await openSidebar(page);
 }
@@ -44,9 +130,7 @@ async function makeBoard(page: Page, workspaceId: string, title: string): Promis
     data: { title },
   });
   expect(reply.status()).toBe(201);
-  const id = ((await reply.json()) as { data: { id: string } }).data.id;
-  made.push(id);
-  return id;
+  return ((await reply.json()) as { data: { id: string } }).data.id;
 }
 
 /** Delete a board from its row in the sidebar, through the warning, as a person would. */
@@ -62,18 +146,6 @@ async function deleteFromSidebar(page: Page, boardId: string) {
   await warning.getByRole('button', { name: 'Delete board' }).click();
   await expect(warning).toBeHidden();
 }
-
-test.afterAll(async ({ browser }) => {
-  // Out of the Recycle bin for good where storage is there to empty; where it
-  // is not, the throwaway database goes with the run.
-  const page = await browser.newPage();
-  await page.goto(`${WEB}/open`);
-  for (const id of made) {
-    await page.request.delete(`${GATEWAY}/boards/${id}`, { headers: { Origin: EDITOR } });
-    await page.request.delete(`${GATEWAY}/boards/${id}/forever`, { headers: { Origin: EDITOR } });
-  }
-  await page.close();
-});
 
 test('a deleted board comes back from the toast, even the open one', async ({ page }) => {
   await openBoard(page);
