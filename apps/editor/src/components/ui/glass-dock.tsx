@@ -55,6 +55,12 @@ interface GlassDockProps {
    * for a bar along the top, where above would be off the screen.
    */
   tooltipSide?: 'above' | 'below';
+  /**
+   * Whether a hovered item rises towards its tooltip as it grows. The editing
+   * dock's do; a bar whose buttons should only grow in place, as the one at
+   * the top right does, turns it off.
+   */
+  lift?: boolean;
 }
 
 /**
@@ -71,6 +77,7 @@ export function GlassDock({
   'aria-label': ariaLabel,
   className,
   tooltipSide = 'above',
+  lift = true,
 }: GlassDockProps) {
   const below = tooltipSide === 'below';
   const offset = below ? TOOLTIP_BELOW : TOOLTIP_ABOVE;
@@ -127,8 +134,8 @@ export function GlassDock({
   }, [clear]);
 
   const context = useMemo<GlassDockContextValue>(
-    () => ({ hoveredKey: target?.key ?? null, onEnter, lift: below ? 0 : -3 }),
-    [target?.key, onEnter, below],
+    () => ({ hoveredKey: target?.key ?? null, onEnter, lift: below || !lift ? 0 : -3 }),
+    [target?.key, onEnter, below, lift],
   );
 
   return (

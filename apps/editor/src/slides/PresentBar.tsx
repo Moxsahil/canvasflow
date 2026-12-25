@@ -1,0 +1,131 @@
+import { useEffect, useRef, useState } from 'react';
+import { ArrowLeft, ArrowRight, Maximize, Minimize } from 'lucide-react';
+import { cn } from '@/lib/utils';
+import { GlassDock, GlassDockItem, GlassDockSeparator } from '@/components/ui/glass-dock';
+import { MenuGlide } from '@/components/ui/menu-look';
+import { useT } from '../i18n';
+import { TOP_ACTION_BUTTON } from '../toolbar/top-actions';
+import type { Presentation } from './usePresentation';
+
+/** How long the bar stays once the pointer has stopped moving. */
+const IDLE_MS = 2600;
+
+/**
+ * The bar along the bottom while the slides are presented: back, where you
+ * are in the deck, forward, full screen, and the way out. It gets out of the
+ * slide's way when the pointer rests, and comes back as soon as it moves or a
+ * key is pressed.
+ */
+export function PresentBar({ presentation }: { presentation: Presentation }) {
+  const t = useT();
+  const bar = useRef<HTMLDivElement>(null);
+  const [idle, setIdle] = useState(false);
+
+  useEffect(() => {
+    let timer = 0;
+    const wake = () => {
+      setIdle(false);
+      window.clearTimeout(timer);
+      timer = window.setTimeout(() => {
+        const el = bar.current;
+        // Not while the pointer is on it or a key has moved into it.
+        if (el && (el.matches(':hover') || el.contains(document.activeElement))) wake();
+        else setIdle(true);
+      }, IDLE_MS);
+    };
+    wake();
+    window.addEventListener('pointermove', wake);
+    window.addEventListener('pointerdown', wake);
+    window.addEventListener('keydown', wake);
+    return () => {
+      window.clearTimeout(timer);
+      window.removeEventListener('pointermove', wake);
+      window.removeEventListener('pointerdown', wake);
+      window.removeEventListener('keydown', wake);
+    };
+  }, []);
+
+  const { index, count, fullscreen } = presentation;
+  const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled;
+  const first = index <= 0;
+  const last = index >= count - 1;
+
+  return (
+    <div
+      ref={bar}
+      data-testid="present-bar"
+      data-idle={idle ? '' : undefined}
+      className={cn(
+        'absolute bottom-2 left-1/2 z-(--zIndex-layerUI) -translate-x-1/2 transition-opacity duration-200 motion-reduce:transition-none',
+        idle && 'pointer-events-none opacity-0',
+      )}
+    >
+      <GlassDock
+        aria-label={t('present.controls')}
+        // Grown in place on hover, without rising, as in the bar at the top right.
+        lift={false}
+        className="text-neutral-950 dark:text-neutral-50"
+      >
+        <MenuGlide follow="pointer" />
+        <GlassDockItem id="previous" label={t('present.previous')}>
+          <button
+            type="button"
+            className={cn(TOP_ACTION_BUTTON, 'disabled:opacity-35')}
+            onClick={presentation.previous}
+            disabled={first}
+            aria-label={t('present.previous')}
+            data-testid="present-previous"
+          >
+            <ArrowLeft aria-hidden="true" />
+          </button>
+        </GlassDockItem>
+        <span
+          className="min-w-20 px-1.5 text-center text-xs font-medium whitespace-nowrap tabular-nums"
+          aria-live="polite"
+          data-testid="present-counter"
+        >
+          {t('present.counter', { number: index + 1, count })}
+        </span>
+        <GlassDockItem id="next" label={t('present.next')}>
+          <button
+            type="button"
+            className={cn(TOP_ACTION_BUTTON, 'disabled:opacity-35')}
+            onClick={presentation.next}
+            disabled={last}
+            aria-label={t('present.next')}
+            data-testid="present-next"
+          >
+            <ArrowRight aria-hidden="true" />
+          </button>
+        </GlassDockItem>
+        <GlassDockSeparator />
+        {/* Only where the page can take the whole screen: not on an iPhone. */}
+        {canFullscreen && (
+          <GlassDockItem
+            id="fullscreen"
+            label={fullscreen ? t('present.exitFullscreen') : t('present.fullscreen')}
+          >
+            <button
+              type="button"
+              className={TOP_ACTION_BUTTON}
+              onClick={presentation.toggleFullscreen}
+              aria-label={fullscreen ? t('present.exitFullscreen') : t('present.fullscreen')}
+            >
+              {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
+            </button>
+          </GlassDockItem>
+        )}
+        <GlassDockItem id="end" label={`${t('present.end')} · Esc`}>
+          <button
+            type="button"
+            className="relative flex h-(--default-button-size) items-center rounded-(--border-radius-md) px-2.5 text-xs font-medium whitespace-nowrap text-red-600 outline-none focus-visible:shadow-[0_0_0_2px_var(--focus-highlight-color)] dark:text-red-400"
+            onClick={presentation.end}
+            data-testid="present-end"
+          >
+            {t('present.end')}
+          </button>
+        </GlassDockItem>
+      </GlassDock>
+    </div>
+  );
+}

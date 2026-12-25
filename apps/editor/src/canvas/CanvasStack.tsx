@@ -30,6 +30,8 @@ interface CanvasStackProps {
   dragPreview?: DragPreview;
   pendingErasureIds?: ReadonlySet<string>;
   editingFrameIds?: ReadonlySet<string>;
+  /** Slides being presented: frames drawn with neither border nor name. */
+  bareFrames?: boolean;
   /** The arrow or shape whose words are open for typing: an arrow breaks for the caret. */
   editingLabelId?: string;
   /** The topic whose words are open in the text overlay. */
@@ -144,6 +146,7 @@ export function CanvasStack({
   dragPreview,
   pendingErasureIds,
   editingFrameIds,
+  bareFrames,
   editingLabelId,
   editingTopicId,
   editingNoteId,
@@ -220,6 +223,7 @@ export function CanvasStack({
     imageRevision,
     fontRevision,
     darkMode,
+    bareFrames,
   });
   useNewElementRender(newElementCanvasRef, {
     width,

@@ -17,6 +17,7 @@ const editing: CommandContext = {
   canCopyAsPng: true,
   canCopyAsText: true,
   canCopyAsMermaid: true,
+  slideCount: 2,
   canShareLinks: true,
   hasAccount: true,
   canBindText: true,

@@ -115,6 +115,8 @@ export interface SceneShapeContext {
    * sample. Only the layer for shapes in progress sets it.
    */
   readonly inProgress?: boolean;
+  /** Frames drawn as slides are presented: no border, no name. */
+  readonly bareFrames?: boolean;
 }
 
 /**
@@ -256,6 +258,7 @@ export function drawSceneShape(
       drawFrameBody(ctx, painted, {
         zoom: context.zoom ?? 1,
         highlight: context.editingFrameIds?.has(painted.id),
+        bare: context.bareFrames,
       });
       break;
     case 'topic':

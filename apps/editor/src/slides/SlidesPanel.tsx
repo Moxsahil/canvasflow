@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { Plus, Presentation, X } from 'lucide-react';
+import { Play, Plus, Presentation, X } from 'lucide-react';
 import {
   frameBounds,
   frameLabel,
@@ -41,6 +41,8 @@ export interface SlidesPanelProps {
   onRename: (id: string, name: string) => void;
   /** Move `id` to position `to` in the order without it, counted from 0. */
   onMove: (id: string, to: number) => void;
+  /** Present the slides, from the first. */
+  onStart: () => void;
   onClose: () => void;
 }
 
@@ -64,6 +66,7 @@ export function SlidesPanel({
   onAdd,
   onRename,
   onMove,
+  onStart,
   onClose,
 }: SlidesPanelProps) {
   const t = useT();
@@ -332,6 +335,19 @@ export function SlidesPanel({
             );
           })}
         </ol>
+      )}
+      {slides.length > 0 && (
+        <div className="shrink-0 border-t border-neutral-300 p-2 dark:border-neutral-700">
+          <button
+            type="button"
+            onClick={onStart}
+            data-testid="slides-start"
+            className="flex h-9 w-full items-center justify-center gap-2 rounded-md bg-(--color-primary) text-xs font-semibold text-white outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-highlight-color)"
+          >
+            <Play className="size-3.5 fill-current" aria-hidden="true" />
+            {t('present.start')}
+          </button>
+        </div>
       )}
     </aside>
   );

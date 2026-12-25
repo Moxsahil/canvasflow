@@ -2,9 +2,10 @@ import { expect, test, type Page } from '@playwright/test';
 import { EDITOR } from './support/urls';
 
 /**
- * The slides panel, end to end, on the board kept in the browser: slides
- * added with Alt+A, renamed, put in another order by keyboard and by drag,
- * the order kept across a reload and taken back by an undo.
+ * Slides, end to end, on the board kept in the browser: added with Alt+A,
+ * renamed, put in another order by keyboard and by drag, the order kept
+ * across a reload and taken back by an undo; then presented a screen at a
+ * time and left again.
  *
  * Needs only the editor running; nothing here signs in.
  *
@@ -86,4 +87,43 @@ test('shows how to make a slide on a board with none', async ({ page }) => {
   await button.click();
   await expect(panel(page)).toBeHidden();
   await expect(button).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('presents the slides a screen at a time, and comes back to the last one shown', async ({
+  page,
+}) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  await page.mouse.click(700, 650);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Alt+a');
+  await expect.poll(() => names(page)).toEqual(['Slide 1', 'Slide 2']);
+
+  await page.getByTestId('slides-start').click();
+  const counter = page.getByTestId('present-counter');
+  await expect(counter).toHaveText('Slide 1 / 2');
+  // The chrome is away and everything but the slide is dark.
+  await expect(page.getByTestId('present-mask')).toBeVisible();
+  await expect(page.getByTestId('slides-button')).toBeHidden();
+  await expect(panel(page)).toBeHidden();
+  await expect(page.getByTestId('present-previous')).toBeDisabled();
+
+  await page.keyboard.press('ArrowRight');
+  await expect(counter).toHaveText('Slide 2 / 2');
+  await expect(page.getByTestId('present-next')).toBeDisabled();
+  // Past the last slide there is nowhere to go.
+  await page.keyboard.press('Space');
+  await expect(counter).toHaveText('Slide 2 / 2');
+  await page.getByTestId('present-previous').click();
+  await expect(counter).toHaveText('Slide 1 / 2');
+  await page.keyboard.press('End');
+  await expect(counter).toHaveText('Slide 2 / 2');
+
+  // Escape ends it, back in the editor on the slide that was showing.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('present-bar')).toBeHidden();
+  await expect(page.getByTestId('present-mask')).toBeHidden();
+  await expect(panel(page).getByRole('button', { name: 'Slide 2: Slide 2' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
 });

@@ -96,6 +96,7 @@ export type CommandId =
   | 'toggleDiagrams'
   | 'toggleSlides'
   | 'addSlide'
+  | 'startPresentation'
   | 'playFlow'
   | 'undo'
   | 'redo'
@@ -173,6 +174,8 @@ export interface CommandContext {
   canCopyAsText: boolean;
   /** Among what Copy as would copy, a box or an arrow tied at both ends. */
   canCopyAsMermaid: boolean;
+  /** How many slides the board has, to present. */
+  slideCount: number;
   /**
    * Runs this board's sharing — its owner, or whoever runs its workspace. The
    * links to the board are theirs to hand out; nobody else is offered them.
@@ -372,6 +375,14 @@ export const COMMANDS: readonly CommandMeta[] = [
     icon: Presentation,
     category: 'View',
     keywords: ['presentation', 'deck', 'slideshow', 'frames', 'present', 'order'],
+  },
+  {
+    id: 'startPresentation',
+    labelKey: 'commands.startPresentation',
+    icon: Play,
+    category: 'View',
+    keywords: ['present', 'slideshow', 'slides', 'deck', 'fullscreen', 'presentation mode'],
+    available: (context) => context.slideCount > 0,
   },
   {
     id: 'addSlide',
