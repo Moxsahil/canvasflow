@@ -117,6 +117,7 @@ export function renderStaticScene(
     backgroundColor,
     images,
     darkMode,
+    bareFrames,
   } = opts;
 
   // Hidden shapes are never painted, whoever is asking: the live board and
@@ -203,6 +204,7 @@ export function renderStaticScene(
       editingLabelId,
       editingTopicId,
       editingNoteId,
+      bareFrames,
     });
 
     if (chain.length > 0) ctx.restore();
@@ -216,7 +218,7 @@ export function renderStaticScene(
   // to the board, so anything drawn near the top of a frame would otherwise
   // paint over the name of the frame holding it.
   for (const frame of frames.values()) {
-    if (editingFrameIds?.has(frame.id)) continue;
+    if (bareFrames || editingFrameIds?.has(frame.id)) continue;
     if (view && !inView(frame, view)) continue;
     drawFrameLabel(ctx, frame, zoom, darkMode ?? false);
   }

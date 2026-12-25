@@ -28,6 +28,8 @@ interface UseStaticRenderOptions {
   imageRevision?: number;
   /** Goes up when a font arrives, so words drawn in its stand-in are drawn again. */
   fontRevision?: number;
+  /** Slides being presented: frames drawn with neither border nor name. */
+  bareFrames?: boolean;
   /**
    * Which board these shapes are being painted on. Required, not optional with
    * a safe-looking default, because every layer that paints a shape has to be
@@ -98,6 +100,7 @@ export function useStaticRender(
     imageRevision,
     fontRevision,
     darkMode,
+    bareFrames,
   } = options;
 
   const painted = useRef<Painted | null>(null);
@@ -118,6 +121,7 @@ export function useStaticRender(
       imageRevision,
       fontRevision,
       darkMode,
+      bareFrames,
     ];
     const scene = {
       width,
@@ -130,6 +134,7 @@ export function useStaticRender(
       editingNoteId,
       images,
       darkMode,
+      bareFrames,
       cull: true,
     };
 
@@ -206,5 +211,6 @@ export function useStaticRender(
     imageRevision,
     fontRevision,
     darkMode,
+    bareFrames,
   ]);
 }

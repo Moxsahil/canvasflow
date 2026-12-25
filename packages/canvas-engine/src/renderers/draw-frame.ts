@@ -42,6 +42,12 @@ export interface FrameBodyOptions {
    * what makes it obvious which frame the open field belongs to.
    */
   readonly highlight?: boolean;
+  /**
+   * Leave the border out: a frame shown as a slide, where the edge of the
+   * screen is the frame's edge and a drawn line round it would only frame the
+   * frame. Its fill, the slide's background, is still painted.
+   */
+  readonly bare?: boolean;
 }
 
 export function drawFrameBody(
@@ -53,6 +59,7 @@ export function drawFrameBody(
     ctx.fillStyle = frame.fillColor;
     ctx.fillRect(frame.x, frame.y, frame.width, frame.height);
   }
+  if (options.bare) return;
 
   const width = FRAME_BORDER_WIDTH / options.zoom;
 

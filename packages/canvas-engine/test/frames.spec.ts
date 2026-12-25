@@ -631,6 +631,34 @@ describe('frame rendering', () => {
     expect(borderColour()).not.toBe(borderColour(new Set(['f1'])));
   });
 
+  it('draws a frame shown as a slide with neither border nor name, but its fill', () => {
+    const f = frame({ x: 40, y: 40, width: 100, height: 60, name: 'Intro', fillColor: '#ff0000' });
+
+    function paint(bareFrames: boolean) {
+      const canvas = new OffscreenCanvas(300, 200);
+      const ctx = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D;
+      renderStaticScene(ctx, canvas, { width: 300, height: 200, shapes: [f], bareFrames });
+      const alpha = (x: number, y: number, w: number, h: number) => {
+        const data = ctx.getImageData(x, y, w, h).data;
+        let painted = 0;
+        for (let i = 3; i < data.length; i += 4) if (data[i]! > 0) painted++;
+        return painted;
+      };
+      const [r] = ctx.getImageData(90, 70, 1, 1).data;
+      return {
+        // The band above the top edge, where only the name is drawn.
+        label: alpha(40, f.y - 18, 100, 17),
+        // Just outside the left edge, where only the border's outer half lands.
+        border: alpha(38, 50, 2, 20),
+        fillRed: r,
+      };
+    }
+
+    expect(paint(false).label).toBeGreaterThan(0);
+    expect(paint(false).border).toBeGreaterThan(0);
+    expect(paint(true)).toEqual({ label: 0, border: 0, fillRed: 255 });
+  });
+
   it('names the frame in an export', () => {
     expect(renderSceneToSvgString([frame({ name: 'Handoff' })])).toContain('>Handoff</text>');
   });

@@ -467,7 +467,15 @@ import {
 import { ConfirmDialog } from './ui';
 import { rich, t as translate, useI18n, useT } from './i18n';
 import { CornerMark } from './ui/CornerMark';
-import { newSlideRect, slideCamera, SlidesButton, SlidesPanel } from './slides';
+import {
+  newSlideRect,
+  PresentBar,
+  PresentMask,
+  slideCamera,
+  SlidesButton,
+  SlidesPanel,
+  usePresentation,
+} from './slides';
 import { NoticeDialog, type Notice } from './ui/NoticeDialog';
 import { BoardLoading } from './ui/BoardLoading';
 import { Toast, useToast } from './ui/Toast';
@@ -1555,14 +1563,16 @@ export function Editor({ boardId, local = false }: EditorProps) {
    * that leaving it is a matter of the flag going back down.
    */
   const viewMode = preferences.values.viewMode;
-  const readOnly = accessRevoked || (user?.readOnly ?? true) || viewMode;
+  /** The slides being presented: the board shown a slide at a time, untouchable. */
+  const [presenting, setPresenting] = useState(false);
+  const readOnly = accessRevoked || (user?.readOnly ?? true) || viewMode || presenting;
   /**
    * Both of the modes that put the chrome away, leaving the canvas and the one
    * button that brings it back. Focus mode keeps editing — by shortcut, since
    * the toolbar goes with everything else; view mode is the same screen with
    * `readOnly` on top and the hand as its only tool.
    */
-  const chromeHidden = preferences.values.focusMode || viewMode;
+  const chromeHidden = preferences.values.focusMode || viewMode || presenting;
 
   useEffect(() => {
     doc.setReadOnly(readOnly);
@@ -6251,6 +6261,49 @@ export function Editor({ boardId, local = false }: EditorProps) {
     onCameraChange: setCamera,
   });
 
+  // Where the board stands now, for coming back from the slides once full
+  // screen has gone and the board has its own size again.
+  const boardSizeRef = useRef({ width, height });
+  boardSizeRef.current = { width, height };
+  const slidesCoverRef = useRef(slidesCover);
+  slidesCoverRef.current = slidesCover;
+  const slidesOpenRef = useRef(slidesOpen);
+  slidesOpenRef.current = slidesOpen;
+
+  const presentation = usePresentation({
+    on: presenting,
+    setOn: setPresenting,
+    slides,
+    board: { width, height },
+    getCamera: () => actorRef.getSnapshot().context.camera,
+    setCamera,
+    laser,
+    reduceMotion:
+      reduceMotion || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
+    onStart: () => {
+      // The board to itself: nothing open, nothing selected, nobody followed.
+      if (flowOn) exitFlow();
+      search.closeSearch();
+      setDiagramsOpen(false);
+      follow.stop();
+      actorRef.send({ type: 'DESELECT' });
+    },
+    onEnd: (last) => {
+      if (!last) return;
+      // Back to editing on the slide that was showing, beside the panel if
+      // it is open.
+      setPickedSlideId(last.id);
+      glideCamera(
+        slideCamera(
+          frameBounds(last),
+          boardSizeRef.current,
+          slidesOpenRef.current ? slidesCoverRef.current : NO_INSET,
+        ),
+      );
+    },
+  });
+  const startPresentation = useCallback(() => presentation.start(0), [presentation]);
+
   const handleUndo = useCallback(() => {
     const undoing = doc.peekUndoItem();
     doc.undo();
@@ -7720,7 +7773,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
       resetOpen ||
       pendingReplace !== null ||
       notice !== null ||
-      accessRevoked,
+      accessRevoked ||
+      // The slides have the keys while they are presented.
+      presenting,
     // The notice that asks for the paste keystroke has to be able to get it.
     pasteWhileDisabled: isPasteNotice(notice),
   });
@@ -7746,6 +7801,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       toggleDiagrams,
       toggleSlides,
       addSlide,
+      startPresentation,
       playFlow: flow.enter,
       undo: handleUndo,
       redo: handleRedo,
@@ -7803,6 +7859,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       canCopyAsPng,
       canCopyAsText,
       canCopyAsMermaid,
+      slideCount: slides.length,
       canShareLinks: runsSharing,
       hasAccount: !local,
       canBindText,
@@ -8172,6 +8229,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   dragPreview={dragPreview}
                   pendingErasureIds={pendingErasureIds}
                   editingFrameIds={editingFrameIds}
+                  bareFrames={presenting}
                   editingLabelId={editingArrow?.id ?? editingContainer?.id}
                   editingTopicId={editingTopic?.id}
                   editingNoteId={editingNote?.id}
@@ -8190,32 +8248,65 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   camera={camera}
                   getCamera={getLiveCamera}
                   isSpacePressed={isSpacePressed}
-                  onPointerDown={flowOn ? flow.pointerDown : handlePointerDown}
-                  onPointerMove={flowOn ? flow.pointerMove : handlePointerMove}
-                  onPointerUp={flowOn ? flow.pointerUp : handlePointerLift}
-                  longPressMenu={!flowOn && activeTool === 'select'}
-                  toolCursor={
-                    flowOn
-                      ? flow.dragging
-                        ? 'grabbing'
-                        : flow.hovered
-                          ? 'pointer'
-                          : 'grab'
-                      : activeTool === 'bucket'
-                        ? bucketCursorValue(pourColor, resolvedTheme === 'dark')
-                        : activeTool === 'select'
-                          ? (selectCursor ?? undefined)
-                          : undefined
+                  onPointerDown={
+                    presenting
+                      ? presentation.pointerDown
+                      : flowOn
+                        ? flow.pointerDown
+                        : handlePointerDown
                   }
-                  onPointerAbandon={flowOn ? flow.pointerCancel : handlePointerAbandon}
-                  onPointerCancel={flowOn ? flow.pointerCancel : handlePointerCancel}
-                  onContextPress={flowOn ? undefined : handleContextPress}
-                  onDoubleClick={flowOn ? ignorePress : handleDoubleClick}
-                  onWheelZoom={handleWheelZoom}
-                  onWheelPan={handleWheelPan}
+                  onPointerMove={
+                    presenting
+                      ? presentation.pointerMove
+                      : flowOn
+                        ? flow.pointerMove
+                        : handlePointerMove
+                  }
+                  onPointerUp={
+                    presenting
+                      ? presentation.pointerUp
+                      : flowOn
+                        ? flow.pointerUp
+                        : handlePointerLift
+                  }
+                  longPressMenu={!presenting && !flowOn && activeTool === 'select'}
+                  toolCursor={
+                    presenting
+                      ? 'default'
+                      : flowOn
+                        ? flow.dragging
+                          ? 'grabbing'
+                          : flow.hovered
+                            ? 'pointer'
+                            : 'grab'
+                        : activeTool === 'bucket'
+                          ? bucketCursorValue(pourColor, resolvedTheme === 'dark')
+                          : activeTool === 'select'
+                            ? (selectCursor ?? undefined)
+                            : undefined
+                  }
+                  onPointerAbandon={
+                    presenting
+                      ? presentation.pointerCancel
+                      : flowOn
+                        ? flow.pointerCancel
+                        : handlePointerAbandon
+                  }
+                  onPointerCancel={
+                    presenting
+                      ? presentation.pointerCancel
+                      : flowOn
+                        ? flow.pointerCancel
+                        : handlePointerCancel
+                  }
+                  onContextPress={presenting || flowOn ? undefined : handleContextPress}
+                  onDoubleClick={presenting || flowOn ? ignorePress : handleDoubleClick}
+                  // The slide stays put while it is presented: no wheel, no pinch.
+                  onWheelZoom={presenting ? ignorePress : handleWheelZoom}
+                  onWheelPan={presenting ? ignorePress : handleWheelPan}
                   isPanning={isPanning}
                   backgroundColor={canvasBackgroundFor(presenceTheme)}
-                  showGrid={preferences.values.showGrid}
+                  showGrid={preferences.values.showGrid && !presenting}
                   searchHighlights={search.highlights}
                   snapGuides={snapGuides}
                   bindingHint={bindingHint}
@@ -8227,7 +8318,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   onPointerHover={flowOn ? handleFlowHover : handlePointerHover}
                   penMode={preferences.values.penMode}
                   onPenDetected={handlePenDetected}
-                  touchNavigation={touchNavigation}
+                  touchNavigation={presenting ? undefined : touchNavigation}
                   overEmbed={!flowOn && embedClickTool && hoveredEmbedId !== null}
                 />
                 {pipetteOpen && (
@@ -8342,7 +8433,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 before the laser and the cursors so both pass over the pins.
                 Still up with the chrome away — a comment is part of what is
                 on the board, not part of the frame around it. */}
-            {preferences.values.showComments && (
+            {preferences.values.showComments && !presenting && (
               <CommentsLayer
                 threads={comments.threads}
                 unread={unreadThreads}
@@ -8370,6 +8461,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
           same reason the cursors are, and painted by its own frame loop so a
           fading trail never re-renders the scene. */}
             <LaserLayer trails={laser} camera={camera} width={width} height={height} />
+
+            {/* Presenting: everything but the slide dark, and the bar that
+                moves through the deck. */}
+            {presentation.hole && <PresentMask hole={presentation.hole} camera={camera} />}
+            {presenting && <PresentBar presentation={presentation} />}
 
             {/* The flow, over the board and under the cursors, while one plays. */}
             {flowOn && (
@@ -8407,13 +8503,15 @@ export function Editor({ boardId, local = false }: EditorProps) {
             {/* Collaborator cursors. A sibling of CanvasStack, never inside it —
           .canvas-stack carries the dark-mode inversion filter, which would
           flip every peer colour. */}
-            <CursorLayer
-              peersRef={peersRef}
-              subscribe={subscribe}
-              camera={camera}
-              screen={screen}
-              theme={presenceTheme}
-            />
+            {!presenting && (
+              <CursorLayer
+                peersRef={peersRef}
+                subscribe={subscribe}
+                camera={camera}
+                screen={screen}
+                theme={presenceTheme}
+              />
+            )}
 
             {followedPeer && (
               <FollowingChip
@@ -8477,6 +8575,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onAdd={addSlide}
                 onRename={renameSlide}
                 onMove={moveSlide}
+                onStart={startPresentation}
                 onClose={closeSlides}
               />
             )}
@@ -8540,7 +8639,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 </GlassDock>
               )}
               {chromeHidden ? (
-                <ExitModeButton mode={viewMode ? 'view' : 'focus'} onExit={exitMode} />
+                !presenting && (
+                  <ExitModeButton mode={viewMode ? 'view' : 'focus'} onExit={exitMode} />
+                )
               ) : (
                 <>
                   {local && <LocalAccountButton signedIn={signedIn} />}
