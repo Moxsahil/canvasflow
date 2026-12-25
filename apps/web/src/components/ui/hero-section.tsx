@@ -189,19 +189,19 @@ const features = [
     name: 'AI diagrams',
     description: 'Describe it in a sentence, get a diagram',
     icon: TextCursorInput,
-    href: '/#features',
+    href: '/features/ai-diagrams',
   },
   {
     name: 'Live collaboration',
     description: 'Draw together and follow each other',
     icon: Users,
-    href: '/#performance',
+    href: '/features/live-collaboration',
   },
   {
     name: 'Comments',
     description: 'Talk it through right on the board',
     icon: MessageSquare,
-    href: '/#features',
+    href: '/features/comments',
   },
 ];
 const moreFeatures = [
@@ -209,13 +209,13 @@ const moreFeatures = [
     name: 'Mind maps',
     description: 'Branches that lay themselves out',
     icon: Network,
-    href: '/#features',
+    href: '/features/mind-maps',
   },
   {
     name: 'Sticky notes',
     description: 'Brainstorm, then vote with likes',
     icon: StickyNote,
-    href: '/#features',
+    href: '/features/sticky-notes',
   },
   {
     name: 'Frames',
@@ -239,7 +239,7 @@ const moreFeatures = [
     name: 'Pencil support',
     description: 'Write and sketch on an iPad',
     icon: PenTool,
-    href: '/#features',
+    href: '/features/pencil',
   },
 ];
 const solutions = [
@@ -454,7 +454,7 @@ function HeroHeader() {
                 </div>
                 <div className="changelog">
                   <h2>Changelog</h2>
-                  <a href="/#features">Mind maps with AI</a>
+                  <a href="/features/mind-maps">Mind maps with AI</a>
                   <p>
                     Describe a topic and CanvasFlow drafts the map, then grows any branch you pick.
                   </p>
