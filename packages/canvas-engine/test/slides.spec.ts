@@ -3,6 +3,8 @@ import { shapeToYMap, yMapToShape } from '../src/document/yjs-shape.js';
 import {
   newSlideIndex,
   readSlideIndex,
+  readSlideNotes,
+  SLIDE_NOTES_MAX,
   slideMoveUpdates,
   slidesInOrder,
   type SlideIndexUpdate,
@@ -133,5 +135,53 @@ describe('the stored key', () => {
     expect(kept).toMatchObject({ kind: 'frame', name: 'Intro', slideIndex: 'a1' });
     const dropped = sanitizeShape({ ...frame('b'), slideIndex: '<b>' }, genId);
     expect(dropped && 'slideIndex' in dropped).toBe(false);
+  });
+});
+
+describe('speaker notes', () => {
+  it('survive the trip through the document, and are absent when never written', () => {
+    const doc = new Y.Doc();
+    const list = doc.getArray<Y.Map<unknown>>('shapes');
+    const noted = createFrame({
+      id: 'a',
+      x: 0,
+      y: 0,
+      width: 160,
+      height: 90,
+      notes: 'Say hi.\nThen the plan.',
+    });
+    list.push([shapeToYMap(noted), shapeToYMap(frame('b'))]);
+    const [a, b] = [yMapToShape(list.get(0)), yMapToShape(list.get(1))];
+    expect(a).toMatchObject({ kind: 'frame', notes: 'Say hi.\nThen the plan.' });
+    expect(b && 'notes' in b).toBe(false);
+    expect(list.get(1).has('notes')).toBe(false);
+  });
+
+  it('read as none once cleared, as an edit stores them', () => {
+    const doc = new Y.Doc();
+    const list = doc.getArray<Y.Map<unknown>>('shapes');
+    list.push([
+      shapeToYMap(createFrame({ id: 'a', x: 0, y: 0, width: 160, height: 90, notes: 'x' })),
+    ]);
+    list.get(0).set('notes', '');
+    const a = yMapToShape(list.get(0));
+    expect(a && 'notes' in a).toBe(false);
+  });
+
+  it('are text, not blank, and no longer than the limit', () => {
+    expect(readSlideNotes('Pause here.')).toBe('Pause here.');
+    expect(readSlideNotes('   \n ')).toBeUndefined();
+    expect(readSlideNotes(42)).toBeUndefined();
+    expect(readSlideNotes({ toString: () => 'sneaky' })).toBeUndefined();
+    expect(readSlideNotes('n'.repeat(SLIDE_NOTES_MAX + 5))).toHaveLength(SLIDE_NOTES_MAX);
+  });
+
+  it('come through a file with the slide', () => {
+    let next = 0;
+    const genId = () => `id${next++}`;
+    const kept = sanitizeShape({ ...frame('a', 'a1'), notes: 'Open with the demo.' }, genId);
+    expect(kept).toMatchObject({ kind: 'frame', notes: 'Open with the demo.' });
+    const dropped = sanitizeShape({ ...frame('b'), notes: ['not', 'text'] }, genId);
+    expect(dropped && 'notes' in dropped).toBe(false);
   });
 });

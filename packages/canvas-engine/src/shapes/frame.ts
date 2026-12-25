@@ -30,6 +30,7 @@ export function createFrame(
     height: number;
     name?: string;
     slideIndex?: string;
+    notes?: string;
   },
 ): FrameShape {
   return {
@@ -41,6 +42,7 @@ export function createFrame(
     height: input.height,
     name: input.name ?? '',
     ...(input.slideIndex !== undefined && { slideIndex: input.slideIndex }),
+    ...(input.notes !== undefined && { notes: input.notes }),
     // Crisp by default, where every other shape is sketchy. A frame is
     // scaffolding rather than part of the drawing, and hand-drawn jitter on a
     // container reads as something someone meant, competing with the work

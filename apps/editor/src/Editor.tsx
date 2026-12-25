@@ -486,6 +486,9 @@ import {
   usePresentation,
   usePresenter,
   PresenterPrompt,
+  PresentNotes,
+  PresenterView,
+  presenterViewWidth,
   type SlidesTab,
 } from './slides';
 import { NoticeDialog, type Notice } from './ui/NoticeDialog';
@@ -6173,6 +6176,20 @@ export function Editor({ boardId, local = false }: EditorProps) {
   );
 
   /**
+   * A slide's speaker notes, written or cleared. Like its place in the order,
+   * they aren't part of the frame's drawing, so a locked slide takes them too.
+   */
+  const setSlideNotes = useCallback(
+    (id: string, notes: string) => {
+      if (readOnly) return;
+      doc.breakUndoGroup();
+      doc.updateShapes([{ id, patch: { notes } }], { allowLocked: new Set([id]) });
+      doc.breakUndoGroup();
+    },
+    [readOnly, doc],
+  );
+
+  /**
    * Move a slide. Its order isn't an edit of the frame's drawing, so a locked
    * slide moves as freely as any other.
    */
@@ -6395,6 +6412,12 @@ export function Editor({ boardId, local = false }: EditorProps) {
   const watchedName = useRef(presenterName);
   if (watched) watchedName.current = presenterName;
   const presentStartedAt = useRef(0);
+  // The presenter view: next, the notes and the time, down the right-hand
+  // side beside the slide, which moves over to make room. The presenter's
+  // own, so not while watching someone else's, and not on a phone.
+  const [presenterViewOn, setPresenterViewOn] = useState(false);
+  const viewShown = presenterViewOn && presenting && watchingSince === null && !phone;
+  const viewWidth = presenterViewWidth(width);
 
   const presentation = usePresentation({
     on: presenting,
@@ -6402,7 +6425,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     setOn: setPresenting,
     slides,
     shapes: shownShapes,
-    board: { width, height },
+    board: { width: viewShown ? width - viewWidth : width, height },
     getCamera: () => actorRef.getSnapshot().context.camera,
     setCamera,
     laser,
@@ -6410,6 +6433,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       reduceMotion || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
     onStart: () => {
       presentStartedAt.current = Date.now();
+      setPresenterViewOn(false);
       // The board to itself: nothing open, nothing selected, nobody followed.
       if (flowOn) exitFlow();
       search.closeSearch();
@@ -6437,6 +6461,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
     },
   });
   const startPresentation = useCallback(() => presentation.start(0), [presentation]);
+
+  const togglePresenterView = useCallback(() => setPresenterViewOn((on) => !on), []);
 
   const joinPresentation = useCallback(() => {
     if (!presenter) return;
@@ -8639,7 +8665,35 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 moves through the deck. */}
             {presentation.hole && <PresentMask hole={presentation.hole} camera={camera} />}
             {presenting && (
-              <PresentBar presentation={presentation} watching={watched ? presenterName : null} />
+              <PresentBar
+                presentation={presentation}
+                watching={watched ? presenterName : null}
+                onPresenterView={phone ? undefined : togglePresenterView}
+                viewOpen={viewShown}
+                inset={viewShown ? viewWidth : 0}
+              />
+            )}
+            {/* The speaker notes, for whoever is presenting, on their own
+                screen; in the presenter view instead, while that is up. */}
+            {presenting && watchingSince === null && !viewShown && presentation.notesShown && (
+              <PresentNotes
+                notes={presentation.slide?.notes}
+                dark={resolvedTheme === 'dark'}
+                onClose={presentation.toggleNotes}
+              />
+            )}
+            {viewShown && (
+              <PresenterView
+                presentation={presentation}
+                slides={slides}
+                shapes={shownShapes}
+                images={boardPictures.cache}
+                dark={resolvedTheme === 'dark'}
+                background={canvasBackgroundFor(resolvedTheme === 'dark' ? 'dark' : 'light')}
+                startedAt={presentStartedAt.current}
+                width={viewWidth}
+                onClose={togglePresenterView}
+              />
             )}
             {presenter && !presenting && (
               <PresenterPrompt
@@ -8753,13 +8807,13 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 dark={resolvedTheme === 'dark'}
                 background={canvasBackgroundFor(resolvedTheme === 'dark' ? 'dark' : 'light')}
                 activeId={activeSlideId}
-                width={phone ? null : slidesWidth}
                 canEdit={!readOnly}
                 lockedIds={lockedIds}
                 onGo={goToSlide}
                 onAdd={addSlide}
                 onRename={renameSlide}
                 onMove={moveSlide}
+                onNotes={setSlideNotes}
                 onStart={startPresentation}
                 onClose={closeSlides}
                 tab={slidesTab}

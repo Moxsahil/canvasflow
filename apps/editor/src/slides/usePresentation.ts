@@ -23,6 +23,31 @@ export function presentCamera(slide: Rect, board: { width: number; height: numbe
   return fitRectToViewport(slide, board, { padding: 0, maxZoom: MAX_ZOOM, minZoom: MIN_ZOOM });
 }
 
+/** What a key does while the slides are presented. */
+export type PresentKeyAction = 'next' | 'previous' | 'first' | 'last' | 'end' | 'notes';
+
+const FORWARD_KEYS = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'];
+const BACK_KEYS = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'];
+
+/**
+ * The key's part in a presentation, or null for a key that has none: → ↓
+ * Space Enter Page Down forward, ← ↑ Backspace Page Up back, Home and End to
+ * either end, Escape out, N for the speaker notes. Not with a modifier held,
+ * which leaves the browser's own shortcuts alone.
+ */
+export function presentKeyAction(
+  event: Pick<KeyboardEvent, 'key' | 'metaKey' | 'ctrlKey' | 'altKey'>,
+): PresentKeyAction | null {
+  if (event.metaKey || event.ctrlKey || event.altKey) return null;
+  if (FORWARD_KEYS.includes(event.key)) return 'next';
+  if (BACK_KEYS.includes(event.key)) return 'previous';
+  if (event.key === 'Home') return 'first';
+  if (event.key === 'End') return 'last';
+  if (event.key === 'Escape') return 'end';
+  if (event.key === 'n' || event.key === 'N') return 'notes';
+  return null;
+}
+
 /** Ease in and out, so a glide starts and lands softly. */
 function easeInOut(t: number): number {
   return t < 0.5 ? 4 * t * t * t : 1 - (2 - 2 * t) ** 3 / 2;
@@ -92,11 +117,14 @@ export interface Presentation {
    */
   readonly hole: Rect | null;
   readonly fullscreen: boolean;
+  /** Whether the speaker notes are up on this screen. */
+  readonly notesShown: boolean;
   readonly start: (from?: number) => void;
   readonly end: () => void;
   readonly next: () => void;
   readonly previous: () => void;
   readonly toggleFullscreen: () => void;
+  readonly toggleNotes: () => void;
   /** Pointer handlers for the board while presenting. */
   readonly pointerDown: (
     point: Point,
@@ -118,8 +146,9 @@ export interface Presentation {
  * Nothing about it is written to the board. A press on the board points with
  * the laser, a finger swiped sideways turns the page, and the keys move
  * through the deck: → Space Page Down forward, ← Page Up back, Home and End
- * to either end, Escape out. The screen goes full on starting; leaving full
- * screen (Escape does that first) leaves the slides showing.
+ * to either end, Escape out, and N puts the speaker notes up or away. The
+ * screen goes full on starting; leaving full screen (Escape does that first)
+ * leaves the slides showing.
  */
 export function usePresentation({
   on,
@@ -146,6 +175,10 @@ export function usePresentation({
   const [revealed, setRevealed] = useState(0);
   const [arriving, setArriving] = useState<{ rank: number; progress: number } | null>(null);
   const arrival = useRef(0);
+  // Put away at every start, so notes are never up on a screen the room can
+  // see before the presenter asks for them.
+  const [notesShown, setNotesShown] = useState(false);
+  const toggleNotes = useCallback(() => setNotesShown((shown) => !shown), []);
 
   // The slide being shown, followed by id so a slide added or moved by
   // someone else doesn't change what is on screen; if it is deleted, the one
@@ -276,6 +309,7 @@ export function usePresentation({
       setCurrentId(first.id);
       setRevealed(0);
       setArriving(null);
+      setNotesShown(false);
       setOn(true);
       const root = document.documentElement;
       if (!document.fullscreenElement && root.requestFullscreen) {
@@ -373,31 +407,30 @@ export function usePresentation({
   // The keys, while presenting, and only these: every other shortcut is off.
   // Watching, only Escape, to leave.
   const watching = follow !== null;
+  const key = useCallback(
+    (event: KeyboardEvent) => {
+      const action = presentKeyAction(event);
+      if (!on || action === null || (watching && action !== 'end')) return false;
+      if (action === 'next') next();
+      else if (action === 'previous') previous();
+      else if (action === 'first') go(0, true);
+      else if (action === 'last') go(slides.length - 1, true);
+      else if (action === 'notes') toggleNotes();
+      else end();
+      return true;
+    },
+    [on, watching, next, previous, go, slides.length, toggleNotes, end],
+  );
   useEffect(() => {
     if (!on) return;
     const onKey = (event: KeyboardEvent) => {
-      if (event.metaKey || event.ctrlKey || event.altKey) return;
-      if (watching) {
-        if (event.key !== 'Escape') return;
-        event.preventDefault();
-        event.stopPropagation();
-        end();
-        return;
-      }
-      const forward = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'];
-      const back = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'];
-      if (forward.includes(event.key)) next();
-      else if (back.includes(event.key)) previous();
-      else if (event.key === 'Home') go(0, true);
-      else if (event.key === 'End') go(slides.length - 1, true);
-      else if (event.key === 'Escape') end();
-      else return;
+      if (!key(event)) return;
       event.preventDefault();
       event.stopPropagation();
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [on, watching, next, previous, go, end, slides.length]);
+  }, [on, key]);
 
   // Every slide gone while presenting: nothing left to show.
   useEffect(() => {
@@ -465,11 +498,13 @@ export function usePresentation({
       overrides,
       hole: on ? hole : null,
       fullscreen,
+      notesShown,
       start,
       end,
       next,
       previous,
       toggleFullscreen,
+      toggleNotes,
       pointerDown,
       pointerMove,
       pointerUp,
@@ -485,11 +520,13 @@ export function usePresentation({
       on,
       hole,
       fullscreen,
+      notesShown,
       start,
       end,
       next,
       previous,
       toggleFullscreen,
+      toggleNotes,
       pointerDown,
       pointerMove,
       pointerUp,
