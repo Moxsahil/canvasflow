@@ -9,6 +9,7 @@ import {
   Code,
   Download,
   Frame,
+  Gauge,
   Languages,
   Library,
   Link2,
@@ -21,6 +22,7 @@ import {
   Shapes,
   StickyNote,
   TextCursorInput,
+  TrendingUp,
   Users,
   X,
 } from 'lucide-react';
@@ -86,7 +88,7 @@ const STYLES = `
 [data-slot=hero-section] .showcase { position: relative; isolation: isolate; }
 [data-slot=hero-section] .scenic-background { position: absolute; z-index: -2; width: 100%; height: 100%; object-fit: cover; top: 0; opacity: .55; mask-image: linear-gradient(transparent, #000 22%, #000 60%, transparent); }
 [data-slot=hero-section] .tab-rule { border-block: 1px solid #d4d4d880; }
-[data-slot=hero-section] .feature-tabs { max-width: 680px; margin: auto; display: grid; grid-template-columns: repeat(3, 1fr); }
+[data-slot=hero-section] .feature-tabs { max-width: 976px; margin: auto; display: grid; grid-template-columns: repeat(5, 1fr); }
 [data-slot=hero-section] .tab-cell { padding: 11px 16px; display: flex; justify-content: center; border-left: 1px solid #d4d4d880; }
 [data-slot=hero-section] .tab-progress { position: absolute; inset: 0; z-index: -1; border-radius: inherit; background: rgb(19 93 252 / 70%); transform: scaleX(0); transform-origin: left; pointer-events: none; }
 @media(prefers-reduced-motion: no-preference) {
@@ -130,14 +132,17 @@ const STYLES = `
 [data-slot=hero-section] .sheet-group small { display: block; font-size: 13px; line-height: 18px; color: var(--muted-foreground); }
 [data-slot=hero-section] .sheet-actions { display: grid; gap: 10px; margin-top: auto; padding-top: 32px; }
 [data-slot=hero-section] .sheet-actions .action { padding: 12px 16px; font-size: 15px; }
+@media(max-width: 959px) {
+  /* Five pills do not fit across a phone or tablet, so they wrap to a second row. */
+  [data-slot=hero-section] .feature-tabs { width: 100%; display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; padding: 12px 16px; }
+  [data-slot=hero-section] .tab-cell, [data-slot=hero-section] .tab-cell:last-child { padding: 0; border: 0; }
+}
 @media(max-width: 767px) {
   [data-slot=hero-section] .hero-copy { padding: 125px 24px 56px; }
   [data-slot=hero-section] .hero-copy h1 { font-size: 40px; line-height: 1.06; letter-spacing: -1.2px; }
   [data-slot=hero-section] .desktop-break { display: none; }
   [data-slot=hero-section] .hero-copy p { font-size: 18px; line-height: 27px; margin-top: 24px; }
-  [data-slot=hero-section] .feature-tabs { width: 100%; }
-  [data-slot=hero-section] .tab-cell { padding: 12px 4px; }
-  [data-slot=hero-section] .tab-cell button { padding: 9px 10px; font-size: 11px; gap: 5px; }
+  [data-slot=hero-section] .tab-cell button { padding: 9px 12px; font-size: 12px; gap: 6px; }
   [data-slot=hero-section] .tab-cell button svg { width: 13px; }
   [data-slot=hero-section] .dashboard-frame { width: calc(100% - 24px); padding: 5px; border-radius: 12px; }
   [data-slot=hero-section] .dashboard-image { border-radius: 6px; }
@@ -282,19 +287,46 @@ const solutions = [
 ];
 
 const tabs = [
-  { label: 'Whiteboard', image: `${ASSETS}/whiteboard`, icon: Shapes, dark: true },
-  { label: 'Mind maps', image: `${ASSETS}/mind-maps`, icon: Network, dark: true },
-  { label: 'AI diagrams', image: `${ASSETS}/ai-diagrams`, icon: TextCursorInput, dark: true },
+  {
+    label: 'Whiteboard',
+    image: `${ASSETS}/whiteboard`,
+    icon: Shapes,
+    alt: 'A CanvasFlow board planning a food delivery app, with sticky notes, an order flow, an architecture diagram and a sprint plan',
+  },
+  {
+    label: 'Mind maps',
+    image: `${ASSETS}/mind-maps`,
+    icon: Network,
+    alt: 'A CanvasFlow mind map of a launch plan, branching into six teams and their tasks',
+  },
+  {
+    label: 'AI diagrams',
+    image: `${ASSETS}/ai-diagrams`,
+    icon: TextCursorInput,
+    alt: 'The CanvasFlow AI panel with a flowchart of online order returns drawn from a written prompt',
+  },
+  {
+    label: 'Load test',
+    image: `${ASSETS}/load-test`,
+    icon: Gauge,
+    alt: 'A CanvasFlow architecture diagram under a simulated load test, showing the traffic and response time of each part',
+  },
+  {
+    label: 'Traffic spike',
+    image: `${ASSETS}/traffic-spike`,
+    icon: TrendingUp,
+    alt: 'The same architecture diagram during a simulated traffic spike, with the overloaded parts marked in red',
+  },
 ];
 
 /**
- * A screenshot's sources: WebP at 960 and 1920 pixels wide, made from the PNGs
+ * A screenshot's sources: WebP at 960 and 1568 pixels wide, made from the PNGs
  * by scripts/hero-images.mjs. The frame is at most 1050 CSS pixels across, so
  * a phone takes the small one and a wide, sharp screen the large one.
  */
 const screenshot = (base: string) => ({
-  src: `${base}-1920.webp`,
-  srcSet: `${base}-960.webp 960w, ${base}-1920.webp 1920w`,
+  src: `${base}-1568.webp`,
+  srcSet: `${base}-960.webp 960w, ${base}-1568.webp 1568w`,
   sizes: '(max-width: 1122px) calc(100vw - 58px), 1050px',
 });
 
@@ -678,7 +710,7 @@ export default function HeroSection({ className, ...props }: ComponentProps<'div
   const [hovered, setHovered] = useState(false);
   const [offscreen, setOffscreen] = useState(false);
   const [tabHidden, setTabHidden] = useState(false);
-  // Only the open tab's screenshot is fetched with the page. The other two
+  // Only the open tab's screenshot is fetched with the page. The others
   // wait until the page has finished loading, so they never compete with
   // what the visitor sees first, and are in hand well before their turn.
   const [loadRest, setLoadRest] = useState(false);
@@ -759,13 +791,13 @@ export default function HeroSection({ className, ...props }: ComponentProps<'div
                       onKeyDown={(event) => {
                         const next =
                           event.key === 'ArrowRight'
-                            ? (index + 1) % 3
+                            ? (index + 1) % tabs.length
                             : event.key === 'ArrowLeft'
-                              ? (index + 2) % 3
+                              ? (index + tabs.length - 1) % tabs.length
                               : event.key === 'Home'
                                 ? 0
                                 : event.key === 'End'
-                                  ? 2
+                                  ? tabs.length - 1
                                   : null;
                         if (next !== null) {
                           event.preventDefault();
@@ -806,11 +838,11 @@ export default function HeroSection({ className, ...props }: ComponentProps<'div
                   key={tab.image}
                   className={`dashboard-image ${index === active ? 'is-active' : ''}`}
                   {...(index === active || loadRest ? screenshot(tab.image) : {})}
-                  // The screenshots are 16:9; the frame takes its height from them.
-                  width={1920}
-                  height={1080}
-                  data-dark={'dark' in tab ? '' : undefined}
-                  alt={`CanvasFlow ${tab.label.toLowerCase()}`}
+                  // The screenshots share one size; the frame takes its height from them.
+                  width={1568}
+                  height={726}
+                  data-dark=""
+                  alt={tab.alt}
                   aria-hidden={index !== active}
                 />
               ))}
