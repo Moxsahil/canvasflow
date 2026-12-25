@@ -9,6 +9,7 @@ import {
   Code,
   Download,
   Frame,
+  Gauge,
   Languages,
   Library,
   Link2,
@@ -18,6 +19,7 @@ import {
   MessageSquare,
   Network,
   PenTool,
+  Presentation,
   Shapes,
   StickyNote,
   TextCursorInput,
@@ -205,6 +207,18 @@ const features = [
   },
 ];
 const moreFeatures = [
+  {
+    name: 'Load test',
+    description: 'See what breaks under traffic',
+    icon: Gauge,
+    href: '/features/load-test',
+  },
+  {
+    name: 'Presentations',
+    description: 'Turn frames into slides',
+    icon: Presentation,
+    href: '/features/presentations',
+  },
   {
     name: 'Mind maps',
     description: 'Branches that lay themselves out',
