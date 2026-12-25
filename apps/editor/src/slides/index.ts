@@ -4,3 +4,7 @@ export { newSlideRect, slideCamera, SLIDE_GAP, SLIDE_SIZE } from './slide-placem
 export { PresentBar } from './PresentBar';
 export { PresentMask } from './PresentMask';
 export { presentCamera, usePresentation, type Presentation } from './usePresentation';
+export { AnimationsTab } from './AnimationsTab';
+export { StepBadges } from './StepBadges';
+export { useEntrancePreview } from './entrance';
+export type { SlidesTab } from './SlidesPanel';

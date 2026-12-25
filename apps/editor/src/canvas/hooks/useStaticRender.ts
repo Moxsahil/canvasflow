@@ -1,5 +1,10 @@
 import { useEffect, useRef, type RefObject } from 'react';
-import { renderStaticScene, type ImageSource, type Shape } from '@canvasflow/canvas-engine';
+import {
+  renderStaticScene,
+  type ImageSource,
+  type Shape,
+  type ShapeOverride,
+} from '@canvasflow/canvas-engine';
 import type { Camera } from '../../machine/tool-machine.types';
 import { canvasSurface, type CanvasSurface, type Context2D } from './canvas-surface';
 
@@ -30,6 +35,8 @@ interface UseStaticRenderOptions {
   fontRevision?: number;
   /** Slides being presented: frames drawn with neither border nor name. */
   bareFrames?: boolean;
+  /** Shapes faded and moved for the moment, coming onto a slide. */
+  shapeOverrides?: ReadonlyMap<string, ShapeOverride>;
   /**
    * Which board these shapes are being painted on. Required, not optional with
    * a safe-looking default, because every layer that paints a shape has to be
@@ -101,6 +108,7 @@ export function useStaticRender(
     fontRevision,
     darkMode,
     bareFrames,
+    shapeOverrides,
   } = options;
 
   const painted = useRef<Painted | null>(null);
@@ -122,6 +130,7 @@ export function useStaticRender(
       fontRevision,
       darkMode,
       bareFrames,
+      shapeOverrides,
     ];
     const scene = {
       width,
@@ -135,6 +144,7 @@ export function useStaticRender(
       images,
       darkMode,
       bareFrames,
+      shapeOverrides,
       cull: true,
     };
 
@@ -212,5 +222,6 @@ export function useStaticRender(
     fontRevision,
     darkMode,
     bareFrames,
+    shapeOverrides,
   ]);
 }

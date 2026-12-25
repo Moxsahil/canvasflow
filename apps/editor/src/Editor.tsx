@@ -111,6 +111,12 @@ import {
   newSlideIndex,
   slideMoveUpdates,
   slidesInOrder,
+  appearEffectUpdates,
+  appearMoveUpdates,
+  frameIndex,
+  slideEntrances,
+  slideIdOf,
+  type AppearEffect,
   withHandlePointInserted,
   withHandlePointMoved,
   withSegmentMoved,
@@ -468,13 +474,17 @@ import { ConfirmDialog } from './ui';
 import { rich, t as translate, useI18n, useT } from './i18n';
 import { CornerMark } from './ui/CornerMark';
 import {
+  AnimationsTab,
   newSlideRect,
   PresentBar,
   PresentMask,
   slideCamera,
+  StepBadges,
   SlidesButton,
   SlidesPanel,
+  useEntrancePreview,
   usePresentation,
+  type SlidesTab,
 } from './slides';
 import { NoticeDialog, type Notice } from './ui/NoticeDialog';
 import { BoardLoading } from './ui/BoardLoading';
@@ -6026,13 +6036,43 @@ export function Editor({ boardId, local = false }: EditorProps) {
   const slides = useMemo(() => slidesInOrder(shownShapes), [shownShapes]);
   const slidesShown = slidesOpen && !chromeHidden && !flowOn;
   // The slide selected on the board, or failing that the one picked last.
+  const [slidesTab, setSlidesTab] = useState<SlidesTab>('slides');
+  // The slide the selection is on — a slide picked on the board, or shapes all
+  // standing on one — or failing that the one picked in the panel last.
   const activeSlideId = useMemo(() => {
-    const only = selectedIds.length === 1 ? selectedIds[0] : undefined;
-    if (only && slides.some((slide) => slide.id === only)) return only;
-    return pickedSlideId && slides.some((slide) => slide.id === pickedSlideId)
-      ? pickedSlideId
-      : null;
-  }, [selectedIds, slides, pickedSlideId]);
+    const isSlide = (id: string | null) => id !== null && slides.some((slide) => slide.id === id);
+    if (selectedIds.length > 0) {
+      const frames = frameIndex(framesIn(shownShapes));
+      const byId = new Map(shownShapes.map((shape) => [shape.id, shape]));
+      const on = new Set(
+        selectedIds.map((id) => {
+          if (isSlide(id)) return id;
+          const shape = byId.get(id);
+          return shape ? slideIdOf(shape, frames) : null;
+        }),
+      );
+      const [only] = [...on];
+      if (on.size === 1 && only !== undefined && isSlide(only)) return only;
+    }
+    return isSlide(pickedSlideId) ? pickedSlideId : null;
+  }, [selectedIds, slides, shownShapes, pickedSlideId]);
+
+  // How the active slide's shapes come in, and which of them are selected.
+  const activeEntrances = useMemo(
+    () => (activeSlideId ? slideEntrances(activeSlideId, shownShapes) : []),
+    [activeSlideId, shownShapes],
+  );
+  const animationTargets = useMemo(() => {
+    if (!activeSlideId) return [];
+    const frames = frameIndex(framesIn(shownShapes));
+    const chosen = new Set(selectedIds);
+    return shownShapes.filter(
+      (shape) =>
+        chosen.has(shape.id) &&
+        shape.id !== activeSlideId &&
+        slideIdOf(shape, frames) === activeSlideId,
+    );
+  }, [activeSlideId, selectedIds, shownShapes]);
   // As wide as the row of buttons above it, from the left edge of the bar of
   // icons to the right edge of the share button, so the panel's sides line up
   // with that row's. Measured, since the row grows as people join.
@@ -6146,6 +6186,68 @@ export function Editor({ boardId, local = false }: EditorProps) {
   // for it brings it back once the flow stops.
   const toggleSlides = useCallback(() => setSlidesOpen(!slidesShown), [slidesShown]);
   const closeSlides = useCallback(() => setSlidesOpen(false), []);
+
+  // Shapes shown coming in on the board as an effect is picked for them.
+  const entrancePreview = useEntrancePreview(
+    camera.zoom,
+    reduceMotion || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
+  );
+  const { play: playEntrance } = entrancePreview;
+
+  /**
+   * Give the selected shapes on the active slide an entrance, or take theirs
+   * away. One undo step. Like the order of the slides, how a shape comes in
+   * isn't an edit of its drawing, so a locked shape takes one too.
+   */
+  const setEntrance = useCallback(
+    (effect: AppearEffect | 'none') => {
+      if (readOnly || !activeSlideId) return;
+      const ids = animationTargets.map((shape) => shape.id);
+      const updates = appearEffectUpdates(activeSlideId, shapes, ids, effect);
+      if (updates.length > 0) {
+        doc.breakUndoGroup();
+        doc.updateShapes(
+          updates.map(({ id, appear }) => ({ id, patch: { appear } })),
+          { allowLocked: new Set(updates.map(({ id }) => id)) },
+        );
+        doc.breakUndoGroup();
+      }
+      if (effect !== 'none') playEntrance(ids, effect);
+    },
+    [readOnly, activeSlideId, animationTargets, shapes, doc, playEntrance],
+  );
+
+  /** A shape to the step before or after its own. */
+  const moveEntrance = useCallback(
+    (id: string, direction: -1 | 1) => {
+      if (readOnly || !activeSlideId) return;
+      const updates = appearMoveUpdates(activeSlideId, shapes, id, direction);
+      if (updates.length === 0) return;
+      doc.breakUndoGroup();
+      doc.updateShapes(
+        updates.map(({ id: shapeId, appear }) => ({ id: shapeId, patch: { appear } })),
+        { allowLocked: new Set(updates.map(({ id: shapeId }) => shapeId)) },
+      );
+      doc.breakUndoGroup();
+    },
+    [readOnly, activeSlideId, shapes, doc],
+  );
+
+  const selectOnBoard = useCallback(
+    (id: string) => actorRef.send({ type: 'SELECT_ALL', shapeIds: [id] }),
+    [actorRef],
+  );
+
+  // While the Animations tab is open, each animated shape's step on the board.
+  const stepBadges = useMemo(() => {
+    if (!slidesShown || slidesTab !== 'animations') return [];
+    return slides.flatMap((slide) =>
+      slideEntrances(slide.id, shownShapes).map(({ shape, rank }) => {
+        const box = shapeBounds(shape);
+        return { id: shape.id, rank, x: box.x, y: box.y };
+      }),
+    );
+  }, [slidesShown, slidesTab, slides, shownShapes]);
 
   // Folded to the zoom level alone wherever the whole panel would reach the
   // toolbar centred beside it: the room is what is left of half the board
@@ -6274,6 +6376,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     on: presenting,
     setOn: setPresenting,
     slides,
+    shapes: shownShapes,
     board: { width, height },
     getCamera: () => actorRef.getSnapshot().context.camera,
     setCamera,
@@ -6303,6 +6406,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
     },
   });
   const startPresentation = useCallback(() => presentation.start(0), [presentation]);
+  // From the slide being put together, to see its steps as they will play.
+  const previewSlide = useCallback(() => {
+    const at = slides.findIndex((slide) => slide.id === activeSlideId);
+    presentation.start(Math.max(0, at));
+  }, [presentation, slides, activeSlideId]);
 
   const handleUndo = useCallback(() => {
     const undoing = doc.peekUndoItem();
@@ -8230,6 +8338,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   pendingErasureIds={pendingErasureIds}
                   editingFrameIds={editingFrameIds}
                   bareFrames={presenting}
+                  shapeOverrides={presenting ? presentation.overrides : entrancePreview.overrides}
                   editingLabelId={editingArrow?.id ?? editingContainer?.id}
                   editingTopicId={editingTopic?.id}
                   editingNoteId={editingNote?.id}
@@ -8557,6 +8666,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
               />
             )}
 
+            {stepBadges.length > 0 && <StepBadges badges={stepBadges} camera={camera} />}
+
             {/* The board's slides, down the right-hand side. Put away while a
                 flow plays, which has the board to itself. Ahead of the top
                 row, so the bar's tooltips hang over the panel, not under it. */}
@@ -8577,6 +8688,21 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onMove={moveSlide}
                 onStart={startPresentation}
                 onClose={closeSlides}
+                tab={slidesTab}
+                onTab={setSlidesTab}
+                animations={
+                  <AnimationsTab
+                    slide={slides.find((slide) => slide.id === activeSlideId) ?? null}
+                    entrances={activeEntrances}
+                    targets={animationTargets}
+                    selectedIds={selectedIds}
+                    canEdit={!readOnly}
+                    onEffect={setEntrance}
+                    onMove={moveEntrance}
+                    onSelect={selectOnBoard}
+                    onPreview={previewSlide}
+                  />
+                }
               />
             )}
 

@@ -4,8 +4,8 @@ import { EDITOR } from './support/urls';
 /**
  * Slides, end to end, on the board kept in the browser: added with Alt+A,
  * renamed, put in another order by keyboard and by drag, the order kept
- * across a reload and taken back by an undo; then presented a screen at a
- * time and left again.
+ * across a reload and taken back by an undo; shapes given entrances in the
+ * Animations tab; then presented a screen and a step at a time, and left again.
  *
  * Needs only the editor running; nothing here signs in.
  *
@@ -126,4 +126,69 @@ test('presents the slides a screen at a time, and comes back to the last one sho
     'aria-current',
     'true',
   );
+});
+
+test('brings shapes onto a slide in steps, as they were set in the Animations tab', async ({
+  page,
+}) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  await page.mouse.click(700, 650);
+  await page.keyboard.press('Alt+a');
+  await expect.poll(() => names(page)).toEqual(['Slide 1']);
+  // Three shapes on the slide.
+  const draw = async (tool: string, from: [number, number], to: [number, number]) => {
+    await page.keyboard.press(tool);
+    await page.mouse.move(...from);
+    await page.mouse.down();
+    await page.mouse.move(...to, { steps: 6 });
+    await page.mouse.up();
+    await page.keyboard.press('Escape');
+  };
+  // Left of where the style panel stands while a tool is picked.
+  await draw('r', [120, 200], [260, 300]);
+  await draw('c', [300, 200], [440, 300]);
+  await draw('d', [480, 200], [620, 300]);
+
+  await page.getByTestId('slides-tab-animations').click();
+  await expect(panel(page)).toContainText('Select shapes on this slide to animate them.');
+  // The box fades in first; the ellipse and the diamond slide up together after.
+  await page.mouse.click(121, 250);
+  await page.getByTestId('animate-fade').click();
+  await page.mouse.click(301, 250);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(481, 250);
+  await page.keyboard.up('Shift');
+  await expect(panel(page)).toContainText('2 shapes selected');
+  await page.getByTestId('animate-up').click();
+  const order = panel(page).getByTestId('animate-order').locator('li');
+  await expect(order).toHaveText([
+    /1\s*Rectangle\s*Fade in/,
+    /2\s*Ellipse\s*Slide up/,
+    /2\s*Diamond\s*Slide up/,
+  ]);
+  await expect(page.getByTestId('step-badge')).toHaveCount(3);
+
+  // The ellipse a step earlier: in with the box.
+  await order.nth(1).getByRole('button', { name: 'Earlier' }).click();
+  await expect(order).toHaveText([/1\s*Rectangle/, /1\s*Ellipse/, /2\s*Diamond/]);
+
+  // Presented, each press brings the next step in, then the slide is done.
+  await page.getByTestId('animate-preview').click();
+  const steps = page.getByTestId('present-steps');
+  await expect(steps).toHaveAttribute('aria-label', 'Step 0 of 2');
+  await page.keyboard.press('ArrowRight');
+  await expect(steps).toHaveAttribute('aria-label', 'Step 1 of 2');
+  await page.keyboard.press('ArrowRight');
+  await expect(steps).toHaveAttribute('aria-label', 'Step 2 of 2');
+  // Back takes the last step away again.
+  await page.keyboard.press('ArrowLeft');
+  await expect(steps).toHaveAttribute('aria-label', 'Step 1 of 2');
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('present-bar')).toBeHidden();
+
+  // None takes an entrance away.
+  await page.mouse.click(481, 250);
+  await page.getByTestId('animate-none').click();
+  await expect(order).toHaveCount(2);
 });

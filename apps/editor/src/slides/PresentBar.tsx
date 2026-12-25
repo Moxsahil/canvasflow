@@ -45,7 +45,7 @@ export function PresentBar({ presentation }: { presentation: Presentation }) {
     };
   }, []);
 
-  const { index, count, fullscreen } = presentation;
+  const { index, count, fullscreen, steps, revealed } = presentation;
   const canFullscreen = typeof document !== 'undefined' && document.fullscreenEnabled;
   const first = index <= 0;
   const last = index >= count - 1;
@@ -86,6 +86,24 @@ export function PresentBar({ presentation }: { presentation: Presentation }) {
         >
           {t('present.counter', { number: index + 1, count })}
         </span>
+        {steps > 0 && (
+          <span
+            className="flex items-center gap-1 pr-1.5"
+            aria-label={t('present.steps', { number: revealed, count: steps })}
+            data-testid="present-steps"
+          >
+            {Array.from({ length: steps }, (_, step) => (
+              <span
+                key={step}
+                aria-hidden="true"
+                className={cn(
+                  'size-1.5 rounded-full',
+                  step < revealed ? 'bg-(--color-primary)' : 'bg-neutral-400/50',
+                )}
+              />
+            ))}
+          </span>
+        )}
         <GlassDockItem id="next" label={t('present.next')}>
           <button
             type="button"

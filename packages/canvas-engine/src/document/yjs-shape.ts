@@ -2,6 +2,7 @@ import { JUNCTION_SIZE } from '../shapes/junction.js';
 import * as Y from 'yjs';
 import { readLink } from '../shapes/link.js';
 import { slideIndexOf } from '../frames/slides.js';
+import { appearOf, readAppear } from '../frames/appear.js';
 import { readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { DEFAULT_NOTE_FONT_SIZE, DEFAULT_NOTE_SIZE } from '../shapes/note.js';
 import { shapeTextFields } from '../shapes/shape-text.js';
@@ -76,6 +77,11 @@ export function shapeToYMap(shape: Shape): Y.Map<unknown> {
   // Likewise hidden.
   if (shape.hidden === true) {
     map.set('hidden', true);
+  }
+  // And an entrance onto its slide, written only when it has one.
+  const appear = readAppear(shape.appear);
+  if (appear) {
+    map.set('appear', { effect: appear.effect, step: appear.step });
   }
 
   // Shape-kind-specific fields
@@ -356,6 +362,9 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
     // Only `true` hides, so nothing another client wrote can make a shape
     // vanish by accident.
     ...(map.get('hidden') === true && { hidden: true }),
+    // Read through the same check as everything else another client wrote:
+    // an entrance this build can't play is no entrance.
+    ...appearOf(map.get('appear')),
   };
 
   const edges = (map.get('edges') as Edges) ?? 'sharp';

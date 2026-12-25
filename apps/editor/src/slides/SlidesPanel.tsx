@@ -12,6 +12,8 @@ import {
 import { cn } from '@/lib/utils';
 import { menuChipClasses, menuSurfaceClasses } from '@/components/ui/menu-look';
 import { useT } from '../i18n';
+import { SCROLLBAR } from '../settings/settings-ui';
+import { windowThemeVars } from '../ui/surface-palette';
 import './slides.css';
 
 /** How often the pictures may redraw while the board is changing under them. */
@@ -44,7 +46,14 @@ export interface SlidesPanelProps {
   /** Present the slides, from the first. */
   onStart: () => void;
   onClose: () => void;
+  /** Which list the panel shows: the slides, or how a slide's shapes come in. */
+  tab: SlidesTab;
+  onTab: (tab: SlidesTab) => void;
+  /** What the Animations tab shows, made by the editor, which knows the selection. */
+  animations: React.ReactNode;
 }
+
+export type SlidesTab = 'slides' | 'animations';
 
 /**
  * The board's slides, down the right-hand side: a picture of each, in the
@@ -68,6 +77,9 @@ export function SlidesPanel({
   onMove,
   onStart,
   onClose,
+  tab,
+  onTab,
+  animations,
 }: SlidesPanelProps) {
   const t = useT();
   const listRef = useRef<HTMLOListElement>(null);
@@ -189,6 +201,15 @@ export function SlidesPanel({
     <aside
       aria-label={t('slides.title')}
       className={cn(menuSurfaceClasses, 'cf-slides-panel flex flex-col text-xs')}
+      // The app's scrollbar, as the settings windows wear it: thin, a quiet
+      // rounded thumb, no track. Its tone comes from the same palette.
+      style={
+        {
+          '--surface-scrollbar': (
+            windowThemeVars(dark ? 'dark' : 'light') as Record<string, string>
+          )['--surface-scrollbar'],
+        } as React.CSSProperties
+      }
       data-testid="slides-panel"
     >
       <div className="flex h-11 shrink-0 items-center gap-1.5 pr-1.5 pl-3">
@@ -219,7 +240,31 @@ export function SlidesPanel({
         </button>
       </div>
 
-      {slides.length === 0 ? (
+      {slides.length > 0 && (
+        <div
+          role="tablist"
+          aria-label={t('slides.title')}
+          className="mx-2 mb-2 flex shrink-0 gap-0.5 rounded-lg bg-neutral-950/5 p-0.5 dark:bg-neutral-50/7"
+        >
+          {(['slides', 'animations'] as const).map((name) => (
+            <button
+              key={name}
+              type="button"
+              role="tab"
+              aria-selected={tab === name}
+              onClick={() => onTab(name)}
+              data-testid={`slides-tab-${name}`}
+              className="h-7 flex-1 rounded-md text-xs text-neutral-500 outline-none focus-visible:outline-2 focus-visible:outline-(--focus-highlight-color) aria-selected:bg-neutral-50 aria-selected:font-medium aria-selected:text-neutral-950 aria-selected:shadow-sm dark:text-neutral-400 dark:aria-selected:bg-neutral-700 dark:aria-selected:text-neutral-50"
+            >
+              {name === 'slides' ? t('slides.title') : t('slides.animations')}
+            </button>
+          ))}
+        </div>
+      )}
+
+      {slides.length > 0 && tab === 'animations' ? (
+        animations
+      ) : slides.length === 0 ? (
         <div className="flex flex-1 flex-col items-center justify-center gap-2 px-6 pb-6 text-center">
           <Presentation className="size-6 text-neutral-400" aria-hidden="true" />
           <p className="text-sm font-medium">{t('slides.empty.title')}</p>
@@ -238,7 +283,10 @@ export function SlidesPanel({
       ) : (
         <ol
           ref={listRef}
-          className="cf-slides-list relative flex min-h-0 flex-1 flex-col gap-2 overflow-auto px-2 pb-2"
+          className={cn(
+            'cf-slides-list relative flex min-h-0 flex-1 flex-col gap-2 overflow-auto px-2 pb-2',
+            SCROLLBAR,
+          )}
           onPointerDown={onPointerDown}
           onPointerMove={onPointerMove}
           onPointerUp={onPointerUp}
