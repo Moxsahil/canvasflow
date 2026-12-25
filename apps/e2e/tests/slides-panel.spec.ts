@@ -5,7 +5,9 @@ import { EDITOR } from './support/urls';
  * Slides, end to end, on the board kept in the browser: added with Alt+A,
  * renamed, put in another order by keyboard and by drag, the order kept
  * across a reload and taken back by an undo; shapes given entrances in the
- * Animations tab; then presented a screen and a step at a time, and left again.
+ * Animations tab; then presented a screen and a step at a time, and left again;
+ * and speaker notes written under a slide, read while presenting and in the
+ * presenter view.
  *
  * Needs only the editor running; nothing here signs in.
  *
@@ -199,4 +201,89 @@ test('brings shapes onto a slide in steps, as they were set in the Animations ta
   await expect(panel(page)).toContainText('1 shape selected');
   await page.getByTestId('animate-none').click();
   await expect(order).toHaveCount(2);
+});
+
+test('keeps speaker notes with a slide, for the presenter alone to read', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  await page.mouse.click(700, 650);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Alt+a');
+  await expect.poll(() => names(page)).toEqual(['Slide 1', 'Slide 2']);
+
+  // The slide added last is the one picked: its notes are under it.
+  const notes = panel(page).getByTestId('slide-notes');
+  await expect(notes).toHaveCount(1);
+  await notes.click();
+  await page.keyboard.type('Thank everyone for coming.');
+  // A press on the board lets go of the notes, and its keys are the board's again.
+  await page.mouse.click(700, 120);
+  await expect(notes).not.toBeFocused();
+  await page.keyboard.press('Escape');
+
+  // Another slide picked: the one with notes says so.
+  await panel(page).getByRole('button', { name: 'Slide 1: Slide 1' }).click();
+  await expect(panel(page).getByTestId('slide-has-notes')).toHaveCount(1);
+
+  // The notes are the board's: there after a reload.
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.mouse.click(700, 650);
+  await page.keyboard.press('ControlOrMeta+/');
+  await page.keyboard.type('Show or hide slides');
+  await page.keyboard.press('Enter');
+  await panel(page).getByRole('button', { name: 'Slide 2: Slide 2' }).click();
+  await expect(panel(page).getByTestId('slide-notes')).toHaveValue('Thank everyone for coming.');
+
+  // Presenting, N puts up the notes for the slide on screen, and takes them away.
+  await page.getByTestId('slides-start').click();
+  const counter = page.getByTestId('present-counter');
+  await expect(counter).toHaveText('Slide 1 / 2');
+  await page.keyboard.press('n');
+  const card = page.getByTestId('present-notes');
+  await expect(card).toContainText('No notes for this slide.');
+  await page.keyboard.press('ArrowRight');
+  await expect(counter).toHaveText('Slide 2 / 2');
+  await expect(card).toContainText('Thank everyone for coming.');
+  await page.keyboard.press('n');
+  await expect(card).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('present-bar')).toBeHidden();
+
+  // The presenter view, beside the slide in the same window and in step with it.
+  await page.getByTestId('slides-start').click();
+  await expect(counter).toHaveText('Slide 1 / 2');
+  const viewButton = page.getByTestId('present-view-button');
+  await viewButton.click();
+  const view = page.getByTestId('presenter-view');
+  await expect(view).toBeVisible();
+  await expect(viewButton).toHaveAttribute('aria-pressed', 'true');
+  await expect(view.getByTestId('presenter-counter')).toHaveText('Slide 1 / 2');
+  await expect(view.getByTestId('presenter-next-label')).toHaveText('Next slide');
+  await expect(view.getByTestId('presenter-timer')).toHaveText(/^\d+:\d\d$/);
+  // The bar keeps to the slide, clear of the view.
+  const bar = await page.getByTestId('present-bar').boundingBox();
+  const side = await view.boundingBox();
+  expect(bar!.x + bar!.width).toBeLessThan(side!.x);
+  // The keys turn the pages under it.
+  await page.keyboard.press('ArrowRight');
+  await expect(counter).toHaveText('Slide 2 / 2');
+  await expect(view.getByTestId('presenter-counter')).toHaveText('Slide 2 / 2');
+  await expect(view.getByTestId('presenter-notes')).toHaveText('Thank everyone for coming.');
+  await expect(view).toContainText("That's the last slide.");
+  // The notes are in the view, so the card and its button are away.
+  await expect(page.getByTestId('present-notes-button')).toHaveCount(0);
+
+  // Closed, the slide has the screen again and the notes button is back.
+  await view.getByTestId('presenter-close').click();
+  await expect(view).toBeHidden();
+  await expect(page.getByTestId('present-notes-button')).toBeVisible();
+
+  // Up again, it goes with the presentation, and isn't up at the next start.
+  await viewButton.click();
+  await expect(view).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('present-bar')).toBeHidden();
+  await page.getByTestId('slides-start').click();
+  await expect(counter).toHaveText('Slide 1 / 2');
+  await expect(view).toHaveCount(0);
 });

@@ -1,10 +1,8 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Play, Plus, Presentation, X } from 'lucide-react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { NotebookText, Play, Plus, Presentation, X } from 'lucide-react';
 import {
-  frameBounds,
   frameLabel,
-  renderSceneToCanvas,
-  shapesForFrameExport,
+  SLIDE_NOTES_MAX,
   type FrameShape,
   type ImageSource,
   type Shape,
@@ -13,8 +11,12 @@ import { cn } from '@/lib/utils';
 import { menuChipClasses, menuSurfaceClasses } from '@/components/ui/menu-look';
 import { useT } from '../i18n';
 import { SCROLLBAR } from '../settings/settings-ui';
-import { windowThemeVars } from '../ui/surface-palette';
+import { scrollbarStyle } from './scrollbar';
+import { SlidePicture } from './SlidePicture';
 import './slides.css';
+
+/** Notes being typed are saved once the typing pauses for this long. */
+const NOTES_SAVE_MS = 600;
 
 /** How often the pictures may redraw while the board is changing under them. */
 const THUMBNAIL_EVERY_MS = 250;
@@ -32,8 +34,6 @@ export interface SlidesPanelProps {
   background: string;
   /** The slide picked last, or selected on the board. */
   activeId: string | null;
-  /** The panel's width as laid out, so the pictures redraw at it; null on a phone. */
-  width: number | null;
   /** False for a viewer: they can look and go, not add, rename or move. */
   canEdit: boolean;
   /** Slides that are locked keep their name. */
@@ -43,6 +43,8 @@ export interface SlidesPanelProps {
   onRename: (id: string, name: string) => void;
   /** Move `id` to position `to` in the order without it, counted from 0. */
   onMove: (id: string, to: number) => void;
+  /** New speaker notes for a slide; empty clears them. */
+  onNotes: (id: string, notes: string) => void;
   /** Present the slides, from the first. */
   onStart: () => void;
   onClose: () => void;
@@ -59,7 +61,8 @@ export type SlidesTab = 'slides' | 'animations';
  * The board's slides, down the right-hand side: a picture of each, in the
  * order they will be shown. A click shows that slide on the board; a drag, or
  * Alt with an arrow key, moves it; a double-click on its name renames the
- * frame. The panel lays out as a row along the bottom on a phone.
+ * frame. Under the slide picked last are its speaker notes, to write or read.
+ * The panel lays out as a row along the bottom on a phone.
  */
 export function SlidesPanel({
   slides,
@@ -68,13 +71,13 @@ export function SlidesPanel({
   dark,
   background,
   activeId,
-  width,
   canEdit,
   lockedIds,
   onGo,
   onAdd,
   onRename,
   onMove,
+  onNotes,
   onStart,
   onClose,
   tab,
@@ -130,7 +133,7 @@ export function SlidesPanel({
     if (event.button !== 0 || renaming) return;
     const row = (event.target as HTMLElement).closest<HTMLElement>('[data-slide-id]');
     const list = listRef.current;
-    if (!row || !list || (event.target as HTMLElement).closest('input')) return;
+    if (!row || !list || (event.target as HTMLElement).closest('input, textarea')) return;
     const id = row.dataset.slideId!;
     const from = slides.findIndex((slide) => slide.id === id);
     if (from < 0) return;
@@ -203,13 +206,7 @@ export function SlidesPanel({
       className={cn(menuSurfaceClasses, 'cf-slides-panel flex flex-col text-xs')}
       // The app's scrollbar, as the settings windows wear it: thin, a quiet
       // rounded thumb, no track. Its tone comes from the same palette.
-      style={
-        {
-          '--surface-scrollbar': (
-            windowThemeVars(dark ? 'dark' : 'light') as Record<string, string>
-          )['--surface-scrollbar'],
-        } as React.CSSProperties
-      }
+      style={scrollbarStyle(dark)}
       data-testid="slides-panel"
     >
       <div className="flex h-11 shrink-0 items-center gap-1.5 pr-1.5 pl-3">
@@ -346,13 +343,12 @@ export function SlidesPanel({
                   }}
                   className="relative block w-full overflow-hidden rounded-md border border-neutral-300 outline-none focus-visible:outline-2 focus-visible:outline-offset-1 focus-visible:outline-(--focus-highlight-color) dark:border-neutral-700"
                 >
-                  <SlideThumbnail
+                  <SlidePicture
                     slide={slide}
                     shapes={pictured}
                     images={images}
                     dark={dark}
                     background={background}
-                    panelWidth={width}
                   />
                   <span className="absolute top-1 left-1 grid h-4.5 min-w-4.5 place-items-center rounded-full border border-neutral-300 bg-neutral-50 px-1 text-[10px] leading-none tabular-nums dark:border-neutral-700 dark:bg-neutral-800">
                     {number}
@@ -370,14 +366,35 @@ export function SlidesPanel({
                     }}
                   />
                 ) : (
-                  <p
-                    className="mt-1.5 truncate px-0.5"
-                    onDoubleClick={() => {
-                      if (canEdit && !lockedIds.has(slide.id)) setRenaming(slide.id);
-                    }}
-                  >
-                    {name}
-                  </p>
+                  <div className="mt-1.5 flex items-center gap-1 px-0.5">
+                    <p
+                      className="min-w-0 flex-1 truncate"
+                      onDoubleClick={() => {
+                        if (canEdit && !lockedIds.has(slide.id)) setRenaming(slide.id);
+                      }}
+                    >
+                      {name}
+                    </p>
+                    {/* A slide with notes says so, while its notes are out of sight. */}
+                    {slide.notes && !active && (
+                      <NotebookText
+                        className="size-3.5 shrink-0 text-neutral-500 dark:text-neutral-400"
+                        aria-label={t('slides.notes.has')}
+                        role="img"
+                        data-testid="slide-has-notes"
+                      />
+                    )}
+                  </div>
+                )}
+                {active && (canEdit || slide.notes) && (
+                  <SlideNotesField
+                    key={slide.id}
+                    value={slide.notes ?? ''}
+                    canEdit={canEdit}
+                    label={t('slides.notes.label')}
+                    placeholder={t('slides.notes.placeholder')}
+                    onCommit={(notes) => onNotes(slide.id, notes)}
+                  />
                 )}
               </li>
             );
@@ -402,61 +419,121 @@ export function SlidesPanel({
 }
 
 /**
- * A picture of one slide: what an export of that frame would show, cut to the
- * frame's edge, drawn at the size it is shown and the screen's pixel density.
+ * A slide's speaker notes, under its picture: written here by whoever may
+ * edit the board, and read here by everyone else. What is typed is saved
+ * once the typing pauses and on leaving the field; someone else's change
+ * shows straight away, unless these notes are being typed at the time.
  */
-function SlideThumbnail({
-  slide,
-  shapes,
-  images,
-  dark,
-  background,
-  panelWidth,
+function SlideNotesField({
+  value,
+  canEdit,
+  label,
+  placeholder,
+  onCommit,
 }: {
-  slide: FrameShape;
-  shapes: readonly Shape[];
-  images?: ImageSource;
-  dark: boolean;
-  background: string;
-  /** Only to redraw when the panel's width changes; the size is read off the page. */
-  panelWidth: number | null;
+  value: string;
+  canEdit: boolean;
+  label: string;
+  placeholder: string;
+  onCommit: (notes: string) => void;
 }) {
-  const canvas = useRef<HTMLCanvasElement>(null);
-  const previous = useRef<readonly Shape[]>([]);
-  // The same array as last time when nothing in this slide changed, so a
-  // drawing going on in another slide redraws only that one's picture.
-  const members = useMemo(() => {
-    const next = shapesForFrameExport(slide, shapes);
-    const last = previous.current;
-    if (next.length === last.length && next.every((shape, i) => shape === last[i])) return last;
-    previous.current = next;
-    return next;
-  }, [slide, shapes]);
+  const field = useRef<HTMLTextAreaElement>(null);
+  const [draft, setDraft] = useState(value);
+  const typing = useRef(false);
+  const saved = useRef(value);
+  const draftRef = useRef(draft);
+  draftRef.current = draft;
+  const commitRef = useRef(onCommit);
+  commitRef.current = onCommit;
 
   useEffect(() => {
-    const el = canvas.current;
-    if (!el || slide.width <= 0 || slide.height <= 0) return;
-    const shownWidth = el.parentElement?.clientWidth || 224;
-    const scale = (shownWidth * (window.devicePixelRatio || 1)) / slide.width;
-    try {
-      renderSceneToCanvas(el, members, {
-        region: frameBounds(slide),
-        scale,
-        backgroundColor: background,
-        images,
-        darkMode: dark,
-      });
-    } catch {
-      // A picture that can't be drawn stays as it was; the slide still works.
-    }
-  }, [members, slide, images, dark, background, panelWidth]);
+    saved.current = value;
+    if (!typing.current) setDraft(value);
+  }, [value]);
 
+  const save = useCallback((notes: string) => {
+    if (notes === saved.current) return;
+    saved.current = notes;
+    commitRef.current(notes);
+  }, []);
+
+  useEffect(() => {
+    if (!typing.current) return;
+    const timer = setTimeout(() => save(draft), NOTES_SAVE_MS);
+    return () => clearTimeout(timer);
+  }, [draft, save]);
+
+  // Put away mid-word (another slide picked, the panel closed): kept all the same.
+  useEffect(
+    () => () => {
+      if (typing.current) save(draftRef.current);
+    },
+    [save],
+  );
+
+  // A press anywhere else lets go of the field. The board keeps a press from
+  // moving the focus, so without this the keys meant for the board would go
+  // on into the notes.
+  useEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    const doc = el.ownerDocument;
+    const away = (event: PointerEvent) => {
+      if (doc.activeElement === el && !el.contains(event.target as Node)) el.blur();
+    };
+    doc.addEventListener('pointerdown', away, true);
+    return () => doc.removeEventListener('pointerdown', away, true);
+  }, []);
+
+  // As tall as what is written, up to a point; past it, the notes scroll.
+  useLayoutEffect(() => {
+    const el = field.current;
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = `${el.scrollHeight + 2}px`;
+  }, [draft]);
+
+  if (!canEdit) {
+    return (
+      <div
+        className={cn(
+          'mt-1 max-h-40 overflow-auto px-0.5 whitespace-pre-wrap text-neutral-600 dark:text-neutral-300',
+          SCROLLBAR,
+        )}
+        aria-label={label}
+        data-testid="slide-notes"
+      >
+        {value}
+      </div>
+    );
+  }
   return (
-    <canvas
-      ref={canvas}
-      aria-hidden="true"
-      className="block h-auto w-full"
-      style={{ aspectRatio: `${Math.max(1, slide.width)} / ${Math.max(1, slide.height)}` }}
+    <textarea
+      ref={field}
+      value={draft}
+      rows={2}
+      maxLength={SLIDE_NOTES_MAX}
+      aria-label={label}
+      placeholder={placeholder}
+      spellCheck
+      onFocus={() => {
+        typing.current = true;
+      }}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={() => {
+        typing.current = false;
+        save(draftRef.current);
+      }}
+      onKeyDown={(event) => {
+        // Keys typed here are the notes': none of them reaches the board.
+        event.stopPropagation();
+        if (event.key === 'Escape') event.currentTarget.blur();
+      }}
+      data-testid="slide-notes"
+      className={cn(
+        'mt-1.5 block max-h-40 min-h-12 w-full resize-none cursor-text rounded-md border border-neutral-300 bg-transparent px-1.5 py-1 text-xs leading-relaxed outline-none select-text placeholder:text-neutral-400 focus:border-(--color-primary) dark:border-neutral-700 dark:placeholder:text-neutral-500',
+        SCROLLBAR,
+      )}
     />
   );
 }

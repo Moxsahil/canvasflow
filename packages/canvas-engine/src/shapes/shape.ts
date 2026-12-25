@@ -442,6 +442,12 @@ export interface FrameShape extends BaseShape {
    * has put in order, which follows the ordered ones in board order.
    */
   readonly slideIndex?: string;
+  /**
+   * What the presenter means to say over this frame as a slide: speaker
+   * notes, seen by whoever presents and never drawn on the board. Absent
+   * when there are none.
+   */
+  readonly notes?: string;
 }
 
 // --- Mind map topic ---

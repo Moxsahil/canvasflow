@@ -10,3 +10,6 @@ export { useEntrancePreview } from './entrance';
 export type { SlidesTab } from './SlidesPanel';
 export { PresenterPrompt } from './PresenterPrompt';
 export { usePresenter, presenterAmong, type Presenter } from './usePresenter';
+export { PresentNotes } from './PresentNotes';
+export { PresenterView, presenterViewWidth } from './PresenterView';
+export { SlidePicture } from './SlidePicture';

@@ -31,6 +31,25 @@ export function slideIndexOf(value: unknown): { slideIndex?: string } {
   return slideIndex === undefined ? {} : { slideIndex };
 }
 
+/** The longest speaker notes a slide keeps; past it, the rest is cut off. */
+export const SLIDE_NOTES_MAX = 10_000;
+
+/**
+ * A slide's speaker notes as stored, or nothing when there are none: only
+ * text is notes, and text that is all blank is none, so clearing the notes
+ * leaves the frame as if it never had any.
+ */
+export function readSlideNotes(value: unknown): string | undefined {
+  if (typeof value !== 'string' || value.trim() === '') return undefined;
+  return value.length > SLIDE_NOTES_MAX ? value.slice(0, SLIDE_NOTES_MAX) : value;
+}
+
+/** The notes as a property to spread onto a frame, absent when there are none. */
+export function slideNotesOf(value: unknown): { notes?: string } {
+  const notes = readSlideNotes(value);
+  return notes === undefined ? {} : { notes };
+}
+
 /**
  * Every slide on the board, first to last.
  *

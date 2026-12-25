@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Maximize, Minimize } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Maximize, Minimize, NotebookText, PanelRight } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GlassDock, GlassDockItem, GlassDockSeparator } from '@/components/ui/glass-dock';
 import { MenuGlide } from '@/components/ui/menu-look';
@@ -12,17 +12,27 @@ const IDLE_MS = 2600;
 
 /**
  * The bar along the bottom while the slides are presented: back, where you
- * are in the deck, forward, full screen, and the way out. It gets out of the
+ * are in the deck, forward, the speaker notes, the presenter view, full
+ * screen, and the way out. It gets out of the
  * slide's way when the pointer rests, and comes back as soon as it moves or a
  * key is pressed.
  */
 export function PresentBar({
   presentation,
   watching = null,
+  onPresenterView,
+  viewOpen = false,
+  inset = 0,
 }: {
   presentation: Presentation;
   /** Watching someone else's presentation: their name. The pages are theirs to turn. */
   watching?: string | null;
+  /** Puts the presenter view up beside the slide, or away; absent where there is no room for it. */
+  onPresenterView?: () => void;
+  /** The presenter view is up, with the notes in it. */
+  viewOpen?: boolean;
+  /** How much of the screen's right-hand side the presenter view takes: the bar keeps to the slide. */
+  inset?: number;
 }) {
   const t = useT();
   const bar = useRef<HTMLDivElement>(null);
@@ -62,6 +72,7 @@ export function PresentBar({
       ref={bar}
       data-testid="present-bar"
       data-idle={idle ? '' : undefined}
+      style={inset > 0 ? { left: `calc((100% - ${inset}px) / 2)` } : undefined}
       className={cn(
         'absolute bottom-2 left-1/2 z-(--zIndex-layerUI) -translate-x-1/2 transition-opacity duration-200 motion-reduce:transition-none',
         idle && 'pointer-events-none opacity-0',
@@ -132,6 +143,38 @@ export function PresentBar({
           </GlassDockItem>
         )}
         <GlassDockSeparator />
+        {/* The presenter's own: someone following along has neither. */}
+        {watching === null && !viewOpen && (
+          <GlassDockItem id="notes" label={`${t('present.notes')} · N`}>
+            <button
+              type="button"
+              className={TOP_ACTION_BUTTON}
+              onClick={presentation.toggleNotes}
+              aria-label={t('present.notes')}
+              aria-pressed={presentation.notesShown}
+              data-testid="present-notes-button"
+            >
+              <NotebookText aria-hidden="true" />
+            </button>
+          </GlassDockItem>
+        )}
+        {watching === null && onPresenterView && (
+          <GlassDockItem
+            id="presenter-view"
+            label={viewOpen ? t('present.view.close') : t('present.view.open')}
+          >
+            <button
+              type="button"
+              className={TOP_ACTION_BUTTON}
+              onClick={onPresenterView}
+              aria-label={t('present.view.open')}
+              aria-pressed={viewOpen}
+              data-testid="present-view-button"
+            >
+              <PanelRight aria-hidden="true" />
+            </button>
+          </GlassDockItem>
+        )}
         {/* Only where the page can take the whole screen: not on an iPhone. */}
         {canFullscreen && (
           <GlassDockItem

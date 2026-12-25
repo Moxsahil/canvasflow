@@ -1,7 +1,7 @@
 import { JUNCTION_SIZE } from '../shapes/junction.js';
 import * as Y from 'yjs';
 import { readLink } from '../shapes/link.js';
-import { slideIndexOf } from '../frames/slides.js';
+import { readSlideNotes, slideIndexOf, slideNotesOf } from '../frames/slides.js';
 import { appearOf, readAppear } from '../frames/appear.js';
 import { readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { DEFAULT_NOTE_FONT_SIZE, DEFAULT_NOTE_SIZE } from '../shapes/note.js';
@@ -181,13 +181,17 @@ export function shapeToYMap(shape: Shape): Y.Map<unknown> {
       // Written only when there is one, as a card waiting on its page has none.
       if (shape.image !== null) map.set('image', shape.image);
       break;
-    case 'frame':
+    case 'frame': {
       map.set('width', shape.width);
       map.set('height', shape.height);
       map.set('name', shape.name);
       // Written only once the frame has a place among the slides.
       if (shape.slideIndex !== undefined) map.set('slideIndex', shape.slideIndex);
+      // And its speaker notes only once it has some.
+      const notes = readSlideNotes(shape.notes);
+      if (notes !== undefined) map.set('notes', notes);
       break;
+    }
     case 'topic':
       map.set('text', shape.text);
       map.set('fontSize', shape.fontSize);
@@ -545,6 +549,8 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
         // a non-string here would take the board down at the first draw.
         name: readTextValue(map.get('name')),
         ...slideIndexOf(map.get('slideIndex')),
+        // Cleared notes are stored as an empty string and read as none.
+        ...slideNotesOf(map.get('notes')),
       } as Shape);
     case 'topic': {
       const parentId = map.get('parentId');

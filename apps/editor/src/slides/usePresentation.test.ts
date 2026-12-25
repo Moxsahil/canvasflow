@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { presentCamera } from './usePresentation';
+import { presentCamera, presentKeyAction } from './usePresentation';
 
 describe('presentCamera', () => {
   it('fills the screen with the slide, edge to edge, centred', () => {
@@ -29,5 +29,36 @@ describe('presentCamera', () => {
     expect(
       presentCamera({ x: 0, y: 0, width: 40, height: 22.5 }, { width: 1600, height: 900 }).zoom,
     ).toBe(5);
+  });
+});
+
+describe('presentKeyAction', () => {
+  const press = (
+    key: string,
+    held: Partial<Record<'metaKey' | 'ctrlKey' | 'altKey', boolean>> = {},
+  ) => presentKeyAction({ key, metaKey: false, ctrlKey: false, altKey: false, ...held });
+
+  it('moves through the deck with the keys a clicker sends, and the arrows', () => {
+    for (const key of ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter']) {
+      expect(press(key)).toBe('next');
+    }
+    for (const key of ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace']) {
+      expect(press(key)).toBe('previous');
+    }
+    expect(press('Home')).toBe('first');
+    expect(press('End')).toBe('last');
+    expect(press('Escape')).toBe('end');
+  });
+
+  it('puts the notes up with N, either case', () => {
+    expect(press('n')).toBe('notes');
+    expect(press('N')).toBe('notes');
+  });
+
+  it("leaves other keys, and the browser's shortcuts, alone", () => {
+    expect(press('a')).toBeNull();
+    expect(press('ArrowRight', { altKey: true })).toBeNull();
+    expect(press('n', { ctrlKey: true })).toBeNull();
+    expect(press('Escape', { metaKey: true })).toBeNull();
   });
 });
