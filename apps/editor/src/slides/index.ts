@@ -13,3 +13,4 @@ export { usePresenter, presenterAmong, type Presenter } from './usePresenter';
 export { PresentNotes } from './PresentNotes';
 export { PresenterView, presenterViewWidth } from './PresenterView';
 export { SlidePicture } from './SlidePicture';
+export { usePresentSettings, type PresentSetting, type PresentSettings } from './present-settings';

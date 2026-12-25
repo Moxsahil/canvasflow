@@ -9,7 +9,7 @@ import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
  * Presenting together, end to end: one screen presents the slides, a second
  * on the same board is offered to join, follows the slides as they turn,
  * leaves and is offered back in, and is brought back to the board when the
- * presentation ends. Presence needs an account, so this signs a throwaway one
+ * presentation ends; the board's presentation settings reach it too. Presence needs an account, so this signs a throwaway one
  * up and deletes it again.
  *
  *   pnpm --filter @canvasflow/e2e test:e2e --project=slides-together
@@ -110,6 +110,23 @@ test('a second screen joins the presentation, follows it, leaves and is brought 
   await presenter.keyboard.press('ArrowRight');
   await expect(counter(presenter)).toHaveText('Slide 2 / 2');
   await expect(counter(viewer)).toHaveText('Slide 2 / 2', { timeout: 10_000 });
+
+  // The board's settings are everyone's: with the slide title and the
+  // presenter's pointer turned on, the second screen shows both.
+  await expect(viewer.getByTestId('present-title')).toHaveCount(0);
+  await expect(viewer.locator('.cf-cursor')).toHaveCount(0);
+  await expect(viewer.getByTestId('present-settings-button')).toHaveCount(0);
+  await presenter.bringToFront();
+  await presenter.getByTestId('present-settings-button').click();
+  await presenter.getByTestId('present-setting-title').click();
+  await presenter.getByTestId('present-setting-cursor').click();
+  await presenter.keyboard.press('Escape');
+  await expect(counter(presenter)).toHaveText('Slide 2 / 2');
+  await expect(presenter.getByTestId('present-title')).toHaveText('Slide 2');
+  await presenter.mouse.move(500, 300);
+  await presenter.mouse.move(540, 330, { steps: 4 });
+  await expect(viewer.getByTestId('present-title')).toHaveText('Slide 2', { timeout: 10_000 });
+  await expect(viewer.locator('.cf-cursor')).toHaveCount(1, { timeout: 10_000 });
 
   // Leaving folds the offer to its Join button, which stays.
   await viewer.bringToFront();

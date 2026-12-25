@@ -20,9 +20,18 @@ interface CursorLayerProps {
   camera: PresenceCamera;
   screen: PresenceScreen;
   theme: PresenceTheme;
+  /** Only these peers' pointers: following a presentation, the presenter's alone. */
+  only?: (peer: Peer) => boolean;
 }
 
-export function CursorLayer({ peersRef, subscribe, camera, screen, theme }: CursorLayerProps) {
+export function CursorLayer({
+  peersRef,
+  subscribe,
+  camera,
+  screen,
+  theme,
+  only,
+}: CursorLayerProps) {
   const t = useT();
   const [, bump] = useState(0);
 
@@ -40,6 +49,7 @@ export function CursorLayer({ peersRef, subscribe, camera, screen, theme }: Curs
         // isn't there. Stale peers are dropped so a frozen cursor from an
         // unclean disconnect doesn't sit on the board looking alive.
         if (!peer.cursor || peer.activity === 'away' || !isPeerFresh(peer, now)) return null;
+        if (only && !only(peer)) return null;
 
         const color = presenceColorFor(peer.user.id, theme, peer.user.color);
 
