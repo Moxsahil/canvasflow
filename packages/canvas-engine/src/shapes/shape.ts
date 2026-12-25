@@ -1,3 +1,4 @@
+import type { ShapeAppear } from '../frames/appear.js';
 import type { Arrowhead, ArrowType, Edges, FillStyle, Roughness, StrokeStyle } from './style.js';
 
 export interface BaseShape {
@@ -85,6 +86,12 @@ export interface BaseShape {
    * before hiding existed says, which is why there is no migration.
    */
   readonly hidden?: boolean;
+  /**
+   * How it comes onto its slide while the slides are presented, and at which
+   * step: see `frames/appear.ts`. Absent and null both mean it is there from
+   * the start, which is what every shape written before this existed says.
+   */
+  readonly appear?: ShapeAppear | null;
 }
 
 /**

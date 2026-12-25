@@ -5,6 +5,7 @@ import type {
   Peer,
   Rect,
   Shape,
+  ShapeOverride,
   SnapGuide,
 } from '@canvasflow/canvas-engine';
 import type { Camera, Point } from '../machine/tool-machine.types';
@@ -32,6 +33,8 @@ interface CanvasStackProps {
   editingFrameIds?: ReadonlySet<string>;
   /** Slides being presented: frames drawn with neither border nor name. */
   bareFrames?: boolean;
+  /** Shapes faded and moved for the moment, coming onto a slide. */
+  shapeOverrides?: ReadonlyMap<string, ShapeOverride>;
   /** The arrow or shape whose words are open for typing: an arrow breaks for the caret. */
   editingLabelId?: string;
   /** The topic whose words are open in the text overlay. */
@@ -147,6 +150,7 @@ export function CanvasStack({
   pendingErasureIds,
   editingFrameIds,
   bareFrames,
+  shapeOverrides,
   editingLabelId,
   editingTopicId,
   editingNoteId,
@@ -224,6 +228,7 @@ export function CanvasStack({
     fontRevision,
     darkMode,
     bareFrames,
+    shapeOverrides,
   });
   useNewElementRender(newElementCanvasRef, {
     width,

@@ -2,10 +2,15 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   fitRectToViewport,
   frameBounds,
+  slideEntrances,
+  slideStepCount,
   type FrameShape,
   type Rect,
+  type Shape,
+  type ShapeOverride,
 } from '@canvasflow/canvas-engine';
 import { MAX_ZOOM, MIN_ZOOM, type Camera, type Point } from '../machine/tool-machine.types';
+import { ENTRANCE_MS, entranceOverride, HIDDEN } from './entrance';
 
 /** How long the board takes to glide from one slide to the next. */
 export const SLIDE_GLIDE_MS = 500;
@@ -50,6 +55,8 @@ export interface PresentationOptions {
   on: boolean;
   setOn: (on: boolean) => void;
   slides: readonly FrameShape[];
+  /** Every shape showing on the board, for the ones that come onto a slide in steps. */
+  shapes: readonly Shape[];
   /** The board's size on screen. */
   board: { width: number; height: number };
   getCamera: () => Camera;
@@ -67,6 +74,11 @@ export interface Presentation {
   readonly index: number;
   readonly count: number;
   readonly slide: FrameShape | null;
+  /** How many steps the slide's shapes come in over, and how many have come. */
+  readonly steps: number;
+  readonly revealed: number;
+  /** Shapes not yet on the slide, and the ones on their way in, drawn so. */
+  readonly overrides: ReadonlyMap<string, ShapeOverride> | undefined;
   /**
    * The window onto the board, in board units: the slide at rest, and between
    * two slides while the board glides, so everything but the slide stays dark.
@@ -106,6 +118,7 @@ export function usePresentation({
   on,
   setOn,
   slides,
+  shapes,
   board,
   getCamera,
   setCamera,
@@ -121,6 +134,10 @@ export function usePresentation({
   holeRef.current = hole;
   const glide = useRef(0);
   const enteredFullscreen = useRef(false);
+  // How many of the slide's steps have come in, and the one coming in now.
+  const [revealed, setRevealed] = useState(0);
+  const [arriving, setArriving] = useState<{ rank: number; progress: number } | null>(null);
+  const arrival = useRef(0);
 
   // The slide being shown, followed by id so a slide added or moved by
   // someone else doesn't change what is on screen; if it is deleted, the one
@@ -169,18 +186,75 @@ export function usePresentation({
     [getCamera, setCamera, reduceMotion, stopGlide],
   );
 
+  const entrances = useMemo(() => (slide ? slideEntrances(slide.id, shapes) : []), [slide, shapes]);
+  const steps = entrances.length > 0 ? entrances[entrances.length - 1]!.rank : 0;
+
+  const stopArrival = useCallback(() => {
+    cancelAnimationFrame(arrival.current);
+    setArriving(null);
+  }, []);
+
+  /**
+   * Another slide: from its first step going forward, with all its steps in
+   * coming back to it, as a slide shown again is shown as it was left.
+   */
   const go = useCallback(
-    (to: number) => {
+    (to: number, forward = true) => {
       const target = slides[to];
       if (!on || !target) return;
+      stopArrival();
       setCurrentId(target.id);
+      setRevealed(forward ? 0 : slideStepCount(target.id, shapes));
       show(frameBounds(target), false);
     },
-    [on, slides, show],
+    [on, slides, shapes, show, stopArrival],
   );
 
-  const next = useCallback(() => go(index + 1), [go, index]);
-  const previous = useCallback(() => go(index - 1), [go, index]);
+  /** The slide's next step comes in, played over a moment. */
+  const reveal = useCallback(
+    (rank: number) => {
+      cancelAnimationFrame(arrival.current);
+      setRevealed(rank);
+      if (reduceMotion) {
+        setArriving(null);
+        return;
+      }
+      const began = performance.now();
+      const step = (now: number) => {
+        const progress = Math.min(1, (now - began) / ENTRANCE_MS);
+        setArriving(progress < 1 ? { rank, progress } : null);
+        if (progress < 1) arrival.current = requestAnimationFrame(step);
+      };
+      setArriving({ rank, progress: 0 });
+      arrival.current = requestAnimationFrame(step);
+    },
+    [reduceMotion],
+  );
+
+  // Forward is the slide's next step while it has one, then the next slide.
+  // Back takes the last step away, at once, then goes to the slide before.
+  const next = useCallback(() => {
+    if (revealed < steps) reveal(revealed + 1);
+    else go(index + 1, true);
+  }, [revealed, steps, reveal, go, index]);
+  const previous = useCallback(() => {
+    if (revealed > 0) {
+      stopArrival();
+      setRevealed(revealed - 1);
+    } else go(index - 1, false);
+  }, [revealed, stopArrival, go, index]);
+
+  const overrides = useMemo(() => {
+    if (!on || !slide || entrances.length === 0) return undefined;
+    const zoom = presentCamera(frameBounds(slide), board).zoom;
+    const drawn = new Map<string, ShapeOverride>();
+    for (const { shape, appear, rank } of entrances) {
+      if (rank > revealed) drawn.set(shape.id, HIDDEN);
+      else if (arriving && rank === arriving.rank)
+        drawn.set(shape.id, entranceOverride(appear.effect, arriving.progress, zoom));
+    }
+    return drawn.size > 0 ? drawn : undefined;
+  }, [on, slide, entrances, revealed, arriving, board]);
 
   const start = useCallback(
     (from = 0) => {
@@ -192,6 +266,8 @@ export function usePresentation({
       const { width, height } = boardRef.current;
       setHole({ x: view.x, y: view.y, width: width / view.zoom, height: height / view.zoom });
       setCurrentId(first.id);
+      setRevealed(0);
+      setArriving(null);
       setOn(true);
       const root = document.documentElement;
       if (!document.fullscreenElement && root.requestFullscreen) {
@@ -274,8 +350,8 @@ export function usePresentation({
       const back = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'];
       if (forward.includes(event.key)) next();
       else if (back.includes(event.key)) previous();
-      else if (event.key === 'Home') go(0);
-      else if (event.key === 'End') go(slides.length - 1);
+      else if (event.key === 'Home') go(0, true);
+      else if (event.key === 'End') go(slides.length - 1, true);
       else if (event.key === 'Escape') end();
       else return;
       event.preventDefault();
@@ -291,6 +367,7 @@ export function usePresentation({
   }, [on, slides.length, end]);
 
   useEffect(() => stopGlide, [stopGlide]);
+  useEffect(() => () => cancelAnimationFrame(arrival.current), []);
 
   // A press points with the laser; a finger swiped sideways turns the page.
   const press = useRef<{ x: number; y: number; touch: boolean } | null>(null);
@@ -344,6 +421,9 @@ export function usePresentation({
       index,
       count: slides.length,
       slide,
+      steps,
+      revealed: Math.min(revealed, steps),
+      overrides,
       hole: on ? hole : null,
       fullscreen,
       start,
@@ -360,6 +440,9 @@ export function usePresentation({
       index,
       slides.length,
       slide,
+      steps,
+      revealed,
+      overrides,
       on,
       hole,
       fullscreen,

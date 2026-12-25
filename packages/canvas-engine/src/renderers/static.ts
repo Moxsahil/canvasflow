@@ -24,6 +24,12 @@ export interface StaticSceneOptions extends SceneShapeContext {
    * selection colour, so it is obvious which frame the open field belongs to.
    */
   readonly editingFrameIds?: ReadonlySet<string>;
+  /**
+   * Shapes drawn otherwise than as they are stored, for a moment: faded and
+   * moved, as a shape coming onto a slide that is being presented. At no
+   * opacity a shape isn't drawn at all.
+   */
+  readonly shapeOverrides?: ReadonlyMap<string, ShapeOverride>;
   /** The arrow or shape whose words are open in the text overlay — see SceneShapeContext. */
   readonly editingLabelId?: string;
   /** The topic whose words are open in the text overlay — see SceneShapeContext. */
@@ -100,6 +106,13 @@ function inView(shape: Shape, view: Rect): boolean {
  * Per-shape painting lives in drawSceneShape, shared with the new-element
  * renderer, so exhaustiveness over shape kinds is checked in one place.
  */
+/** How one shape is drawn for the moment: its opacity scaled, and moved, in board units. */
+export interface ShapeOverride {
+  readonly opacity: number;
+  readonly dx: number;
+  readonly dy: number;
+}
+
 export function renderStaticScene(
   ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
   canvas: HTMLCanvasElement | OffscreenCanvas,
@@ -118,6 +131,7 @@ export function renderStaticScene(
     images,
     darkMode,
     bareFrames,
+    shapeOverrides,
   } = opts;
 
   // Hidden shapes are never painted, whoever is asking: the live board and
@@ -180,6 +194,8 @@ export function renderStaticScene(
   drawMindMapBranches(ctx, shapes, darkMode ?? false);
 
   for (const shape of shapes) {
+    const override = shapeOverrides?.get(shape.id);
+    if (override && override.opacity <= 0) continue;
     if (view && !inView(shape, view)) continue;
     // A member is cropped at its frame's edge — the thing that makes a frame a
     // frame rather than a drawn rectangle. Clipping per shape rather than
@@ -196,6 +212,11 @@ export function renderStaticScene(
       for (const frame of chain) clipToFrame(ctx, frame);
     }
 
+    if (override) {
+      ctx.save();
+      ctx.globalAlpha *= override.opacity;
+      ctx.translate(override.dx, override.dy);
+    }
     drawSceneShape(ctx, rc, shape, pendingErasureIds?.has(shape.id) ?? false, {
       images,
       darkMode,
@@ -206,6 +227,7 @@ export function renderStaticScene(
       editingNoteId,
       bareFrames,
     });
+    if (override) ctx.restore();
 
     if (chain.length > 0) ctx.restore();
   }

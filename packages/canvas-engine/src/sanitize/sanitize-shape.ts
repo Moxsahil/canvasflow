@@ -26,6 +26,7 @@ import { createNote } from '../shapes/note.js';
 import { createTopic, readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { readLink } from '../shapes/link.js';
 import { readSlideIndex } from '../frames/slides.js';
+import { appearOf } from '../frames/appear.js';
 import { currentFontFamily } from '../shapes/text.js';
 import { isGeoKind, type Shape } from '../shapes/shape.js';
 
@@ -181,6 +182,8 @@ export function sanitizeShape(
     // A board file keeps what was locked or hidden on the board it came from.
     ...(raw.locked === true && { locked: true }),
     ...(raw.hidden === true && { hidden: true }),
+    // And how it comes onto its slide, so a saved deck plays as it did.
+    ...appearOf(raw.appear),
   };
 }
 
