@@ -51,6 +51,7 @@ import {
   FRAME_LABEL_FONT_SIZE,
   fontSizeOf,
   frameForShape,
+  frameLabel,
   frameLabelAt,
   frameLabelBounds,
   framesIn,
@@ -489,6 +490,8 @@ import {
   PresentNotes,
   PresenterView,
   presenterViewWidth,
+  usePresentSettings,
+  type PresentSetting,
   type SlidesTab,
 } from './slides';
 import { NoticeDialog, type Notice } from './ui/NoticeDialog';
@@ -6418,6 +6421,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
   const [presenterViewOn, setPresenterViewOn] = useState(false);
   const viewShown = presenterViewOn && presenting && watchingSince === null && !phone;
   const viewWidth = presenterViewWidth(width);
+  // How the board's slides are presented, for everyone: kept in the board,
+  // and changed by whoever may edit it, which presenting doesn't take away.
+  const canChangePresentSettings = !accessRevoked && !(user?.readOnly ?? true);
+  const { store: presentSettingsStore, settings: presentSettings } = usePresentSettings(
+    doc.yDoc,
+    () => canChangePresentSettings,
+  );
+  const setPresentSetting = useCallback(
+    (key: PresentSetting, value: boolean) => presentSettingsStore.set(key, value),
+    [presentSettingsStore],
+  );
 
   const presentation = usePresentation({
     on: presenting,
@@ -6431,6 +6445,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     laser,
     reduceMotion:
       reduceMotion || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
+    animate: presentSettings.animate,
     onStart: () => {
       presentStartedAt.current = Date.now();
       setPresenterViewOn(false);
@@ -8663,7 +8678,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
 
             {/* Presenting: everything but the slide dark, and the bar that
                 moves through the deck. */}
-            {presentation.hole && <PresentMask hole={presentation.hole} camera={camera} />}
+            {presentation.hole && (
+              <PresentMask
+                hole={presentation.hole}
+                camera={camera}
+                title={
+                  presentSettings.title && presentation.slide
+                    ? frameLabel(presentation.slide)
+                    : undefined
+                }
+              />
+            )}
             {presenting && (
               <PresentBar
                 presentation={presentation}
@@ -8671,6 +8696,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onPresenterView={phone ? undefined : togglePresenterView}
                 viewOpen={viewShown}
                 inset={viewShown ? viewWidth : 0}
+                settings={presentSettings}
+                canChangeSettings={canChangePresentSettings}
+                onSetting={setPresentSetting}
+                container={editorRoot}
               />
             )}
             {/* The speaker notes, for whoever is presenting, on their own
@@ -8747,6 +8776,21 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 camera={camera}
                 screen={screen}
                 theme={presenceTheme}
+              />
+            )}
+            {/* Following a presentation, the presenter's pointer alone, if the
+                board is set to show it. */}
+            {presenting && watched && presentSettings.cursor && (
+              <CursorLayer
+                peersRef={peersRef}
+                subscribe={subscribe}
+                camera={camera}
+                screen={screen}
+                theme={presenceTheme}
+                only={(peer) =>
+                  peer.user.id === watched.userId &&
+                  peer.presenting?.startedAt === watched.startedAt
+                }
               />
             )}
 

@@ -6,8 +6,8 @@ import { EDITOR } from './support/urls';
  * renamed, put in another order by keyboard and by drag, the order kept
  * across a reload and taken back by an undo; shapes given entrances in the
  * Animations tab; then presented a screen and a step at a time, and left again;
- * and speaker notes written under a slide, read while presenting and in the
- * presenter view.
+ * speaker notes written under a slide, read while presenting and in the
+ * presenter view; and the board's presentation settings.
  *
  * Needs only the editor running; nothing here signs in.
  *
@@ -252,11 +252,16 @@ test('keeps speaker notes with a slide, for the presenter alone to read', async 
   // The presenter view, beside the slide in the same window and in step with it.
   await page.getByTestId('slides-start').click();
   await expect(counter).toHaveText('Slide 1 / 2');
-  const viewButton = page.getByTestId('present-view-button');
-  await viewButton.click();
+  // It is in the settings menu, which stays open for the next switch.
+  const toggleView = async () => {
+    await page.getByTestId('present-settings-button').click();
+    await page.getByTestId('present-view-item').click();
+    await page.keyboard.press('Escape');
+    await expect(page.getByTestId('present-settings')).toBeHidden();
+  };
+  await toggleView();
   const view = page.getByTestId('presenter-view');
   await expect(view).toBeVisible();
-  await expect(viewButton).toHaveAttribute('aria-pressed', 'true');
   await expect(view.getByTestId('presenter-counter')).toHaveText('Slide 1 / 2');
   await expect(view.getByTestId('presenter-next-label')).toHaveText('Next slide');
   await expect(view.getByTestId('presenter-timer')).toHaveText(/^\d+:\d\d$/);
@@ -279,11 +284,92 @@ test('keeps speaker notes with a slide, for the presenter alone to read', async 
   await expect(page.getByTestId('present-notes-button')).toBeVisible();
 
   // Up again, it goes with the presentation, and isn't up at the next start.
-  await viewButton.click();
+  await toggleView();
   await expect(view).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('present-bar')).toBeHidden();
   await page.getByTestId('slides-start').click();
   await expect(counter).toHaveText('Slide 1 / 2');
   await expect(view).toHaveCount(0);
+});
+
+test('keeps how the slides are presented with the board', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  // Two slides of different shapes, drawn as frames: a square and a wide one.
+  await page.keyboard.press('f');
+  await page.mouse.move(260, 220);
+  await page.mouse.down();
+  await page.mouse.move(460, 420, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.press('f');
+  await page.mouse.move(560, 220);
+  await page.mouse.down();
+  await page.mouse.move(960, 445, { steps: 6 });
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('ControlOrMeta+/');
+  await page.keyboard.type('Show or hide slides');
+  await page.keyboard.press('Enter');
+  await expect(panel(page).locator('li')).toHaveCount(2);
+  const [firstName, secondName] = await names(page);
+
+  await page.getByTestId('slides-start').click();
+  const counter = page.getByTestId('present-counter');
+  await expect(counter).toHaveText('Slide 1 / 2');
+
+  // The settings, from the gear: the glide on and the rest off, to begin with.
+  await page.getByTestId('present-settings-button').click();
+  const menu = page.getByTestId('present-settings');
+  const animate = page.getByTestId('present-setting-animate');
+  const title = page.getByTestId('present-setting-title');
+  await expect(animate).toHaveAttribute('aria-checked', 'true');
+  await expect(page.getByTestId('present-setting-cursor')).toHaveAttribute('aria-checked', 'false');
+  await expect(title).toHaveAttribute('aria-checked', 'false');
+  // The arrows move through the menu, not the slides, and Escape closes it,
+  // not the presentation.
+  await page.keyboard.press('ArrowDown');
+  await expect(counter).toHaveText('Slide 1 / 2');
+  await title.click();
+  await animate.click();
+  await expect(title).toHaveAttribute('aria-checked', 'true');
+  await expect(animate).toHaveAttribute('aria-checked', 'false');
+  await page.keyboard.press('Escape');
+  await expect(menu).toBeHidden();
+  await expect(page.getByTestId('present-bar')).toBeVisible();
+
+  // The slide's name on it.
+  const shown = page.getByTestId('present-title');
+  await expect(shown).toHaveText(firstName!);
+
+  // Without the glide, the next slide is there at once: the window onto the
+  // board is its shape two frames after the key, as it is once all is still.
+  const widthNow = () =>
+    page.getByTestId('present-mask').evaluate((el) => el.getBoundingClientRect().width);
+  const before = await widthNow();
+  const jumped = await page.evaluate(async () => {
+    document.body.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    return document.querySelector('[data-testid="present-mask"]')!.getBoundingClientRect().width;
+  });
+  await expect(counter).toHaveText('Slide 2 / 2');
+  await expect(shown).toHaveText(secondName!);
+  await page.waitForTimeout(800);
+  expect(Math.abs(before - (await widthNow()))).toBeGreaterThan(50);
+  expect(jumped).toBeCloseTo(await widthNow(), 0);
+
+  // Kept with the board: there after a reload.
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(500);
+  await page.reload();
+  await page.mouse.click(700, 650);
+  await page.keyboard.press('ControlOrMeta+/');
+  await page.keyboard.type('Show or hide slides');
+  await page.keyboard.press('Enter');
+  await page.getByTestId('slides-start').click();
+  await expect(counter).toHaveText('Slide 1 / 2');
+  await expect(shown).toHaveText(firstName!);
+  await page.getByTestId('present-settings-button').click();
+  await expect(animate).toHaveAttribute('aria-checked', 'false');
+  await expect(title).toHaveAttribute('aria-checked', 'true');
 });

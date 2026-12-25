@@ -1,10 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowLeft, ArrowRight, Maximize, Minimize, NotebookText, PanelRight } from 'lucide-react';
+import { ArrowLeft, ArrowRight, Maximize, Minimize, NotebookText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GlassDock, GlassDockItem, GlassDockSeparator } from '@/components/ui/glass-dock';
 import { MenuGlide } from '@/components/ui/menu-look';
 import { useT } from '../i18n';
 import { TOP_ACTION_BUTTON } from '../toolbar/top-actions';
+import type { PresentSetting, PresentSettings } from './present-settings';
+import { PresentSettingsMenu } from './PresentSettingsMenu';
 import type { Presentation } from './usePresentation';
 
 /** How long the bar stays once the pointer has stopped moving. */
@@ -12,10 +14,10 @@ const IDLE_MS = 2600;
 
 /**
  * The bar along the bottom while the slides are presented: back, where you
- * are in the deck, forward, the speaker notes, the presenter view, full
- * screen, and the way out. It gets out of the
- * slide's way when the pointer rests, and comes back as soon as it moves or a
- * key is pressed.
+ * are in the deck, forward, the speaker notes, full screen, the settings
+ * (with the presenter view), and the way out. It gets out of the slide's way
+ * when the pointer rests, and comes back as soon as it moves or a key is
+ * pressed.
  */
 export function PresentBar({
   presentation,
@@ -23,6 +25,10 @@ export function PresentBar({
   onPresenterView,
   viewOpen = false,
   inset = 0,
+  settings,
+  canChangeSettings = false,
+  onSetting,
+  container = null,
 }: {
   presentation: Presentation;
   /** Watching someone else's presentation: their name. The pages are theirs to turn. */
@@ -33,10 +39,20 @@ export function PresentBar({
   viewOpen?: boolean;
   /** How much of the screen's right-hand side the presenter view takes: the bar keeps to the slide. */
   inset?: number;
+  /** The board's presentation settings, for the presenter's settings menu. */
+  settings?: PresentSettings;
+  canChangeSettings?: boolean;
+  onSetting?: (key: PresentSetting, value: boolean) => void;
+  /** The editor root, which the settings menu portals into. */
+  container?: HTMLElement | null;
 }) {
   const t = useT();
   const bar = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
+  // The bar stays while its menu is open, which hangs outside it.
+  const [menuOpen, setMenuOpen] = useState(false);
+  const menuOpenRef = useRef(menuOpen);
+  menuOpenRef.current = menuOpen;
 
   useEffect(() => {
     let timer = 0;
@@ -45,8 +61,12 @@ export function PresentBar({
       window.clearTimeout(timer);
       timer = window.setTimeout(() => {
         const el = bar.current;
-        // Not while the pointer is on it or a key has moved into it.
-        if (el && (el.matches(':hover') || el.contains(document.activeElement))) wake();
+        // Not while the pointer is on it, a key has moved into it, or its menu is open.
+        if (
+          menuOpenRef.current ||
+          (el && (el.matches(':hover') || el.contains(document.activeElement)))
+        )
+          wake();
         else setIdle(true);
       }, IDLE_MS);
     };
@@ -158,23 +178,6 @@ export function PresentBar({
             </button>
           </GlassDockItem>
         )}
-        {watching === null && onPresenterView && (
-          <GlassDockItem
-            id="presenter-view"
-            label={viewOpen ? t('present.view.close') : t('present.view.open')}
-          >
-            <button
-              type="button"
-              className={TOP_ACTION_BUTTON}
-              onClick={onPresenterView}
-              aria-label={t('present.view.open')}
-              aria-pressed={viewOpen}
-              data-testid="present-view-button"
-            >
-              <PanelRight aria-hidden="true" />
-            </button>
-          </GlassDockItem>
-        )}
         {/* Only where the page can take the whole screen: not on an iPhone. */}
         {canFullscreen && (
           <GlassDockItem
@@ -190,6 +193,18 @@ export function PresentBar({
               {fullscreen ? <Minimize aria-hidden="true" /> : <Maximize aria-hidden="true" />}
             </button>
           </GlassDockItem>
+        )}
+        {watching === null && settings && onSetting && (
+          <PresentSettingsMenu
+            settings={settings}
+            canChange={canChangeSettings}
+            onChange={onSetting}
+            onPresenterView={onPresenterView}
+            viewOpen={viewOpen}
+            open={menuOpen}
+            onOpenChange={setMenuOpen}
+            container={container}
+          />
         )}
         <GlassDockItem
           id="end"

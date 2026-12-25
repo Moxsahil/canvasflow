@@ -89,6 +89,11 @@ export interface PresentationOptions {
   laser: Laser;
   /** Whoever asked for less motion gets cuts instead of glides. */
   reduceMotion: boolean;
+  /**
+   * The board's own say: false cuts from one slide straight to the next for
+   * everyone, though shapes still come in as they were set to. Glides by default.
+   */
+  animate?: boolean;
   /** Just before the slides take the screen: put away what's open on the board. */
   onStart?: () => void;
   /** Just after: the slide that was showing, to come back to. */
@@ -160,6 +165,7 @@ export function usePresentation({
   setCamera,
   laser,
   reduceMotion,
+  animate = true,
   onStart,
   onEnd,
   follow = null,
@@ -201,7 +207,7 @@ export function usePresentation({
       const to = presentCamera(target, boardRef.current);
       const fromCamera = getCamera();
       const fromHole = holeRef.current ?? target;
-      if (instant || reduceMotion) {
+      if (instant || reduceMotion || !animate) {
         setCamera(to);
         setHole(target);
         return;
@@ -224,7 +230,7 @@ export function usePresentation({
       };
       glide.current = requestAnimationFrame(step);
     },
-    [getCamera, setCamera, reduceMotion, stopGlide],
+    [getCamera, setCamera, reduceMotion, animate, stopGlide],
   );
 
   const entrances = useMemo(() => (slide ? slideEntrances(slide.id, shapes) : []), [slide, shapes]);
@@ -424,6 +430,9 @@ export function usePresentation({
   useEffect(() => {
     if (!on) return;
     const onKey = (event: KeyboardEvent) => {
+      // A menu open over the slides has the keys: arrows move through its
+      // rows, and Escape closes it rather than the presentation.
+      if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
       if (!key(event)) return;
       event.preventDefault();
       event.stopPropagation();
