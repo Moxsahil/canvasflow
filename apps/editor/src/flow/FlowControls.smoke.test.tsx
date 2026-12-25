@@ -113,22 +113,19 @@ describe('FlowButton smoke', () => {
   const button = (playing: boolean) =>
     renderToString(<FlowButton playing={playing} onToggle={noop} />);
 
-  it('says Play, with the play mark, until the flow plays', () => {
+  it('is named Play, with the play mark, until the flow plays', () => {
     const html = button(false);
-    expect(html).toContain('<span>Play</span>');
-    // The other word, which keeps it as wide while it plays.
-    expect(html).toContain('data-other="Stop"');
+    // An icon in the bar at the top right: its name is a label, and the bar's
+    // tooltip says the longer "Play the flow".
+    expect(html).toContain('aria-label="Play"');
     expect(html).toContain('lucide-play');
-    expect(html).toContain('title="Play the flow"');
     expect(html).toContain('aria-pressed="false"');
   });
 
-  it('says Stop, with the stop mark, while it plays', () => {
+  it('is named Stop, with the stop mark, while it plays', () => {
     const html = button(true);
-    expect(html).toContain('<span>Stop</span>');
-    expect(html).toContain('data-other="Play"');
+    expect(html).toContain('aria-label="Stop"');
     expect(html).toContain('lucide-square');
-    expect(html).toContain('title="Stop the flow"');
     expect(html).toContain('aria-pressed="true"');
   });
 });

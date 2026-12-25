@@ -743,8 +743,6 @@
   "sync.unknown": "알 수 없음",
   "zoom.reset": "확대/축소 초기화",
   "search.close": "검색 닫기",
-  "search.placeholder": "검색…",
-  "search.label": "검색",
   "sidebar.title": "사이드바",
   "sidebar.mobileDescription": "모바일 사이드바를 표시해요.",
   "sidebar.toggle": "사이드바 전환",

@@ -82,7 +82,7 @@ test('plays the arrows, breaks and repairs them, and leaves the board as it was'
   await page.keyboard.press('Escape');
 
   const playButton = page.getByTestId('flow-button');
-  await expect(playButton).toHaveText('Play');
+  await expect(playButton).toHaveAccessibleName('Play');
   const before = await playButton.boundingBox();
   await playButton.click();
   const status = page.getByTestId('flow-status');
@@ -91,10 +91,12 @@ test('plays the arrows, breaks and repairs them, and leaves the board as it was'
   // The editor is as it was, and the button that played it now stops it.
   await expect(page.getByTestId('toolbar-rectangle')).toBeVisible();
   await expect(page.getByTestId('diagrams-button')).toBeVisible();
-  await expect(playButton).toHaveText('Stop');
+  await expect(playButton).toHaveAccessibleName('Stop');
   await expect(playButton).toHaveAttribute('aria-pressed', 'true');
-  // Just as wide as it said Play, so the buttons to its left have not moved.
-  expect(await playButton.boundingBox()).toEqual(before);
+  // The same size as it was when it said Play, so the buttons to its left have
+  // not moved. Measured with the mouse off the bar, which grows what it rests on.
+  await page.mouse.move(600, 600);
+  await expect.poll(() => playButton.boundingBox()).toEqual(before);
   // Something moves along the arrows.
   await expect.poll(() => flowDrawn(page)).toBe(true);
 
@@ -135,7 +137,7 @@ test('plays the arrows, breaks and repairs them, and leaves the board as it was'
   await page.keyboard.press('Escape');
   await expect(page.getByTestId('flow-controls')).toHaveCount(0);
   await expect(page.getByTestId('flow-layer')).toHaveCount(0);
-  await expect(playButton).toHaveText('Play');
+  await expect(playButton).toHaveAccessibleName('Play');
 
   // So does the button at the top right, and so does picking a tool, which
   // goes back to editing with it.

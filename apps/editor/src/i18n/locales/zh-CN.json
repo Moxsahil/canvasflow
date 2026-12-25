@@ -743,8 +743,6 @@
   "sync.unknown": "未知",
   "zoom.reset": "重置缩放",
   "search.close": "关闭搜索",
-  "search.placeholder": "搜索…",
-  "search.label": "搜索",
   "sidebar.title": "侧边栏",
   "sidebar.mobileDescription": "显示移动端侧边栏。",
   "sidebar.toggle": "切换侧边栏",

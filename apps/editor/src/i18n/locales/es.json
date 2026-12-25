@@ -756,8 +756,6 @@
   "sync.unknown": "Desconocido",
   "zoom.reset": "Restablecer zoom",
   "search.close": "Cerrar búsqueda",
-  "search.placeholder": "Buscar…",
-  "search.label": "Buscar",
   "sidebar.title": "Barra lateral",
   "sidebar.mobileDescription": "Muestra la barra lateral en el móvil.",
   "sidebar.toggle": "Mostrar u ocultar la barra lateral",

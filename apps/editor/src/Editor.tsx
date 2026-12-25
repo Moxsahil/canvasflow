@@ -203,7 +203,8 @@ import { AppSidebar, readSidebarState, SidebarCornerButton } from './menu';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { PhoneToolTray, Toolbar } from './toolbar/Toolbar';
 import { ToolLockButton } from './toolbar/ToolLockButton';
-import { GlassDock } from '@/components/ui/glass-dock';
+import { GlassDock, GlassDockItem } from '@/components/ui/glass-dock';
+import { MenuGlide } from '@/components/ui/menu-look';
 import { NoteEditor } from './text-editor/NoteEditor';
 import { TextEditor } from './text-editor/TextEditor';
 import {
@@ -426,7 +427,7 @@ import {
   type ImageExportSettings,
 } from './file';
 import { ExportImageDialog } from './export';
-import { FindBar, useCanvasSearch } from './search';
+import { FindBar, FindButton, useCanvasSearch } from './search';
 import { AccessRevokedDialog, ShareDialog, useShareLive } from './share';
 import { useBoardOverview } from './share/useBoardOverview';
 import {
@@ -563,6 +564,11 @@ const ZOOM_PANEL_GAP = 12;
  * narrower, it sits just under that row.
  */
 const BACK_TO_CONTENT_TOP_ROW_WIDTH = 1100;
+/**
+ * Below this board width the find bar, centred at the top, would run into the
+ * buttons at the top right, so the top row steps aside while it is open.
+ */
+const FIND_BAR_TOP_ROW_WIDTH = 1180;
 
 /**
  * How tightly a drag follows the pointer, per second. Higher is snappier;
@@ -7812,7 +7818,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       data-phone={phone ? '' : undefined}
       data-reduce-motion={reduceMotion ? '' : undefined}
       // A phone's find bar takes the whole top row while it is open.
-      data-searching={phone && search.open ? '' : undefined}
+      data-searching={search.open && (phone || width < FIND_BAR_TOP_ROW_WIDTH) ? '' : undefined}
       // Read by global.css, which hides the sidebar on it. The chrome drawn
       // below is simply left out of the tree instead.
       data-chrome-hidden={chromeHidden ? '' : undefined}
@@ -8271,12 +8277,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
 
             {/* The way out of pen mode, top left while it is on. */}
             {!chromeHidden && penModeOn && (
-              <ExitPenModeButton onExit={exitPenMode} belowTopRow={phone} />
+              <ExitPenModeButton onExit={exitPenMode} belowTopRow={phone || search.open} />
             )}
 
             {/* The way back to what is drawn, top centre while all of it is
                 off screen. */}
-            {!chromeHidden && backToContent.shown && (
+            {/* Not while the find bar holds the top centre: finding is a way
+                back to the drawing too. */}
+            {!chromeHidden && backToContent.shown && !search.open && (
               <BackToContentButton
                 onSelect={handleBackToContent}
                 belowTopRow={phone || width < BACK_TO_CONTENT_TOP_ROW_WIDTH}
@@ -8306,34 +8314,54 @@ export function Editor({ boardId, local = false }: EditorProps) {
 
           With the chrome away this corner is the one thing left on screen: the
           way out stands exactly where the share button stands the rest of the
-          time. ⌘F still has to land somewhere, so the search comes up on its
-          own for as long as it is in use and leaves on Escape like the rest. */}
+          time. ⌘F still has to land somewhere: the find bar, top centre, comes
+          down for as long as it is in use and leaves on Escape like the rest. */}
+            <FindBar search={search} phone={phone} />
             <div className="cf-top-right-dock">
               {/* Under the buttons, out of their row: the dock is laid out
                   the same with or without it. */}
               {showWelcome && !phone && <WelcomeTopHint />}
-              {!chromeHidden && !local && (
-                <CommentsMenu
-                  threads={comments.threads}
-                  photos={commentPhotos}
-                  theme={presenceTheme}
-                  openThreadId={commenting.openThreadId}
-                  onSelect={showCommentThread}
-                  container={editorRoot}
-                />
-              )}
-              {(!chromeHidden || search.open) && (
-                <FindBar search={search} expandedWidth={phone ? width - 16 : undefined} />
-              )}
+              {/* Comments, search, play and Ask AI share one bar, the bottom
+                  dock's build with its tooltip hanging below, and as tall as
+                  the share button beside it: 3px round its 28px buttons. */}
               {!chromeHidden && (
-                <FlowButton playing={flowOn} onToggle={flowOn ? flow.exit : flow.enter} />
-              )}
-              {!chromeHidden && !readOnly && (
-                <DiagramsButton
-                  open={diagramsOpen && !diagramsMinimized}
-                  onToggle={toggleDiagrams}
-                  onWarm={accountHere ? diagrams.warmUsage : undefined}
-                />
+                <GlassDock
+                  aria-label={t('board.actions')}
+                  tooltipSide="below"
+                  className="cf-top-actions py-[3px]"
+                >
+                  {/* The menus' highlight, gliding from button to button. */}
+                  <MenuGlide follow="pointer" />
+                  {!chromeHidden && !local && (
+                    <GlassDockItem id="comments" label={t('comments.title')}>
+                      <CommentsMenu
+                        threads={comments.threads}
+                        photos={commentPhotos}
+                        theme={presenceTheme}
+                        openThreadId={commenting.openThreadId}
+                        onSelect={showCommentThread}
+                        container={editorRoot}
+                      />
+                    </GlassDockItem>
+                  )}
+                  <GlassDockItem id="search" label={t('menu.findOnCanvas')}>
+                    <FindButton search={search} />
+                  </GlassDockItem>
+                  {!chromeHidden && (
+                    <GlassDockItem id="flow" label={flowOn ? t('flow.stopFlow') : t('flow.button')}>
+                      <FlowButton playing={flowOn} onToggle={flowOn ? flow.exit : flow.enter} />
+                    </GlassDockItem>
+                  )}
+                  {!chromeHidden && !readOnly && (
+                    <GlassDockItem id="diagrams" label={t('diagrams.button')}>
+                      <DiagramsButton
+                        open={diagramsOpen && !diagramsMinimized}
+                        onToggle={toggleDiagrams}
+                        onWarm={accountHere ? diagrams.warmUsage : undefined}
+                      />
+                    </GlassDockItem>
+                  )}
+                </GlassDock>
               )}
               {chromeHidden ? (
                 <ExitModeButton mode={viewMode ? 'view' : 'focus'} onExit={exitMode} />
@@ -8372,7 +8400,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 drawing stands — which steps down below it while both are up. */}
             {flowOn && (
               <FlowControls
-                belowTopRow={phone}
+                belowTopRow={phone || search.open}
                 onPlace={setFlowPlace}
                 // With the chrome away the button that stops it is too.
                 onStop={chromeHidden ? flow.exit : undefined}
