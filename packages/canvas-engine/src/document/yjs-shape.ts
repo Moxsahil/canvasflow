@@ -1,6 +1,7 @@
 import { JUNCTION_SIZE } from '../shapes/junction.js';
 import * as Y from 'yjs';
 import { readLink } from '../shapes/link.js';
+import { slideIndexOf } from '../frames/slides.js';
 import { readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { DEFAULT_NOTE_FONT_SIZE, DEFAULT_NOTE_SIZE } from '../shapes/note.js';
 import { shapeTextFields } from '../shapes/shape-text.js';
@@ -178,6 +179,8 @@ export function shapeToYMap(shape: Shape): Y.Map<unknown> {
       map.set('width', shape.width);
       map.set('height', shape.height);
       map.set('name', shape.name);
+      // Written only once the frame has a place among the slides.
+      if (shape.slideIndex !== undefined) map.set('slideIndex', shape.slideIndex);
       break;
     case 'topic':
       map.set('text', shape.text);
@@ -532,6 +535,7 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
         // Coerced like every other stored string: a frame is a container, and
         // a non-string here would take the board down at the first draw.
         name: readTextValue(map.get('name')),
+        ...slideIndexOf(map.get('slideIndex')),
       } as Shape);
     case 'topic': {
       const parentId = map.get('parentId');

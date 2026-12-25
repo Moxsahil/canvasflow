@@ -1,0 +1,35 @@
+/* Down the right-hand side: under the top row of buttons, level with the
+   bottom of the board, opposite the sidebar. As wide as that row, measured
+   by the editor, so the panel's sides line up with the bar of icons on the
+   left and the share button on the right. */
+.cf-slides-panel {
+  position: absolute;
+  top: 4rem;
+  right: 1rem;
+  bottom: 1rem;
+  width: var(--cf-slides-width, 16rem);
+  z-index: var(--zIndex-layerUI);
+}
+
+/* On a phone, a row of slides above the toolbar instead. */
+.cf-editor[data-phone] .cf-slides-panel {
+  top: auto;
+  left: calc(0.5rem + env(safe-area-inset-left));
+  right: calc(0.5rem + env(safe-area-inset-right));
+  bottom: calc(var(--cf-phone-dock-height, 6rem) + 1rem + env(safe-area-inset-bottom));
+  width: auto;
+  height: 12rem;
+}
+
+.cf-editor[data-phone] .cf-slides-list {
+  flex-direction: row;
+}
+
+.cf-editor[data-phone] .cf-slide-row {
+  width: 9rem;
+}
+
+/* The style panel stands to the left of the slides, not under them. */
+.cf-editor[data-slides-open]:not([data-phone]) .cf-properties-container {
+  right: calc(var(--cf-slides-width, 16rem) + 2rem);
+}
