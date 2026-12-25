@@ -64,6 +64,8 @@ interface UseKeyboardShortcutsOptions {
   onToggleViewMode: () => void;
   onToggleCanvasStats: () => void;
   onToggleComments: () => void;
+  /** A new slide after the last one. */
+  onAddSlide: () => void;
   onOpenFile: () => void;
   onSaveFile: () => void;
   onExportImage: () => void;
@@ -123,6 +125,7 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
     onToggleViewMode,
     onToggleCanvasStats,
     onToggleComments,
+    onAddSlide,
     onOpenFile,
     onSaveFile,
     onExportImage,
@@ -297,6 +300,20 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
       if (!mod && event.altKey && !event.shiftKey && event.code === 'KeyR') {
         event.preventDefault();
         onToggleViewMode();
+        return;
+      }
+
+      // Add a slide: Alt+A. By code, as the other Alt keys are, and left to a
+      // text field, where Alt+A is a character on several layouts.
+      if (
+        !mod &&
+        event.altKey &&
+        !event.shiftKey &&
+        event.code === 'KeyA' &&
+        !isTypingTarget(event.target)
+      ) {
+        event.preventDefault();
+        if (!event.repeat) onAddSlide();
         return;
       }
 
@@ -565,6 +582,7 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
     onToggleViewMode,
     onToggleCanvasStats,
     onToggleComments,
+    onAddSlide,
     onOpenFile,
     onSaveFile,
     onExportImage,

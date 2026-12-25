@@ -106,6 +106,11 @@ import {
   lockSourcesOf,
   shapeHandleAt,
   visibleShapes,
+  createFrame,
+  frameBounds,
+  newSlideIndex,
+  slideMoveUpdates,
+  slidesInOrder,
   withHandlePointInserted,
   withHandlePointMoved,
   withSegmentMoved,
@@ -462,6 +467,7 @@ import {
 import { ConfirmDialog } from './ui';
 import { rich, t as translate, useI18n, useT } from './i18n';
 import { CornerMark } from './ui/CornerMark';
+import { newSlideRect, slideCamera, SlidesButton, SlidesPanel } from './slides';
 import { NoticeDialog, type Notice } from './ui/NoticeDialog';
 import { BoardLoading } from './ui/BoardLoading';
 import { Toast, useToast } from './ui/Toast';
@@ -569,6 +575,14 @@ const BACK_TO_CONTENT_TOP_ROW_WIDTH = 1100;
  * buttons at the top right, so the top row steps aside while it is open.
  */
 const FIND_BAR_TOP_ROW_WIDTH = 1180;
+/** The slides panel closed: none of the board is covered. */
+const NO_INSET = { right: 0, bottom: 0 } as const;
+/** The slides panel's width until the row above it has been measured, and its bounds. */
+const SLIDES_WIDTH = 256;
+const SLIDES_MIN_WIDTH = 240;
+const SLIDES_MAX_WIDTH = 480;
+/** The board's margin at the right, and the room kept between the panel and a slide shown beside it. */
+const SLIDES_MARGIN = 16;
 
 /**
  * How tightly a drag follows the pointer, per second. Higher is snappier;
@@ -5993,6 +6007,136 @@ export function Editor({ boardId, local = false }: EditorProps) {
     if (next) glideCamera(next);
   }, [dismissBackToContent, cameraFraming, shownShapes, glideCamera]);
 
+  // ── Slides ───────────────────────────────────────────────────────────────
+  // Every frame standing in no other frame is a slide, in the order its
+  // `slideIndex` gives. The panel lists them; nothing about it is saved but
+  // the order and the frames' names, which are the board's.
+  const [slidesOpen, setSlidesOpen] = useState(false);
+  const [pickedSlideId, setPickedSlideId] = useState<string | null>(null);
+  const slides = useMemo(() => slidesInOrder(shownShapes), [shownShapes]);
+  const slidesShown = slidesOpen && !chromeHidden && !flowOn;
+  // The slide selected on the board, or failing that the one picked last.
+  const activeSlideId = useMemo(() => {
+    const only = selectedIds.length === 1 ? selectedIds[0] : undefined;
+    if (only && slides.some((slide) => slide.id === only)) return only;
+    return pickedSlideId && slides.some((slide) => slide.id === pickedSlideId)
+      ? pickedSlideId
+      : null;
+  }, [selectedIds, slides, pickedSlideId]);
+  // As wide as the row of buttons above it, from the left edge of the bar of
+  // icons to the right edge of the share button, so the panel's sides line up
+  // with that row's. Measured, since the row grows as people join.
+  const [slidesWidth, setSlidesWidth] = useState(SLIDES_WIDTH);
+  useLayoutEffect(() => {
+    if (!slidesShown || phone || !editorRoot) return;
+    const bar = editorRoot.querySelector<HTMLElement>('.cf-top-actions');
+    const row = editorRoot.querySelector<HTMLElement>('.cf-top-right-dock');
+    if (!bar || !row) return;
+    const measure = () => {
+      const left = bar.getBoundingClientRect();
+      const right = row.getBoundingClientRect();
+      // Stepped aside for the find bar: keep the width it had.
+      if (left.width === 0 || right.width === 0) return;
+      setSlidesWidth(
+        Math.round(Math.min(SLIDES_MAX_WIDTH, Math.max(SLIDES_MIN_WIDTH, right.right - left.left))),
+      );
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(bar);
+    observer.observe(row);
+    return () => observer.disconnect();
+  }, [slidesShown, phone, editorRoot]);
+
+  // What the panel covers of the board: the right-hand side on a desktop
+  // (the panel and its margins), the bottom on a phone, above the toolbar.
+  const slidesCover = useMemo(
+    () =>
+      phone ? { right: 0, bottom: 304 } : { right: slidesWidth + SLIDES_MARGIN * 2, bottom: 0 },
+    [phone, slidesWidth],
+  );
+  const slidesInset = slidesShown ? slidesCover : NO_INSET;
+
+  const goToSlide = useCallback(
+    (id: string) => {
+      const slide = slides.find((candidate) => candidate.id === id);
+      if (!slide) return;
+      setPickedSlideId(id);
+      glideCamera(slideCamera(frameBounds(slide), { width, height }, slidesInset));
+    },
+    [slides, glideCamera, width, height, slidesInset],
+  );
+
+  /**
+   * A new slide after the last one, its size and on its line, named by its
+   * number. Opens the panel and shows the slide, so it can be filled at once.
+   */
+  const addSlide = useCallback(() => {
+    if (readOnly) return;
+    const view = cameraRef.current;
+    const inset = slidesCover;
+    const centre = {
+      x: view.x + Math.max(1, width - inset.right) / 2 / view.zoom,
+      y: view.y + Math.max(1, height - inset.bottom) / 2 / view.zoom,
+    };
+    const rect = newSlideRect(slides, shapes, centre);
+    const { slideIndex, updates } = newSlideIndex(slides);
+    const slide = createFrame({
+      id: genId(),
+      ...rect,
+      name: t('slides.defaultName', { number: slides.length + 1 }),
+      slideIndex,
+    });
+    doc.breakUndoGroup();
+    doc.batch(() => {
+      if (updates.length > 0) {
+        doc.updateShapes(
+          updates.map(({ id, slideIndex: key }) => ({ id, patch: { slideIndex: key } })),
+          { allowLocked: new Set(updates.map(({ id }) => id)) },
+        );
+      }
+      doc.addShape(slide);
+    });
+    doc.breakUndoGroup();
+    setSlidesOpen(true);
+    setPickedSlideId(slide.id);
+    glideCamera(slideCamera(frameBounds(slide), { width, height }, inset));
+  }, [readOnly, slidesCover, width, height, slides, shapes, t, doc, glideCamera]);
+
+  const renameSlide = useCallback(
+    (id: string, name: string) => {
+      if (readOnly) return;
+      doc.breakUndoGroup();
+      doc.updateShape(id, { name });
+      doc.breakUndoGroup();
+    },
+    [readOnly, doc],
+  );
+
+  /**
+   * Move a slide. Its order isn't an edit of the frame's drawing, so a locked
+   * slide moves as freely as any other.
+   */
+  const moveSlide = useCallback(
+    (id: string, to: number) => {
+      if (readOnly) return;
+      const updates = slideMoveUpdates(slides, id, to);
+      if (updates.length === 0) return;
+      doc.breakUndoGroup();
+      doc.updateShapes(
+        updates.map(({ id: frameId, slideIndex }) => ({ id: frameId, patch: { slideIndex } })),
+        { allowLocked: new Set(updates.map(({ id: frameId }) => frameId)) },
+      );
+      doc.breakUndoGroup();
+    },
+    [readOnly, slides, doc],
+  );
+
+  // From what is on screen: while a flow plays the panel is away, and asking
+  // for it brings it back once the flow stops.
+  const toggleSlides = useCallback(() => setSlidesOpen(!slidesShown), [slidesShown]);
+  const closeSlides = useCallback(() => setSlidesOpen(false), []);
+
   // Folded to the zoom level alone wherever the whole panel would reach the
   // toolbar centred beside it: the room is what is left of half the board
   // once half the toolbar, the panel's own inset and a gap are taken off.
@@ -7548,6 +7692,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     onToggleFocusMode: toggleFocusMode,
     onToggleViewMode: toggleViewMode,
     onToggleCanvasStats: toggleCanvasStats,
+    onAddSlide: addSlide,
     onToggleComments: toggleComments,
     onOpenFile: openBoardFile,
     onSaveFile: saveBoardFileToDisk,
@@ -7599,6 +7744,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
       toggleCanvasStats,
       toggleComments,
       toggleDiagrams,
+      toggleSlides,
+      addSlide,
       playFlow: flow.enter,
       undo: handleUndo,
       redo: handleRedo,
@@ -7822,6 +7969,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       // Read by global.css, which hides the sidebar on it. The chrome drawn
       // below is simply left out of the tree instead.
       data-chrome-hidden={chromeHidden ? '' : undefined}
+      data-slides-open={slidesShown ? '' : undefined}
       // Read by global.css too: the sidebar steps aside while the diagrams
       // panel is open, and is back once it is closed or minimized.
       data-diagrams-open={
@@ -7834,6 +7982,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
           overflow: 'hidden',
           // Overrides the neutral default in cursors.css for the whole editor.
           ...(pointerCursor ? { '--cursor-select': pointerCursor } : {}),
+          // The slides panel's measured width, for it and the style panel beside it.
+          '--cf-slides-width': `${slidesWidth}px`,
           // Settings ▸ Appearance's accent, over the theme's blue.
           ...(accent === 'blue' ? {} : accentThemeVars(accent, resolvedTheme === 'dark')),
         } as React.CSSProperties
@@ -8309,6 +8459,28 @@ export function Editor({ boardId, local = false }: EditorProps) {
               />
             )}
 
+            {/* The board's slides, down the right-hand side. Put away while a
+                flow plays, which has the board to itself. Ahead of the top
+                row, so the bar's tooltips hang over the panel, not under it. */}
+            {slidesShown && (
+              <SlidesPanel
+                slides={slides}
+                shapes={shownShapes}
+                images={boardPictures.cache}
+                dark={resolvedTheme === 'dark'}
+                background={canvasBackgroundFor(resolvedTheme === 'dark' ? 'dark' : 'light')}
+                activeId={activeSlideId}
+                width={phone ? null : slidesWidth}
+                canEdit={!readOnly}
+                lockedIds={lockedIds}
+                onGo={goToSlide}
+                onAdd={addSlide}
+                onRename={renameSlide}
+                onMove={moveSlide}
+                onClose={closeSlides}
+              />
+            )}
+
             {/* Top-right chrome shares one axis; the dock places them so neither
           child has to know the other's width.
 
@@ -8320,10 +8492,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
             <div className="cf-top-right-dock">
               {/* Under the buttons, out of their row: the dock is laid out
                   the same with or without it. */}
-              {showWelcome && !phone && <WelcomeTopHint />}
-              {/* Comments, search, play and Ask AI share one bar, the bottom
-                  dock's build with its tooltip hanging below, and as tall as
-                  the share button beside it: 3px round its 28px buttons. */}
+              {showWelcome && !phone && !slidesShown && <WelcomeTopHint />}
+              {/* Comments, search, play, slides and Ask AI share one bar, the
+                  bottom dock's build with its tooltip hanging below, and as
+                  tall as the share button beside it: 3px round its 28px
+                  buttons. */}
               {!chromeHidden && (
                 <GlassDock
                   aria-label={t('board.actions')}
@@ -8352,6 +8525,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
                       <FlowButton playing={flowOn} onToggle={flowOn ? flow.exit : flow.enter} />
                     </GlassDockItem>
                   )}
+                  <GlassDockItem id="slides" label={t('slides.title')}>
+                    <SlidesButton open={slidesShown} onToggle={toggleSlides} />
+                  </GlassDockItem>
                   {!chromeHidden && !readOnly && (
                     <GlassDockItem id="diagrams" label={t('diagrams.button')}>
                       <DiagramsButton
@@ -8848,7 +9024,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
               />
             )}
 
-            {!chromeHidden && <CornerMark canvasWidth={width} />}
+            {!chromeHidden && !slidesShown && <CornerMark canvasWidth={width} />}
 
             {/* Just above the zoom panel, or in its corner while it is away. */}
             <Toast toast={toast.toast} />

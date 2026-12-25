@@ -429,6 +429,12 @@ export interface FrameShape extends BaseShape {
   readonly height: number;
   /** Shown above the top-left corner. Blank falls back to a default label. */
   readonly name: string;
+  /**
+   * Where this frame comes in the board's slides: a sort key, compared as a
+   * string, so moving one slide rewrites one frame. Absent on a frame nobody
+   * has put in order, which follows the ordered ones in board order.
+   */
+  readonly slideIndex?: string;
 }
 
 // --- Mind map topic ---

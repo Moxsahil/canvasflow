@@ -25,6 +25,7 @@ import { createEmbed, resolveEmbed } from '../shapes/embed.js';
 import { createNote } from '../shapes/note.js';
 import { createTopic, readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { readLink } from '../shapes/link.js';
+import { readSlideIndex } from '../frames/slides.js';
 import { currentFontFamily } from '../shapes/text.js';
 import { isGeoKind, type Shape } from '../shapes/shape.js';
 
@@ -349,6 +350,8 @@ function rebuildShape(
         width,
         height,
         name: typeof candidate.name === 'string' ? candidate.name : '',
+        // Kept, so a deck saved to a file opens in the order it was saved in.
+        slideIndex: readSlideIndex(candidate.slideIndex),
       });
     }
 

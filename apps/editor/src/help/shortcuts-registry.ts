@@ -63,6 +63,7 @@ export const SHORTCUTS: ShortcutCategory[] = [
       { keys: 'mod+x', descriptionKey: 'shortcuts.cutSelection' },
       { keys: 'mod+v', descriptionKey: 'shortcuts.paste' },
       { keys: 'mod+d', descriptionKey: 'shortcuts.duplicateSelection' },
+      { keys: 'alt+a', descriptionKey: 'shortcuts.addSlide' },
       { keys: 'tab', descriptionKey: 'shortcuts.addChildTopic' },
       { keys: 'enter', descriptionKey: 'shortcuts.addSiblingTopic' },
       { keys: 'tab', altKeys: 'shift+tab', descriptionKey: 'shortcuts.noteBeside' },

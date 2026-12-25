@@ -26,9 +26,11 @@ import {
   MoveDown,
   MoveUp,
   Play,
+  Presentation,
   Redo2,
   RemoveFormatting,
   Scissors,
+  SquarePlus,
   SunMoon,
   TextCursorInput,
   Trash2,
@@ -92,6 +94,8 @@ export type CommandId =
   | 'toggleCanvasStats'
   | 'toggleComments'
   | 'toggleDiagrams'
+  | 'toggleSlides'
+  | 'addSlide'
   | 'playFlow'
   | 'undo'
   | 'redo'
@@ -361,6 +365,22 @@ export const COMMANDS: readonly CommandMeta[] = [
     icon: Play,
     category: 'View',
     keywords: ['living diagram', 'simulate', 'animate', 'packets', 'traffic', 'flow', 'arrows'],
+  },
+  {
+    id: 'toggleSlides',
+    labelKey: 'commands.toggleSlides',
+    icon: Presentation,
+    category: 'View',
+    keywords: ['presentation', 'deck', 'slideshow', 'frames', 'present', 'order'],
+  },
+  {
+    id: 'addSlide',
+    labelKey: 'commands.addSlide',
+    icon: SquarePlus,
+    category: 'Board',
+    shortcut: 'alt+a',
+    keywords: ['new slide', 'presentation', 'deck', 'frame', 'page'],
+    available: (context) => !context.readOnly,
   },
   {
     id: 'toggleDiagrams',
