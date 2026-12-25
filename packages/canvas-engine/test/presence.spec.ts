@@ -27,6 +27,7 @@ describe('parsePresenceState', () => {
     camera: { x: 5, y: 6, zoom: 2 },
     screen: { width: 800, height: 600 },
     following: 'u2',
+    presenting: { slideId: 'frame-1', step: 2, startedAt: 1000 },
     activity: 'idle',
     lastActive: 1234,
   };
@@ -114,9 +115,25 @@ describe('parsePresenceState', () => {
       camera: null,
       screen: null,
       following: null,
+      presenting: null,
       activity: 'active',
       lastActive: 0,
     });
+  });
+
+  it('reads a presentation only when it names a slide, a whole step and a start', () => {
+    const presenting = (value: unknown) =>
+      parsePresenceState({ ...valid, presenting: value })?.presenting;
+    expect(presenting({ slideId: 'f', step: 0, startedAt: 5 })).toEqual({
+      slideId: 'f',
+      step: 0,
+      startedAt: 5,
+    });
+    expect(presenting(undefined)).toBeNull();
+    expect(presenting({ slideId: '', step: 0, startedAt: 5 })).toBeNull();
+    expect(presenting({ slideId: 'f', step: 1.5, startedAt: 5 })).toBeNull();
+    expect(presenting({ slideId: 'f', step: -1, startedAt: 5 })).toBeNull();
+    expect(presenting({ slideId: 'f', step: 1 })).toBeNull();
   });
 
   it('reads anything but an explicit true as not lasering', () => {

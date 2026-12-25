@@ -3,6 +3,7 @@ import {
   simplifyPoints,
   type PresenceActivity,
   type PresenceCamera,
+  type PresencePresenting,
   type PresenceScreen,
   type PresenceTyping,
   type Shape,
@@ -103,6 +104,11 @@ export interface SelfPresence {
    * everyone sees them arrive letter by letter.
    */
   readonly setTyping: (typing: PresenceTyping | null) => void;
+  /**
+   * The slides being presented from here — the slide on screen and the steps
+   * in — or null when they aren't. Others offered to join follow it.
+   */
+  readonly setPresenting: (presenting: PresencePresenting | null) => void;
 }
 
 /**
@@ -133,6 +139,7 @@ export function useSelfPresence({
   const draftRef = useRef<Shape | null>(null);
   const draftFrameRef = useRef<number | null>(null);
   const typingRef = useRef<PresenceTyping | null>(null);
+  const presentingRef = useRef<PresencePresenting | null>(null);
 
   const followedRef = useRef(false);
 
@@ -189,6 +196,7 @@ export function useSelfPresence({
       camera: null,
       screen: null,
       following: followingRef.current,
+      presenting: presentingRef.current,
       activity: activityRef.current,
       lastActive: Date.now(),
     });
@@ -327,6 +335,24 @@ export function useSelfPresence({
     [channel],
   );
 
+  // Sent as it changes: a slide turned or a step brought in reaches everyone
+  // watching at once.
+  const setPresenting = useCallback(
+    (presenting: PresencePresenting | null) => {
+      const previous = presentingRef.current;
+      if (
+        previous?.slideId === presenting?.slideId &&
+        previous?.step === presenting?.step &&
+        previous?.startedAt === presenting?.startedAt
+      ) {
+        return;
+      }
+      presentingRef.current = presenting;
+      channel?.patch({ presenting });
+    },
+    [channel],
+  );
+
   useEffect(
     () => () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
@@ -336,7 +362,7 @@ export function useSelfPresence({
   );
 
   return useMemo(
-    () => ({ setCursor, setSelection, setLasering, setDraft, setTyping }),
-    [setCursor, setSelection, setLasering, setDraft, setTyping],
+    () => ({ setCursor, setSelection, setLasering, setDraft, setTyping, setPresenting }),
+    [setCursor, setSelection, setLasering, setDraft, setTyping, setPresenting],
   );
 }

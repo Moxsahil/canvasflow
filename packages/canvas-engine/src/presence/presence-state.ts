@@ -59,6 +59,20 @@ export interface PresenceUser {
   readonly username?: string | null;
 }
 
+/**
+ * The slides this peer is presenting: which slide is on their screen, and
+ * how many of its steps have come in. Everyone who joins shows the same, each
+ * fitted to their own screen — the presenter's camera is never sent.
+ */
+export interface PresencePresenting {
+  /** The slide on screen: its frame's id. */
+  readonly slideId: string;
+  /** How many of the slide's steps have come in, from 0. */
+  readonly step: number;
+  /** When the presentation began, on the presenter's clock: tells one from the next. */
+  readonly startedAt: number;
+}
+
 export interface PresenceTyping {
   readonly shapeId: string;
   readonly text: string;
@@ -128,6 +142,8 @@ export interface PresenceState {
   readonly screen: PresenceScreen | null;
   /** The user id this client is following, if any. */
   readonly following: string | null;
+  /** The slides this peer is presenting, or null when they aren't. */
+  readonly presenting: PresencePresenting | null;
   readonly activity: PresenceActivity;
   /** Author's clock. Liveness only — never used to order anything. */
   readonly lastActive: number;
@@ -181,6 +197,19 @@ function parseCamera(raw: unknown): PresenceCamera | null {
   // A zoom of zero would divide by zero when reconstructing their viewport.
   if (!isFiniteNumber(x) || !isFiniteNumber(y) || !isFiniteNumber(zoom) || zoom <= 0) return null;
   return { x, y, zoom };
+}
+
+function parsePresenting(raw: unknown): PresencePresenting | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { slideId, step, startedAt } = raw as {
+    slideId?: unknown;
+    step?: unknown;
+    startedAt?: unknown;
+  };
+  if (typeof slideId !== 'string' || slideId.length === 0 || slideId.length > 128) return null;
+  if (!isFiniteNumber(step) || !Number.isInteger(step) || step < 0 || step > 9999) return null;
+  if (!isFiniteNumber(startedAt)) return null;
+  return { slideId, step, startedAt };
 }
 
 function parseScreen(raw: unknown): PresenceScreen | null {
@@ -275,6 +304,8 @@ export function parsePresenceState(raw: unknown): PresenceState | null {
     camera: parseCamera(candidate.camera),
     screen: parseScreen(candidate.screen),
     following: typeof candidate.following === 'string' ? candidate.following : null,
+    // A peer on an older build sends none, which reads as not presenting.
+    presenting: parsePresenting(candidate.presenting),
     activity: ACTIVITIES.includes(activity) ? activity : 'active',
     lastActive: isFiniteNumber(candidate.lastActive) ? candidate.lastActive : 0,
   };

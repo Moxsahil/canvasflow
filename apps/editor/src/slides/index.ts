@@ -8,3 +8,5 @@ export { AnimationsTab } from './AnimationsTab';
 export { StepBadges } from './StepBadges';
 export { useEntrancePreview } from './entrance';
 export type { SlidesTab } from './SlidesPanel';
+export { PresenterPrompt } from './PresenterPrompt';
+export { usePresenter, presenterAmong, type Presenter } from './usePresenter';

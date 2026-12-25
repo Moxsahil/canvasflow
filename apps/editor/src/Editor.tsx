@@ -484,6 +484,8 @@ import {
   SlidesPanel,
   useEntrancePreview,
   usePresentation,
+  usePresenter,
+  PresenterPrompt,
   type SlidesTab,
 } from './slides';
 import { NoticeDialog, type Notice } from './ui/NoticeDialog';
@@ -2131,7 +2133,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
     setCamera: (next) => actorRef.send({ type: 'SET_CAMERA', camera: next }),
   });
 
-  const { setCursor, setSelection, setLasering, setDraft, setTyping } = useSelfPresence({
+  const {
+    setCursor,
+    setSelection,
+    setLasering,
+    setDraft,
+    setTyping,
+    setPresenting: publishPresenting,
+  } = useSelfPresence({
     channel,
     user,
     cursorColor,
@@ -6372,8 +6381,24 @@ export function Editor({ boardId, local = false }: EditorProps) {
   const slidesOpenRef = useRef(slidesOpen);
   slidesOpenRef.current = slidesOpen;
 
+  // Presenting together. Someone else on the board presenting is offered to
+  // join; joined, this screen follows their slides until they stop or it
+  // leaves. Turned down, the offer folds to a Join button for as long as
+  // they go on.
+  const presenter = usePresenter(local ? null : channel);
+  const [watchingSince, setWatchingSince] = useState<number | null>(null);
+  const [declinedSince, setDeclinedSince] = useState<number | null>(null);
+  const watched =
+    watchingSince !== null && presenter?.startedAt === watchingSince ? presenter : null;
+  const presenterName = presenter?.name.trim() || t('present.someoneElse');
+  // Kept past the moment they stop presenting, to say who it was that ended.
+  const watchedName = useRef(presenterName);
+  if (watched) watchedName.current = presenterName;
+  const presentStartedAt = useRef(0);
+
   const presentation = usePresentation({
     on: presenting,
+    follow: watched ? { slideId: watched.slideId, step: watched.step } : null,
     setOn: setPresenting,
     slides,
     shapes: shownShapes,
@@ -6384,6 +6409,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     reduceMotion:
       reduceMotion || (window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false),
     onStart: () => {
+      presentStartedAt.current = Date.now();
       // The board to itself: nothing open, nothing selected, nobody followed.
       if (flowOn) exitFlow();
       search.closeSearch();
@@ -6392,6 +6418,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
       actorRef.send({ type: 'DESELECT' });
     },
     onEnd: (last) => {
+      // Left someone else's: the offer folds to its Join button.
+      if (watchingSince !== null) {
+        setDeclinedSince(watchingSince);
+        setWatchingSince(null);
+      }
       if (!last) return;
       // Back to editing on the slide that was showing, beside the panel if
       // it is open.
@@ -6406,6 +6437,38 @@ export function Editor({ boardId, local = false }: EditorProps) {
     },
   });
   const startPresentation = useCallback(() => presentation.start(0), [presentation]);
+
+  const joinPresentation = useCallback(() => {
+    if (!presenter) return;
+    const at = slides.findIndex((slide) => slide.id === presenter.slideId);
+    setWatchingSince(presenter.startedAt);
+    presentation.start(Math.max(0, at));
+  }, [presenter, slides, presentation]);
+
+  // Presenting from here: the slide on screen and the steps in, for everyone
+  // else on the board. Watching someone else's sends nothing.
+  const presentedSlideId = presentation.slide?.id ?? null;
+  useEffect(() => {
+    publishPresenting(
+      presenting && watchingSince === null && presentedSlideId
+        ? {
+            slideId: presentedSlideId,
+            step: presentation.revealed,
+            startedAt: presentStartedAt.current,
+          }
+        : null,
+    );
+  }, [publishPresenting, presenting, watchingSince, presentedSlideId, presentation.revealed]);
+
+  // The presentation being watched has stopped, or its presenter has gone:
+  // this screen goes back to the board, and says why.
+  const { end: endPresentation } = presentation;
+  useEffect(() => {
+    if (watchingSince === null || !presenting || watched) return;
+    setWatchingSince(null);
+    endPresentation();
+    showToast(t('present.ended', { name: watchedName.current }));
+  }, [watchingSince, presenting, watched, endPresentation, showToast, t]);
   // From the slide being put together, to see its steps as they will play.
   const previewSlide = useCallback(() => {
     const at = slides.findIndex((slide) => slide.id === activeSlideId);
@@ -8135,6 +8198,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       // below is simply left out of the tree instead.
       data-chrome-hidden={chromeHidden ? '' : undefined}
       data-slides-open={slidesShown ? '' : undefined}
+      data-presenting={presenting ? '' : undefined}
       // Read by global.css too: the sidebar steps aside while the diagrams
       // panel is open, and is back once it is closed or minimized.
       data-diagrams-open={
@@ -8574,7 +8638,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
             {/* Presenting: everything but the slide dark, and the bar that
                 moves through the deck. */}
             {presentation.hole && <PresentMask hole={presentation.hole} camera={camera} />}
-            {presenting && <PresentBar presentation={presentation} />}
+            {presenting && (
+              <PresentBar presentation={presentation} watching={watched ? presenterName : null} />
+            )}
+            {presenter && !presenting && (
+              <PresenterPrompt
+                name={presenterName}
+                folded={declinedSince === presenter.startedAt}
+                onJoin={joinPresentation}
+                onDismiss={() => setDeclinedSince(presenter.startedAt)}
+              />
+            )}
 
             {/* The flow, over the board and under the cursors, while one plays. */}
             {flowOn && (
