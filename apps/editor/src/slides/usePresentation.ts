@@ -68,6 +68,13 @@ export interface PresentationOptions {
   onStart?: () => void;
   /** Just after: the slide that was showing, to come back to. */
   onEnd?: (last: FrameShape | null) => void;
+  /**
+   * Someone else's presentation being watched: the slide on their screen and
+   * the steps they have brought in. While it is set this one goes where theirs
+   * goes, fitted to this screen; the keys and the board turn no pages, and
+   * Escape leaves.
+   */
+  follow?: { readonly slideId: string; readonly step: number } | null;
 }
 
 export interface Presentation {
@@ -126,6 +133,7 @@ export function usePresentation({
   reduceMotion,
   onStart,
   onEnd,
+  follow = null,
 }: PresentationOptions): Presentation {
   const [currentId, setCurrentId] = useState<string | null>(null);
   const [hole, setHole] = useState<Rect | null>(null);
@@ -341,11 +349,41 @@ export function usePresentation({
     show(rect, true);
   });
 
+  // Watching: wherever the presenter goes, this goes too — another slide
+  // glided to, a step brought in as they bring it in, or taken back.
+  const followSlide = follow?.slideId ?? null;
+  const followStep = follow?.step ?? 0;
+  useEffect(() => {
+    if (!on || followSlide === null) return;
+    const to = slides.findIndex((candidate) => candidate.id === followSlide);
+    if (to < 0) return;
+    if (slide?.id !== followSlide) {
+      stopArrival();
+      setCurrentId(followSlide);
+      setRevealed(followStep);
+      show(frameBounds(slides[to]!), false);
+    } else if (followStep === revealed + 1) {
+      reveal(followStep);
+    } else if (followStep !== revealed) {
+      stopArrival();
+      setRevealed(followStep);
+    }
+  }, [on, followSlide, followStep, slides, slide, revealed, show, reveal, stopArrival]);
+
   // The keys, while presenting, and only these: every other shortcut is off.
+  // Watching, only Escape, to leave.
+  const watching = follow !== null;
   useEffect(() => {
     if (!on) return;
     const onKey = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey) return;
+      if (watching) {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        end();
+        return;
+      }
       const forward = ['ArrowRight', 'ArrowDown', 'PageDown', ' ', 'Enter'];
       const back = ['ArrowLeft', 'ArrowUp', 'PageUp', 'Backspace'];
       if (forward.includes(event.key)) next();
@@ -359,7 +397,7 @@ export function usePresentation({
     };
     window.addEventListener('keydown', onKey, true);
     return () => window.removeEventListener('keydown', onKey, true);
-  }, [on, next, previous, go, end, slides.length]);
+  }, [on, watching, next, previous, go, end, slides.length]);
 
   // Every slide gone while presenting: nothing left to show.
   useEffect(() => {
@@ -380,12 +418,13 @@ export function usePresentation({
       _snap: boolean,
       pointerType: string,
     ) => {
-      if (button !== 0) return;
+      // Watching, the board is the presenter's to point at and turn.
+      if (button !== 0 || watching) return;
       const touch = pointerType === 'touch';
       press.current = { x: screen.x, y: screen.y, touch };
       if (!touch) laser.begin(point.x, point.y);
     },
-    [laser],
+    [laser, watching],
   );
   const pointerMove = useCallback(
     (point: Point) => {

@@ -33,3 +33,15 @@
 .cf-editor[data-slides-open]:not([data-phone]) .cf-properties-container {
   right: calc(var(--cf-slides-width, 16rem) + 2rem);
 }
+
+/* A notice in the bottom-right corner (confirm your email, analytics) stands
+   above the panel's Start presentation button rather than over it. */
+.cf-editor[data-slides-open]:not([data-phone]) .cf-bottom-notice {
+  bottom: 4.75rem;
+}
+
+/* Nothing over a slide being presented: a corner notice waits until the
+   presentation is over. */
+.cf-editor[data-presenting] .cf-bottom-notice {
+  display: none;
+}

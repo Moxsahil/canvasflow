@@ -16,7 +16,14 @@ const IDLE_MS = 2600;
  * slide's way when the pointer rests, and comes back as soon as it moves or a
  * key is pressed.
  */
-export function PresentBar({ presentation }: { presentation: Presentation }) {
+export function PresentBar({
+  presentation,
+  watching = null,
+}: {
+  presentation: Presentation;
+  /** Watching someone else's presentation: their name. The pages are theirs to turn. */
+  watching?: string | null;
+}) {
   const t = useT();
   const bar = useRef<HTMLDivElement>(null);
   const [idle, setIdle] = useState(false);
@@ -67,18 +74,24 @@ export function PresentBar({ presentation }: { presentation: Presentation }) {
         className="text-neutral-950 dark:text-neutral-50"
       >
         <MenuGlide follow="pointer" />
-        <GlassDockItem id="previous" label={t('present.previous')}>
-          <button
-            type="button"
-            className={cn(TOP_ACTION_BUTTON, 'disabled:opacity-35')}
-            onClick={presentation.previous}
-            disabled={first}
-            aria-label={t('present.previous')}
-            data-testid="present-previous"
-          >
-            <ArrowLeft aria-hidden="true" />
-          </button>
-        </GlassDockItem>
+        {watching !== null ? (
+          <span className="pl-2 text-xs whitespace-nowrap" data-testid="present-watching">
+            {t('present.following', { name: watching })}
+          </span>
+        ) : (
+          <GlassDockItem id="previous" label={t('present.previous')}>
+            <button
+              type="button"
+              className={cn(TOP_ACTION_BUTTON, 'disabled:opacity-35')}
+              onClick={presentation.previous}
+              disabled={first}
+              aria-label={t('present.previous')}
+              data-testid="present-previous"
+            >
+              <ArrowLeft aria-hidden="true" />
+            </button>
+          </GlassDockItem>
+        )}
         <span
           className="min-w-20 px-1.5 text-center text-xs font-medium whitespace-nowrap tabular-nums"
           aria-live="polite"
@@ -104,18 +117,20 @@ export function PresentBar({ presentation }: { presentation: Presentation }) {
             ))}
           </span>
         )}
-        <GlassDockItem id="next" label={t('present.next')}>
-          <button
-            type="button"
-            className={cn(TOP_ACTION_BUTTON, 'disabled:opacity-35')}
-            onClick={presentation.next}
-            disabled={last}
-            aria-label={t('present.next')}
-            data-testid="present-next"
-          >
-            <ArrowRight aria-hidden="true" />
-          </button>
-        </GlassDockItem>
+        {watching === null && (
+          <GlassDockItem id="next" label={t('present.next')}>
+            <button
+              type="button"
+              className={cn(TOP_ACTION_BUTTON, 'disabled:opacity-35')}
+              onClick={presentation.next}
+              disabled={last}
+              aria-label={t('present.next')}
+              data-testid="present-next"
+            >
+              <ArrowRight aria-hidden="true" />
+            </button>
+          </GlassDockItem>
+        )}
         <GlassDockSeparator />
         {/* Only where the page can take the whole screen: not on an iPhone. */}
         {canFullscreen && (
@@ -133,14 +148,17 @@ export function PresentBar({ presentation }: { presentation: Presentation }) {
             </button>
           </GlassDockItem>
         )}
-        <GlassDockItem id="end" label={`${t('present.end')} · Esc`}>
+        <GlassDockItem
+          id="end"
+          label={`${watching !== null ? t('present.leave') : t('present.end')} · Esc`}
+        >
           <button
             type="button"
             className="relative flex h-(--default-button-size) items-center rounded-(--border-radius-md) px-2.5 text-xs font-medium whitespace-nowrap text-red-600 outline-none focus-visible:shadow-[0_0_0_2px_var(--focus-highlight-color)] dark:text-red-400"
             onClick={presentation.end}
             data-testid="present-end"
           >
-            {t('present.end')}
+            {watching !== null ? t('present.leave') : t('present.end')}
           </button>
         </GlassDockItem>
       </GlassDock>
