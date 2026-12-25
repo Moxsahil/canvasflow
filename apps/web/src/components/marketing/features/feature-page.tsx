@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react';
 import type { Metadata } from 'next';
 import { ArrowRight, Plus, type LucideIcon } from 'lucide-react';
 import { LandingMotion } from '@/components/marketing/landing-motion';
@@ -43,12 +44,15 @@ export interface FeaturePageContent {
   related: { icon: LucideIcon; name: string; body: string; href: string }[];
 }
 
-const SITE = 'https://canvasflowapp.com';
-const PAGE = 'mx-auto w-full max-w-5xl px-6 xl:px-0';
-const HEADING = 'text-3xl font-semibold tracking-tight text-balance md:text-4xl';
+export const SITE = 'https://canvasflowapp.com';
+export const PAGE = 'mx-auto w-full max-w-5xl px-6 xl:px-0';
+export const HEADING = 'text-3xl font-semibold tracking-tight text-balance md:text-4xl';
 
 export function featureMetadata({ slug, seo }: FeaturePageContent): Metadata {
-  const url = `/features/${slug}`;
+  return pageMetadata(`/features/${slug}`, seo);
+}
+
+export function pageMetadata(url: string, seo: FeaturePageContent['seo']): Metadata {
   const images = [{ url: '/brand/og.png', width: 1200, height: 630, alt: 'CanvasFlow' }];
   return {
     title: seo.title,
@@ -68,7 +72,8 @@ function structuredData({ slug, name, faq }: FeaturePageContent) {
         '@type': 'BreadcrumbList',
         itemListElement: [
           { '@type': 'ListItem', position: 1, name: 'CanvasFlow', item: `${SITE}/` },
-          { '@type': 'ListItem', position: 2, name, item: `${SITE}/features/${slug}` },
+          { '@type': 'ListItem', position: 2, name: 'Features', item: `${SITE}/features` },
+          { '@type': 'ListItem', position: 3, name, item: `${SITE}/features/${slug}` },
         ],
       },
       {
@@ -83,6 +88,23 @@ function structuredData({ slug, name, faq }: FeaturePageContent) {
   };
 }
 
+/** What every page under /features stands in: the site's header, footer and dark ground. */
+export function FeatureShell({ data, children }: { data: object; children: ReactNode }) {
+  return (
+    <LandingMotion className="cf-landing min-h-screen bg-[#101012] font-sans text-[#fafafa] antialiased">
+      <script
+        type="application/ld+json"
+        // Our own words, with `<` escaped so none of them can close the tag.
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(data).replace(/</g, '\\u003c') }}
+      />
+      <SiteHeader />
+      <main className={SECTION_TYPE}>{children}</main>
+      <SignupCta className="bg-[#101012]" />
+      <SiteFooter className="bg-[#101012]" />
+    </LandingMotion>
+  );
+}
+
 /**
  * One feature's own page, in the landing page's look: what it is over a large
  * screenshot, its main parts each beside a picture, the smaller ones in a
@@ -91,32 +113,20 @@ function structuredData({ slug, name, faq }: FeaturePageContent) {
  */
 export function FeaturePage({ content }: { content: FeaturePageContent }) {
   return (
-    <LandingMotion className="cf-landing min-h-screen bg-[#101012] font-sans text-[#fafafa] antialiased">
-      <script
-        type="application/ld+json"
-        // Our own words, with `<` escaped so none of them can close the tag.
-        dangerouslySetInnerHTML={{
-          __html: JSON.stringify(structuredData(content)).replace(/</g, '\\u003c'),
-        }}
-      />
-      <SiteHeader />
-      <main className={SECTION_TYPE}>
-        <Opening content={content} />
+    <FeatureShell data={structuredData(content)}>
+      <Opening content={content} />
 
-        <div className={cn(PAGE, 'space-y-20 py-16 md:space-y-32 md:py-28')}>
-          {content.blocks.map((block, index) => (
-            <Block key={block.title} block={block} flipped={index % 2 === 1} />
-          ))}
-        </div>
+      <div className={cn(PAGE, 'space-y-20 py-16 md:space-y-32 md:py-28')}>
+        {content.blocks.map((block, index) => (
+          <Block key={block.title} block={block} flipped={index % 2 === 1} />
+        ))}
+      </div>
 
-        <Details {...content.details} />
-        <Steps {...content.steps} />
-        <Faq items={content.faq} />
-        <Related items={content.related} />
-      </main>
-      <SignupCta className="bg-[#101012]" />
-      <SiteFooter className="bg-[#101012]" />
-    </LandingMotion>
+      <Details {...content.details} />
+      <Steps {...content.steps} />
+      <Faq items={content.faq} />
+      <Related items={content.related} />
+    </FeatureShell>
   );
 }
 
@@ -159,7 +169,7 @@ function Opening({ content }: { content: FeaturePageContent }) {
   );
 }
 
-function Screenshot({
+export function Screenshot({
   image,
   sizes,
   first = false,
@@ -294,7 +304,15 @@ function Faq({ items }: { items: FeaturePageContent['faq'] }) {
 function Related({ items }: { items: FeaturePageContent['related'] }) {
   return (
     <section className={cn(PAGE, 'py-16 md:pt-24 md:pb-8')}>
-      <h2 className="text-xl font-semibold tracking-tight">Goes well with</h2>
+      <div className="flex items-baseline justify-between gap-4">
+        <h2 className="text-xl font-semibold tracking-tight">Goes well with</h2>
+        <a
+          href="/features"
+          className="text-sm font-medium text-[#9f9fa9] transition-colors hover:text-[#fafafa] focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-[#4d84fd]"
+        >
+          All features
+        </a>
+      </div>
       <div className="mt-8 grid gap-4 md:grid-cols-3">
         {items.map((item) => (
           <a
