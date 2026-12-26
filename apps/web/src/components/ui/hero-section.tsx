@@ -459,7 +459,7 @@ function HeroHeader() {
             <a href="/pricing" onMouseEnter={() => setOpen(null)}>
               Pricing
             </a>
-            <a href="/#how-it-works" onMouseEnter={() => setOpen(null)}>
+            <a href="/how-it-works" onMouseEnter={() => setOpen(null)}>
               How it works
             </a>
           </nav>
@@ -513,7 +513,7 @@ function HeroHeader() {
                 </div>
                 <div className="content-links">
                   <h2>Content</h2>
-                  <a href="/#how-it-works">
+                  <a href="/how-it-works">
                     <BookOpen size={16} strokeWidth={1.75} />
                     How it works
                   </a>
@@ -596,7 +596,7 @@ function MobileSheet({ id, onNavigate }: { id: string; onNavigate: () => void })
           })}
           {[
             { label: 'Pricing', href: '/pricing' },
-            { label: 'How it works', href: '/#how-it-works' },
+            { label: 'How it works', href: '/how-it-works' },
             { label: 'Contact', href: '/contact' },
           ].map((link) => (
             <li key={link.label}>
@@ -777,7 +777,7 @@ export default function HeroSection({ className, ...props }: ComponentProps<'div
               <a className="action primary" href={WHITEBOARD_HREF}>
                 Start drawing
               </a>
-              <a className="action" href="/#how-it-works">
+              <a className="action" href="/how-it-works">
                 See how it works
               </a>
             </div>
