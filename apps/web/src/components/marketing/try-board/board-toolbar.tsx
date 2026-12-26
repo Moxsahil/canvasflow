@@ -267,13 +267,19 @@ function MoreTools({
   );
 }
 
+/** A shortcut as this computer writes it. */
+function keys(letter: string, shift = false): string {
+  const mac = /Mac|iP(hone|ad|od)/.test(navigator.platform);
+  return mac ? `⌘${shift ? '⇧' : ''}${letter}` : `Ctrl+${shift ? 'Shift+' : ''}${letter}`;
+}
+
 function Undoing({ canUndo, canRedo, onUndo, onRedo }: ViewProps) {
   return (
     <>
       <button
         type="button"
         aria-label="Undo"
-        title="Undo"
+        title={`Undo · ${keys('Z')}`}
         disabled={!canUndo}
         onClick={onUndo}
         className={BAR_BUTTON}
@@ -283,7 +289,7 @@ function Undoing({ canUndo, canRedo, onUndo, onRedo }: ViewProps) {
       <button
         type="button"
         aria-label="Redo"
-        title="Redo"
+        title={`Redo · ${keys('Z', true)}`}
         disabled={!canRedo}
         onClick={onRedo}
         className={BAR_BUTTON}

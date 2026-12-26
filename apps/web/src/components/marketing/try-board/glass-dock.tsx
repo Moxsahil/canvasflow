@@ -10,6 +10,7 @@ import {
   type ReactNode,
 } from 'react';
 import { AnimatePresence, motion, useReducedMotion } from 'framer-motion';
+import { TooltipText, tooltipClasses } from '@/components/ui/tooltip-look';
 import { cn } from '@/lib/utils';
 import { BAR } from './board-look';
 
@@ -78,20 +79,25 @@ export function GlassDock({
             <motion.div
               aria-hidden="true"
               initial={{ opacity: 0, scale: 0.92, y: 8, x: hovered.centre }}
-              animate={{ opacity: 1, scale: 1, y: -54, x: hovered.centre }}
+              animate={{ opacity: 1, scale: 1, y: -36, x: hovered.centre }}
               exit={{ opacity: 0, scale: 0.92, y: 8 }}
               transition={TOOLTIP_SPRING}
               className="pointer-events-none absolute top-0 left-0 z-30"
             >
-              <div className="flex min-w-20 -translate-x-1/2 items-center justify-center overflow-hidden rounded-[10px] bg-[#fafafa] px-4 py-1.5 text-[#09090b]">
+              <div
+                className={cn(
+                  tooltipClasses,
+                  'flex -translate-x-1/2 items-center justify-center overflow-hidden px-2 py-1',
+                )}
+              >
                 <motion.span
                   key={hovered.label}
                   initial={away}
                   animate={{ x: 0, opacity: 1, filter: 'blur(0px)' }}
                   transition={{ duration: 0.3, ease: 'easeOut' }}
-                  className="text-[13px] leading-4 font-medium tracking-wide whitespace-nowrap"
+                  className="leading-4 whitespace-nowrap"
                 >
-                  {hovered.label}
+                  <TooltipText>{hovered.label}</TooltipText>
                 </motion.span>
               </div>
             </motion.div>
