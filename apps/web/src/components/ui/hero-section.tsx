@@ -768,7 +768,7 @@ export default function HeroSection({ className, ...props }: ComponentProps<'div
           <div className="hero-copy">
             <h1 id={titleId}>
               Brainstorm, plan and present
-              <br className="desktop-break" /> on one live canvas
+              <br className="desktop-break" /> on one live whiteboard
             </h1>
             <p>
               CanvasFlow brings your whiteboard, mind maps and presentations into one space your
