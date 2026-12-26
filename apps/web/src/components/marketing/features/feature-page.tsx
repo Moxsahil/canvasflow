@@ -9,6 +9,7 @@ import { SiteHeader } from '@/components/ui/hero-section';
 import { TitleTooltips } from '@/components/ui/title-tooltips';
 import { cn } from '@/lib/utils';
 import { WHITEBOARD_HREF } from '@/lib/whiteboard';
+import { SITE, pageMetadata } from '@/lib/seo';
 
 /**
  * A screenshot of the real app, stored as `<base>-960.webp` and
@@ -45,23 +46,11 @@ export interface FeaturePageContent {
   related: { icon: LucideIcon; name: string; body: string; href: string }[];
 }
 
-export const SITE = 'https://canvasflowapp.com';
 export const PAGE = 'mx-auto w-full max-w-5xl px-6 xl:px-0';
 export const HEADING = 'text-3xl font-semibold tracking-tight text-balance md:text-4xl';
 
 export function featureMetadata({ slug, seo }: FeaturePageContent): Metadata {
   return pageMetadata(`/features/${slug}`, seo);
-}
-
-export function pageMetadata(url: string, seo: FeaturePageContent['seo']): Metadata {
-  const images = [{ url: '/brand/og.png', width: 1200, height: 630, alt: 'CanvasFlow' }];
-  return {
-    title: seo.title,
-    description: seo.description,
-    alternates: { canonical: url },
-    openGraph: { type: 'website', siteName: 'CanvasFlow', ...seo, url, images },
-    twitter: { card: 'summary_large_image', ...seo, images: ['/brand/og.png'] },
-  };
 }
 
 /** A page's questions, said to search engines. */

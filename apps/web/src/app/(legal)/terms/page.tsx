@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
 import { TERMS_VERSION } from '@canvasflow/types';
 import { LegalDocument, type LegalSection } from '@/components/legal/legal-document';
 import { CONTACT, MINIMUM_AGE, OPERATOR } from '@/lib/legal';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata('/terms', {
   title: 'Terms of Service — CanvasFlow',
   description: 'The rules for using CanvasFlow, in plain language.',
-};
+});
 
 // "Last updated" is TERMS_VERSION, the version every agreement is recorded
 // against. Whenever the text below changes, move it — in @canvasflow/types.
