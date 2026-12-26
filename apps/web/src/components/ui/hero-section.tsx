@@ -448,7 +448,7 @@ function HeroHeader() {
                 type="button"
                 className={open === item ? 'nav-trigger expanded' : 'nav-trigger'}
                 aria-expanded={open === item}
-                aria-controls={menuId}
+                aria-controls={`${menuId}-${item}`}
                 onMouseEnter={() => setOpen(item)}
                 onClick={() => setOpen(open === item ? null : item)}
               >
@@ -485,9 +485,11 @@ function HeroHeader() {
             {mobile ? <X size={22} /> : <Menu size={22} />}
           </button>
         </div>
-        {open && (
-          <div className="mega-menu" id={menuId} key={open}>
-            {open === 'Product' ? (
+        {/* Both menus are in the page from the start and only hidden, so search
+            engines, which never open them, still find the links to every page. */}
+        {(['Product', 'Solutions'] as const).map((item) => (
+          <div className="mega-menu" id={`${menuId}-${item}`} key={item} hidden={open !== item}>
+            {item === 'Product' ? (
               <div className="product-grid">
                 <div>
                   <h2>Features</h2>
@@ -529,7 +531,7 @@ function HeroHeader() {
               </div>
             )}
           </div>
-        )}
+        ))}
       </header>
       {mobile && <MobileSheet id={sheetId} onNavigate={() => setMobile(false)} />}
     </>

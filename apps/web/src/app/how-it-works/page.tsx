@@ -6,17 +6,16 @@ import {
   FeatureShell,
   HEADING,
   PAGE,
-  SITE,
   Screenshot,
   faqData,
-  pageMetadata,
   type FeatureImage,
 } from '@/components/marketing/features/feature-page';
+import { SITE, pageMetadata } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 import { WHITEBOARD_HREF } from '@/lib/whiteboard';
 
 export const metadata = pageMetadata('/how-it-works', {
-  title: 'How CanvasFlow Works, Step by Step | CanvasFlow',
+  title: 'How CanvasFlow Works, Step by Step',
   description:
     'Follow one board from empty to finished: open it without an account, add ideas, draw the plan, invite your team, settle questions, present it and save it.',
 });

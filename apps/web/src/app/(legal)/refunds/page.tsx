@@ -1,12 +1,12 @@
-import type { Metadata } from 'next';
 import { PLAN_NAMES, PLAN_PRICES, formatPlanPrice } from '@canvasflow/types';
 import { LegalDocument, type LegalSection } from '@/components/legal/legal-document';
 import { CONTACT, OPERATOR } from '@/lib/legal';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata('/refunds', {
   title: 'Cancellation and Refund Policy — CanvasFlow',
   description: 'How paid plans renew, how to cancel, and which charges are refunded.',
-};
+});
 
 /** Move this whenever the text below changes: the page tells readers it did. */
 const LAST_UPDATED = '2026-10-28';

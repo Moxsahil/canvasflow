@@ -11,6 +11,8 @@ import { ResetPasswordClient } from './reset-password-client';
  */
 export const metadata: Metadata = {
   title: 'Choose a new password',
+  // Only ever opened from an email's link.
+  robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };
 
