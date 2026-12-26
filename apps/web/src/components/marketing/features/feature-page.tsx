@@ -6,6 +6,7 @@ import { SECTION_TYPE } from '@/components/marketing/sections/section-type';
 import { SignupCta } from '@/components/marketing/sections/signup-cta';
 import { SiteFooter } from '@/components/marketing/sections/site-footer';
 import { SiteHeader } from '@/components/ui/hero-section';
+import { TitleTooltips } from '@/components/ui/title-tooltips';
 import { cn } from '@/lib/utils';
 import { WHITEBOARD_HREF } from '@/lib/whiteboard';
 
@@ -106,6 +107,7 @@ export function FeatureShell({ data, children }: { data: object; children: React
       <main className={SECTION_TYPE}>{children}</main>
       <SignupCta className="bg-[#101012]" />
       <SiteFooter className="bg-[#101012]" />
+      <TitleTooltips />
     </LandingMotion>
   );
 }

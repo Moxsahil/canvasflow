@@ -8,6 +8,7 @@ import { StatsBento } from '@/components/marketing/sections/stats-bento';
 import { TryBoardSection } from '@/components/marketing/try-board/try-board-section';
 import { LandingMotion } from '@/components/marketing/landing-motion';
 import HeroSection from '@/components/ui/hero-section';
+import { TitleTooltips } from '@/components/ui/title-tooltips';
 
 // The figures in StatsBento are read from the services and the database, so
 // the page is regenerated on a schedule rather than frozen at build: static to
@@ -95,6 +96,7 @@ export default function HomePage() {
       <SignupCta id="get-started" className="scroll-mt-16 bg-[#101012]" />
 
       <SiteFooter className="bg-[#101012]" />
+      <TitleTooltips />
     </LandingMotion>
   );
 }
