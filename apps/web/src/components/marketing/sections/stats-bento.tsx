@@ -2,6 +2,7 @@ import { Activity, Check, Users, X } from 'lucide-react';
 import { clientEnv } from '@/lib/env.client';
 import { getLiveMetrics } from '@/lib/marketing/live-metrics';
 import { cn } from '@/lib/utils';
+import { CardLink } from './card-link';
 import { LatencyCard } from './latency-card';
 import { SyncMap } from './sync-map';
 
@@ -72,7 +73,10 @@ export async function StatsBento({ id, className }: { id?: string; className?: s
 
               <div className="grid gap-3 @xl:grid-cols-2">
                 <div
-                  className={cn(card, 'group grid grid-cols-[auto_1fr] gap-6 overflow-hidden p-8')}
+                  className={cn(
+                    card,
+                    'group relative grid grid-cols-[auto_1fr] gap-6 overflow-hidden p-8',
+                  )}
                 >
                   <div
                     aria-hidden="true"
@@ -85,7 +89,9 @@ export async function StatsBento({ id, className }: { id?: string; className?: s
                     </div>
                   </div>
                   <div>
-                    <h3 className="font-[460] text-white">Shape library</h3>
+                    <h3 className="font-[460] text-white">
+                      <CardLink href="/features/shapes-and-library">Shape library</CardLink>
+                    </h3>
                     <p className="mt-2 text-[#9f9fa9]">
                       35 built-in shapes, community libraries and your own
                     </p>
@@ -93,7 +99,10 @@ export async function StatsBento({ id, className }: { id?: string; className?: s
                 </div>
 
                 <div
-                  className={cn(card, 'group grid grid-cols-[auto_1fr] gap-6 overflow-hidden p-8')}
+                  className={cn(
+                    card,
+                    'group relative grid grid-cols-[auto_1fr] gap-6 overflow-hidden p-8',
+                  )}
                 >
                   <div
                     aria-hidden="true"
@@ -114,7 +123,9 @@ export async function StatsBento({ id, className }: { id?: string; className?: s
                     <style>{`@keyframes breathing { 50% { opacity: .35 } }`}</style>
                   </div>
                   <div>
-                    <h3 className="font-[460] text-white">Workspaces</h3>
+                    <h3 className="font-[460] text-white">
+                      <CardLink href="/features/sharing-and-workspaces">Workspaces</CardLink>
+                    </h3>
                     <p className="mt-2 text-[#9f9fa9]">
                       One home per team, with owner, admin and member roles
                     </p>
