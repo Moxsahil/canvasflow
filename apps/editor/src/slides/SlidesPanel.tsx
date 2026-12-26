@@ -9,6 +9,7 @@ import {
 } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { menuChipClasses, menuSurfaceClasses } from '@/components/ui/menu-look';
+import { formatShortcut } from '../help/platform';
 import { useT } from '../i18n';
 import { SCROLLBAR } from '../settings/settings-ui';
 import { scrollbarStyle } from './scrollbar';
@@ -220,7 +221,7 @@ export function SlidesPanel({
             className={menuChipClasses}
             onClick={onAdd}
             aria-label={t('slides.add')}
-            title={`${t('slides.add')} (Alt+A)`}
+            title={`${t('slides.add')} · ${formatShortcut('alt+a')}`}
             data-testid="slides-add"
           >
             <Plus aria-hidden="true" />

@@ -116,9 +116,7 @@ export function ZoomPanel({
           {icon}
         </ToolbarButton>
       </TooltipTrigger>
-      <TooltipContent>
-        {label} · {formatShortcut(shortcut)}
-      </TooltipContent>
+      <TooltipContent>{`${label} · ${formatShortcut(shortcut)}`}</TooltipContent>
     </Tooltip>
   );
 
@@ -142,9 +140,7 @@ export function ZoomPanel({
             {`${zoomPercent}%`}
           </ToolbarButton>
         </TooltipTrigger>
-        <TooltipContent>
-          {t('zoom.reset')} · {formatShortcut('mod+0')}
-        </TooltipContent>
+        <TooltipContent>{`${t('zoom.reset')} · ${formatShortcut('mod+0')}`}</TooltipContent>
       </Tooltip>
       {controlButton(t('commands.zoomIn'), 'mod+=', <Plus />, onZoomIn, atMax)}
       {controlButton(t('commands.zoomToFit'), 'mod+2', <Scan />, onZoomToFit)}
