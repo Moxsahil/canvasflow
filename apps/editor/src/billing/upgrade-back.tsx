@@ -19,17 +19,17 @@ export type UpgradeVia = 'ai' | 'settings';
 export const FROM_PRICING = 'pricing';
 
 function pricingPage(): string {
-  return new URL('/#pricing', env.VITE_WEB_URL).toString();
+  return new URL('/pricing', env.VITE_WEB_URL).toString();
 }
 
 /**
  * Back to where the person started, as checkouts elsewhere do:
  *
- * - from the website's pricing (`?from=pricing`), the pricing section;
+ * - from the website's pricing (`?from=pricing`), the pricing page;
  * - from a board (`?from=<board id>`), that board, with Settings at Billing or
  *   the AI panel open again when one of those sent them (`?via=`);
  * - otherwise the page before, when it was one of the editor's own, and the
- *   pricing section when there was none (a typed address, a link in an email).
+ *   pricing page when there was none (a typed address, a link in an email).
  */
 export function useUpgradeBack(params: URLSearchParams): UpgradeBack {
   const location = useLocation();

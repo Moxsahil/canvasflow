@@ -10,6 +10,7 @@ export default function sitemap(): MetadataRoute.Sitemap {
     { url: 'https://canvasflowapp.com/' },
     { url: 'https://canvasflowapp.com/features' },
     ...FEATURE_PAGES.map(({ slug }) => ({ url: `https://canvasflowapp.com/features/${slug}` })),
+    { url: 'https://canvasflowapp.com/pricing' },
     { url: 'https://canvasflowapp.com/terms' },
     { url: 'https://canvasflowapp.com/privacy' },
     { url: 'https://canvasflowapp.com/refunds' },

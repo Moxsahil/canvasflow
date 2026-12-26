@@ -13,14 +13,14 @@ const COLUMNS = [
     links: [
       { label: 'All features', href: '/features' },
       { label: 'How it works', href: '/#how-it-works' },
-      { label: 'Pricing', href: '/#pricing' },
+      { label: 'Pricing', href: '/pricing' },
       { label: 'Whiteboard', href: WHITEBOARD_HREF },
     ],
   },
   {
     title: 'Resources',
     links: [
-      { label: 'Compare plans', href: '/#compare-plans' },
+      { label: 'Compare plans', href: '/pricing#compare-plans' },
       { label: 'Performance', href: '/#performance' },
       { label: 'Support', href: `mailto:${CONTACT.support}` },
     ],
@@ -65,7 +65,7 @@ const link = 'block text-[#9f9fa9] transition-colors duration-150 hover:text-[#4
  * feature page, three columns of links beside the newsletter box, and a strip with the
  * copyright and whether the services answer right now.
  *
- * On the landing page and every page under /features.
+ * On the landing page, /pricing and every page under /features.
  */
 export async function SiteFooter({ className }: { className?: string }) {
   const metrics = await getLiveMetrics();

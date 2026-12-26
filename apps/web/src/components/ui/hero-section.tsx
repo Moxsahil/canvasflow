@@ -456,7 +456,7 @@ function HeroHeader() {
                 <ChevronDown size={12} />
               </button>
             ))}
-            <a href="/#pricing" onMouseEnter={() => setOpen(null)}>
+            <a href="/pricing" onMouseEnter={() => setOpen(null)}>
               Pricing
             </a>
             <a href="/#how-it-works" onMouseEnter={() => setOpen(null)}>
@@ -517,7 +517,7 @@ function HeroHeader() {
                     <BookOpen size={16} strokeWidth={1.75} />
                     How it works
                   </a>
-                  <a href="/#pricing">
+                  <a href="/pricing">
                     <Shapes size={16} strokeWidth={1.75} />
                     Pricing
                   </a>
@@ -595,7 +595,7 @@ function MobileSheet({ id, onNavigate }: { id: string; onNavigate: () => void })
             );
           })}
           {[
-            { label: 'Pricing', href: '/#pricing' },
+            { label: 'Pricing', href: '/pricing' },
             { label: 'How it works', href: '/#how-it-works' },
             { label: 'Contact', href: '/contact' },
           ].map((link) => (

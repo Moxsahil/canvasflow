@@ -9,8 +9,6 @@ import { SECTION_TYPE } from './section-type';
 
 type Cell = boolean | string;
 
-const history = (days: number | null) => (days === null ? 'Unlimited' : `${days} days`);
-
 const PLANS: { id: WorkspacePlan; icon: typeof Gem; cta: string }[] = [
   { id: 'free', icon: Sparkles, cta: 'Start drawing' },
   { id: 'pro', icon: Gem, cta: 'Get Pro' },
@@ -30,11 +28,6 @@ const ROWS: { label: string; hint?: string; cells: Record<string, Cell> }[] = [
   {
     label: 'Storage',
     cells: Object.fromEntries(PLANS.map((p) => [p.id, `${PLAN_ALLOWANCES[p.id].storageGb} GB`])),
-  },
-  {
-    label: 'Version history',
-    hint: 'How far back you can restore an earlier version of a board',
-    cells: Object.fromEntries(PLANS.map((p) => [p.id, history(PLAN_ALLOWANCES[p.id].historyDays)])),
   },
   {
     label: 'Badge-free embeds',
@@ -83,7 +76,7 @@ const cell =
  * figures come from `@canvasflow/types`, the same source the editor's billing
  * reads.
  *
- * On the landing page.
+ * On /pricing.
  */
 export function PlanComparator({ id, className }: { id?: string; className?: string }) {
   // On a phone one plan's column shows at a time, picked from the bar on top.
@@ -100,6 +93,12 @@ export function PlanComparator({ id, className }: { id?: string; className?: str
       )}
     >
       <div className="mx-auto max-w-5xl md:px-6">
+        <h2
+          data-split
+          className="mb-8 px-6 text-3xl font-semibold tracking-tight text-balance md:mb-14 md:px-0 md:text-center md:text-4xl"
+        >
+          Compare the plans
+        </h2>
         <div className="flex items-center justify-between gap-2 px-4 pb-4 md:hidden">
           <div className="flex gap-1">
             {PLANS.map((plan) => (

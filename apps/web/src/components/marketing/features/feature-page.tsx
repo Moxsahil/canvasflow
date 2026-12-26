@@ -63,6 +63,18 @@ export function pageMetadata(url: string, seo: FeaturePageContent['seo']): Metad
   };
 }
 
+/** A page's questions, said to search engines. */
+export function faqData(faq: FeaturePageContent['faq']) {
+  return {
+    '@type': 'FAQPage',
+    mainEntity: faq.map(({ question, answer }) => ({
+      '@type': 'Question',
+      name: question,
+      acceptedAnswer: { '@type': 'Answer', text: answer },
+    })),
+  };
+}
+
 /** The page said to search engines: where it sits on the site, and its questions. */
 function structuredData({ slug, name, faq }: FeaturePageContent) {
   return {
@@ -76,19 +88,12 @@ function structuredData({ slug, name, faq }: FeaturePageContent) {
           { '@type': 'ListItem', position: 3, name, item: `${SITE}/features/${slug}` },
         ],
       },
-      {
-        '@type': 'FAQPage',
-        mainEntity: faq.map(({ question, answer }) => ({
-          '@type': 'Question',
-          name: question,
-          acceptedAnswer: { '@type': 'Answer', text: answer },
-        })),
-      },
+      faqData(faq),
     ],
   };
 }
 
-/** What every page under /features stands in: the site's header, footer and dark ground. */
+/** What /pricing and every page under /features stand in: the site's header, footer and dark ground. */
 export function FeatureShell({ data, children }: { data: object; children: ReactNode }) {
   return (
     <LandingMotion className="cf-landing min-h-screen bg-[#101012] font-sans text-[#fafafa] antialiased">
@@ -277,7 +282,7 @@ function Steps({ heading, items }: FeaturePageContent['steps']) {
   );
 }
 
-function Faq({ items }: { items: FeaturePageContent['faq'] }) {
+export function Faq({ items }: { items: FeaturePageContent['faq'] }) {
   return (
     <section className={cn(PAGE, 'grid gap-10 py-16 md:grid-cols-5 md:gap-14 md:py-24')}>
       <h2 data-split className={cn(HEADING, 'md:col-span-2')}>
