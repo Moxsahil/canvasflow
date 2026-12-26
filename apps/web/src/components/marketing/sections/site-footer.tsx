@@ -1,4 +1,5 @@
 import { CONTACT } from '@/lib/legal';
+import { FEATURE_PAGES } from '@/lib/marketing/features';
 import { getLiveMetrics } from '@/lib/marketing/live-metrics';
 import { cn } from '@/lib/utils';
 import { WHITEBOARD_HREF } from '@/lib/whiteboard';
@@ -10,7 +11,7 @@ const COLUMNS = [
   {
     title: 'Product',
     links: [
-      { label: 'Features', href: '/#features' },
+      { label: 'All features', href: '/features' },
       { label: 'How it works', href: '/#how-it-works' },
       { label: 'Pricing', href: '/#pricing' },
       { label: 'Whiteboard', href: WHITEBOARD_HREF },
@@ -60,11 +61,11 @@ const SOCIALS = [
 const link = 'block text-[#9f9fa9] transition-colors duration-150 hover:text-[#4d84fd]';
 
 /**
- * The page's foot: the mark and where CanvasFlow is made, a dotted rule,
- * three columns of links beside the newsletter box, and a strip with the
+ * The page's foot: the mark and where CanvasFlow is made, a dotted rule, every
+ * feature page, three columns of links beside the newsletter box, and a strip with the
  * copyright and whether the services answer right now.
  *
- * On the landing page.
+ * On the landing page and every page under /features.
  */
 export async function SiteFooter({ className }: { className?: string }) {
   const metrics = await getLiveMetrics();
@@ -111,6 +112,17 @@ export async function SiteFooter({ className }: { className?: string }) {
           aria-hidden="true"
           className="h-px bg-[linear-gradient(90deg,#fafafa_1px,transparent_1px)] bg-size-[6px_1px] bg-repeat-x opacity-25"
         />
+
+        <nav aria-label="Features" className="space-y-4 text-sm">
+          <span className="block font-medium">Features</span>
+          <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 md:grid-cols-4">
+            {FEATURE_PAGES.map((page) => (
+              <a key={page.slug} className={link} href={`/features/${page.slug}`}>
+                {page.name}
+              </a>
+            ))}
+          </div>
+        </nav>
 
         <div className="grid gap-12 md:grid-cols-5">
           <div className="grid gap-6 sm:grid-cols-3 md:col-span-3">
