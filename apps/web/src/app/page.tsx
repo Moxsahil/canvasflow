@@ -5,6 +5,7 @@ import { PricingCards } from '@/components/marketing/sections/pricing-cards';
 import { SignupCta } from '@/components/marketing/sections/signup-cta';
 import { SiteFooter } from '@/components/marketing/sections/site-footer';
 import { StatsBento } from '@/components/marketing/sections/stats-bento';
+import { TryBoardSection } from '@/components/marketing/try-board/try-board-section';
 import { LandingMotion } from '@/components/marketing/landing-motion';
 import HeroSection from '@/components/ui/hero-section';
 
@@ -86,6 +87,7 @@ export default function HomePage() {
         }
       />
       {/* On the hero's own dark ground, so the two read as one opening. */}
+      <TryBoardSection id="try" className="scroll-mt-16 bg-[#101012] pt-8" />
       <FeatureGrid id="features" className="scroll-mt-16 bg-[#101012] pt-8" />
       <HowItWorks id="how-it-works" className="scroll-mt-16 bg-[#101012] pt-8" />
       <StatsBento id="performance" className="scroll-mt-16 bg-[#101012] pt-8" />
