@@ -72,6 +72,19 @@ export function HowItWorks({ id, className }: { id?: string; className?: string 
             </Step>
           </ol>
         </div>
+
+        <div className="mt-10 text-center">
+          <a
+            href="/how-it-works"
+            className="group inline-flex items-center gap-1.5 text-sm font-medium outline-offset-4 transition-colors hover:text-[#4d84fd] focus-visible:outline-2 focus-visible:outline-[#4d84fd]"
+          >
+            Follow a board from start to finish
+            <ArrowRight
+              className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+              aria-hidden="true"
+            />
+          </a>
+        </div>
       </div>
     </section>
   );

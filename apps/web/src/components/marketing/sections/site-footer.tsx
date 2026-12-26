@@ -12,7 +12,7 @@ const COLUMNS = [
     title: 'Product',
     links: [
       { label: 'All features', href: '/features' },
-      { label: 'How it works', href: '/#how-it-works' },
+      { label: 'How it works', href: '/how-it-works' },
       { label: 'Pricing', href: '/pricing' },
       { label: 'Whiteboard', href: WHITEBOARD_HREF },
     ],
