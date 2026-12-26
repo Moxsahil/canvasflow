@@ -10,15 +10,16 @@ import {
 } from 'react';
 import { AnimatePresence, motion } from 'framer-motion';
 import { cn } from '@/lib/utils';
+import { TooltipText, tooltipClasses } from './tooltip-look';
 
 /** Lift on hover, and the squash on press. */
 const ITEM_SPRING = { type: 'spring', stiffness: 300, damping: 24 } as const;
 /** The tooltip slides between items rather than reappearing at each one. */
 const TOOLTIP_SPRING = { type: 'spring', stiffness: 120, damping: 18 } as const;
 /** How far above the surface the tooltip floats, for a dock along the bottom. */
-const TOOLTIP_ABOVE = -54;
+const TOOLTIP_ABOVE = -36;
 /** How far below the surface's top edge it floats, for a dock along the top. */
-const TOOLTIP_BELOW = 48;
+const TOOLTIP_BELOW = 42;
 
 interface HoverTarget {
   key: string;
@@ -176,7 +177,7 @@ export function GlassDock({
               {/* Nested so the half-width centring shift and framer-motion's
                   `x` don't both try to own this element's transform. */}
               <div className="-translate-x-1/2">
-                <div className="flex min-w-20 items-center justify-center rounded-(--border-radius-lg) bg-(--dock-tooltip-bg) px-4 py-1.5 text-(--dock-tooltip-fg)">
+                <div className={cn(tooltipClasses, 'flex items-center justify-center px-2 py-1')}>
                   <div className="relative flex h-4 w-full items-center justify-center overflow-hidden">
                     <AnimatePresence mode="popLayout" custom={direction}>
                       <motion.span
@@ -186,9 +187,9 @@ export function GlassDock({
                         animate={{ x: 0, opacity: 1, filter: 'blur(0px)' }}
                         exit={{ x: direction > 0 ? -28 : 28, opacity: 0, filter: 'blur(6px)' }}
                         transition={{ duration: 0.3, ease: 'easeOut' }}
-                        className="whitespace-nowrap text-[13px] font-medium tracking-wide"
+                        className="whitespace-nowrap"
                       >
-                        {target.label}
+                        <TooltipText>{target.label}</TooltipText>
                       </motion.span>
                     </AnimatePresence>
                   </div>

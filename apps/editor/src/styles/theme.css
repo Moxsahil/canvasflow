@@ -41,8 +41,6 @@
   --dock-border-color: var(--sidebar-border);
   --dock-separator-color: var(--sidebar-border);
   --dock-shadow: 0 8px 32px rgb(0 0 0 / 0.12), 0 2px 8px rgb(0 0 0 / 0.08);
-  --dock-tooltip-bg: #09090b;
-  --dock-tooltip-fg: #fafafa;
 
   /* Like the board colour it is painted on, each theme states the value it
      wants: a dot that reads on paper is not the one that reads on slate. */
@@ -66,6 +64,7 @@
   --zIndex-layerUI: 4;
   --zIndex-popup: 100;
   --zIndex-modal: 1000;
+  --zIndex-tooltip: 2000;
 }
 
 .cf-editor[data-theme='dark'] {
@@ -82,14 +81,12 @@
 
   /* No surface or border colours here: they all resolve through --sidebar,
      which this theme has already flipped. Only what the sidebar has no say in
-     — shadows, the focus ring, the tooltip — is restated. */
+     — shadows, the focus ring — is restated. */
   --shadow-island:
     0 0 1px 0 rgb(0 0 0 / 0.4), 0 0 3px 0 rgb(0 0 0 / 0.3), 0 7px 14px 0 rgb(0 0 0 / 0.25);
   --focus-highlight-color: #4d84fd;
 
   --dock-shadow: 0 8px 32px rgb(0 0 0 / 0.45), 0 2px 8px rgb(0 0 0 / 0.3);
-  --dock-tooltip-bg: #fafafa;
-  --dock-tooltip-fg: #09090b;
 }
 
 /* ---------------------------------------------------------------------------
@@ -168,6 +165,11 @@ html[data-theme='dark'],
    the dark panel, 700 and 300 the hairlines, 500 and 400 the quiet text. */
 :root,
 [data-theme='light'] {
+  --tooltip-bg: #ffffff;
+  --tooltip-fg: #09090b;
+  --tooltip-muted: #71717a;
+  --tooltip-border-color: #d4d4d8;
+
   --color-neutral-50: #ffffff;
   --color-neutral-100: #f4f4f5;
   --color-neutral-200: #e4e4e7;
@@ -182,6 +184,11 @@ html[data-theme='dark'],
 }
 
 [data-theme='dark'] {
+  --tooltip-bg: #202022;
+  --tooltip-fg: #fafafa;
+  --tooltip-muted: #9f9fa9;
+  --tooltip-border-color: #35353a;
+
   --color-neutral-50: #fafafa;
   --color-neutral-100: #f4f4f5;
   --color-neutral-200: #e4e4e7;

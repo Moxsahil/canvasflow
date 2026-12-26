@@ -4,7 +4,7 @@ import './IconButton.css';
 interface IconButtonProps {
   icon: FC<SVGProps<SVGSVGElement>>;
   onClick: () => void;
-  /** Native tooltip. Omitted inside the dock, which draws its own. */
+  /** Shown as its tooltip. Omitted inside the dock, which draws its own. */
   title?: string;
   'aria-label': string;
   disabled?: boolean;
