@@ -172,7 +172,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          CanvasFlow is free to use. Paid plans, shown on our <a href="/#pricing">pricing</a>, add
+          CanvasFlow is free to use. Paid plans, shown on our <a href="/pricing">pricing</a>, add
           more on top. A plan belongs to a workspace, and only the workspace’s owner can buy one.
         </p>
         <p>

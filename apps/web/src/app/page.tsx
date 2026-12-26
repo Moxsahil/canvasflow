@@ -1,7 +1,6 @@
 import type { CSSProperties } from 'react';
 import { FeatureGrid } from '@/components/marketing/sections/feature-grid';
 import { HowItWorks } from '@/components/marketing/sections/how-it-works';
-import { PlanComparator } from '@/components/marketing/sections/plan-comparator';
 import { PricingCards } from '@/components/marketing/sections/pricing-cards';
 import { SignupCta } from '@/components/marketing/sections/signup-cta';
 import { SiteFooter } from '@/components/marketing/sections/site-footer';
@@ -90,8 +89,7 @@ export default function HomePage() {
       <FeatureGrid id="features" className="scroll-mt-16 bg-[#101012] pt-8" />
       <HowItWorks id="how-it-works" className="scroll-mt-16 bg-[#101012] pt-8" />
       <StatsBento id="performance" className="scroll-mt-16 bg-[#101012] pt-8" />
-      <PricingCards id="pricing" className="scroll-mt-16 bg-[#101012] md:pb-12" />
-      <PlanComparator id="compare-plans" className="scroll-mt-16 bg-[#101012] md:pt-0" />
+      <PricingCards id="pricing" className="scroll-mt-16 bg-[#101012]" />
       <SignupCta id="get-started" className="scroll-mt-16 bg-[#101012]" />
 
       <SiteFooter className="bg-[#101012]" />

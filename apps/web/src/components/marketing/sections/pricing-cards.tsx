@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 import NumberFlow from '@number-flow/react';
-import { Check } from 'lucide-react';
+import { ArrowRight, Check } from 'lucide-react';
 import {
   PLAN_ALLOWANCES,
   PLAN_NAMES,
@@ -38,7 +38,6 @@ const PLANS: { id: WorkspacePlan; sub: string; features: string[] }[] = [
       'Everything in Free plus:',
       `${PLAN_ALLOWANCES.pro.diagramsPerMonth} AI diagrams a month`,
       `${PLAN_ALLOWANCES.pro.storageGb} GB storage`,
-      `${PLAN_ALLOWANCES.pro.historyDays} days of version history`,
       'Expiring share links',
       'Embeds without the badge',
     ],
@@ -50,7 +49,6 @@ const PLANS: { id: WorkspacePlan; sub: string; features: string[] }[] = [
       'Everything in Pro plus:',
       `${PLAN_ALLOWANCES.team.diagramsPerMonth} AI diagrams a month${perMember('team')}`,
       `${PLAN_ALLOWANCES.team.storageGb} GB storage${perMember('team')}`,
-      'Unlimited version history',
       'Workspace invites and roles',
       'Guests on your boards',
     ],
@@ -84,10 +82,24 @@ const primary =
  * raised. Every figure comes from `@canvasflow/types`, the same source the
  * editor's billing reads, so the page can't drift from what's charged.
  *
- * On the landing page.
+ * On the landing page, and opening /pricing.
  */
-export function PricingCards({ id, className }: { id?: string; className?: string }) {
+export function PricingCards({
+  id,
+  className,
+  opening = false,
+}: {
+  id?: string;
+  className?: string;
+  /**
+   * It opens its own page: the heading is the page's, and nothing waits for
+   * the scroll motion. Elsewhere it links to that page instead.
+   */
+  opening?: boolean;
+}) {
   const [billing, setBilling] = useState<Billing>('yearly');
+  const Heading = opening ? 'h1' : 'h2';
+  const reveal = opening ? undefined : 'children';
 
   return (
     <section
@@ -99,13 +111,17 @@ export function PricingCards({ id, className }: { id?: string; className?: strin
       )}
     >
       <div className="mx-auto max-w-5xl px-6">
-        <div className="mx-auto max-w-2xl text-center" data-reveal="children">
-          <h2
-            data-split
-            className="text-3xl font-bold tracking-tight text-balance md:text-4xl lg:text-5xl lg:tracking-tight"
+        <div className="mx-auto max-w-2xl text-center" data-reveal={reveal}>
+          <Heading
+            data-split={opening ? undefined : ''}
+            className={
+              opening
+                ? 'text-[40px] leading-[1.06] font-semibold tracking-[-1.2px] text-balance md:text-[60px] md:leading-none md:tracking-[-1.5px]'
+                : 'text-3xl font-bold tracking-tight text-balance md:text-4xl lg:text-5xl lg:tracking-tight'
+            }
           >
             Pricing that grows with your team
-          </h2>
+          </Heading>
           <p className="mx-auto mt-4 max-w-xl text-lg text-balance text-[#9f9fa9]">
             Start free with unlimited boards, and upgrade when you want more AI, storage and room
             for your team
@@ -146,7 +162,7 @@ export function PricingCards({ id, className }: { id?: string; className?: strin
 
         <div className="@container">
           <div className="mx-auto max-w-sm rounded-xl border border-white/10 @4xl:max-w-full">
-            <div data-reveal="children" className="grid *:p-8 @4xl:grid-cols-3">
+            <div data-reveal={reveal} className="grid *:p-8 @4xl:grid-cols-3">
               {PLANS.map((plan) => {
                 const price = PLAN_PRICES[plan.id];
                 const raised = plan.id === 'pro';
@@ -214,6 +230,21 @@ export function PricingCards({ id, className }: { id?: string; className?: strin
             </div>
           </div>
         </div>
+
+        {!opening && (
+          <div className="mt-10 text-center">
+            <a
+              href="/pricing#compare-plans"
+              className="group inline-flex items-center gap-1.5 text-sm font-medium outline-offset-4 transition-colors hover:text-[#4d84fd] focus-visible:outline-2 focus-visible:outline-[#4d84fd]"
+            >
+              Compare all plans
+              <ArrowRight
+                className="size-4 transition-transform group-hover:translate-x-0.5 motion-reduce:transition-none"
+                aria-hidden="true"
+              />
+            </a>
+          </div>
+        )}
       </div>
     </section>
   );

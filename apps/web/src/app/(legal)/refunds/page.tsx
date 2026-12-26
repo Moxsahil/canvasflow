@@ -27,7 +27,7 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          CanvasFlow is free to use. Paid plans add more on top: see <a href="/#pricing">pricing</a>{' '}
+          CanvasFlow is free to use. Paid plans add more on top: see <a href="/pricing">pricing</a>{' '}
           for what each one includes.
         </p>
         <ul>
