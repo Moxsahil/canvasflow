@@ -370,6 +370,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@canvasflow/canvas-engine':
+        specifier: workspace:*
+        version: link:../../packages/canvas-engine
       '@canvasflow/db':
         specifier: workspace:*
         version: link:../../packages/db

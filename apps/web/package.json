@@ -16,6 +16,7 @@
     "lint": "eslint . --max-warnings=0"
   },
   "dependencies": {
+    "@canvasflow/canvas-engine": "workspace:*",
     "@canvasflow/db": "workspace:*",
     "@canvasflow/types": "workspace:*",
     "@canvasflow/ui": "workspace:*",
