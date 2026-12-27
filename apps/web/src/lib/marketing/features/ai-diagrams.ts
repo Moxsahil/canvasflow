@@ -1,4 +1,5 @@
 import {
+  BookOpen,
   Columns2,
   Gauge,
   History,
@@ -6,7 +7,6 @@ import {
   Network,
   RefreshCw,
   Shapes,
-  Users,
 } from 'lucide-react';
 import { PLAN_ALLOWANCES } from '@canvasflow/types';
 import type { FeaturePageContent } from '@/components/marketing/features/feature-page';
@@ -155,10 +155,10 @@ export const AI_DIAGRAMS: FeaturePageContent = {
       href: '/features/load-test',
     },
     {
-      icon: Users,
-      name: 'Live collaboration',
-      body: 'Edit the result together, at the same time.',
-      href: '/features/live-collaboration',
+      icon: BookOpen,
+      name: 'Guide: text to flowchart',
+      body: 'One process described five ways, and which wording got every rule right.',
+      href: '/guides/text-to-flowchart',
     },
   ],
 };
