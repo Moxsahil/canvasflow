@@ -1,10 +1,10 @@
 import {
+  BookOpen,
   ClipboardCopy,
   GitBranch,
   Gauge,
   ListChecks,
   ListOrdered,
-  Presentation,
   Scissors,
   TextCursorInput,
   Users,
@@ -157,10 +157,10 @@ export const LOAD_TEST: FeaturePageContent = {
       href: '/features/ai-diagrams',
     },
     {
-      icon: Presentation,
-      name: 'Presentations',
-      body: 'Walk your team through the design, a slide at a time.',
-      href: '/features/presentations',
+      icon: BookOpen,
+      name: 'Guide: find the bottleneck',
+      body: 'One design load tested step by step, with the numbers from every run.',
+      href: '/guides/system-design-bottleneck',
     },
     {
       icon: Users,
