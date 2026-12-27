@@ -4,16 +4,10 @@ import {
   PLAN_PRICES,
   formatPlanPrice,
 } from '@canvasflow/types';
-import {
-  Faq,
-  FeatureShell,
-  PAGE,
-  SITE,
-  faqData,
-  pageMetadata,
-} from '@/components/marketing/features/feature-page';
+import { Faq, FeatureShell, PAGE, faqData } from '@/components/marketing/features/feature-page';
 import { PlanComparator } from '@/components/marketing/sections/plan-comparator';
 import { PricingCards } from '@/components/marketing/sections/pricing-cards';
+import { SITE, pageMetadata } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 
 const pro = PLAN_PRICES.pro!;

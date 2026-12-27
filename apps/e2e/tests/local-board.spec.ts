@@ -43,8 +43,14 @@ test.skip(process.env.NODE_ENV === 'production', 'refusing to run against produc
 
 /** Write some words on the board, where a search can find them again. */
 async function writeOnBoard(page: Page, words: string) {
-  await page.keyboard.press('t');
+  // The page can finish loading before the board listens for keys, and one
+  // pressed in between goes nowhere, so press until the tool is picked.
+  await expect(async () => {
+    await page.keyboard.press('t');
+    await expect(page.getByTestId('toolbar-text')).toBeChecked({ timeout: 500 });
+  }).toPass({ timeout: 15_000 });
   await page.mouse.click(400, 500);
+  await expect(page.locator('textarea')).toBeFocused();
   await page.keyboard.type(words);
   // Clicking away commits the text.
   await page.mouse.click(1000, 650);
@@ -65,6 +71,8 @@ async function signIn(page: Page) {
 }
 
 async function findOnBoard(page: Page, words: string) {
+  // As above: right after a reload the board may not be listening yet.
+  await expect(page.getByTestId('toolbar-select')).toBeAttached();
   await page.keyboard.press('ControlOrMeta+f');
   await page.getByPlaceholder('Find on canvas').fill(words);
 }

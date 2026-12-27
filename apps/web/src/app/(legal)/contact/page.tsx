@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import { LegalDocument, type LegalSection } from '@/components/legal/legal-document';
 import { CONTACT, OPERATOR } from '@/lib/legal';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata('/contact', {
   title: 'Contact — CanvasFlow',
   description: 'Who runs CanvasFlow, and the right address for every question.',
-};
+});
 
 /** Move this whenever the text below changes: the page tells readers it did. */
 const LAST_UPDATED = '2026-10-22';

@@ -1,11 +1,11 @@
-import type { Metadata } from 'next';
 import { LegalDocument, type LegalSection } from '@/components/legal/legal-document';
 import { CONTACT, MINIMUM_AGE, OPERATOR } from '@/lib/legal';
+import { pageMetadata } from '@/lib/seo';
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata('/privacy', {
   title: 'Privacy Policy — CanvasFlow',
   description: 'What CanvasFlow collects, why, who handles it, and your rights over it.',
-};
+});
 
 /** Move this whenever the text below changes: the page tells readers it did. */
 const LAST_UPDATED = '2026-12-24';

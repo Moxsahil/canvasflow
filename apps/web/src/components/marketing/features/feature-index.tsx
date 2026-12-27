@@ -4,9 +4,9 @@ import {
   HEADING,
   PAGE,
   Screenshot,
-  SITE,
   type FeaturePageContent,
 } from '@/components/marketing/features/feature-page';
+import { SITE } from '@/lib/seo';
 import { cn } from '@/lib/utils';
 import { WHITEBOARD_HREF } from '@/lib/whiteboard';
 

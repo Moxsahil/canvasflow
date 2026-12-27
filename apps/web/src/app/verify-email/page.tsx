@@ -12,6 +12,8 @@ import { VerifyEmailClient } from './verify-email-client';
  */
 export const metadata: Metadata = {
   title: 'Verify your email',
+  // Only ever opened from an email's link.
+  robots: { index: false, follow: false },
   referrer: 'no-referrer',
 };
 

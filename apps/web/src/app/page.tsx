@@ -1,4 +1,5 @@
 import type { CSSProperties } from 'react';
+import type { Metadata } from 'next';
 import { FeatureGrid } from '@/components/marketing/sections/feature-grid';
 import { HowItWorks } from '@/components/marketing/sections/how-it-works';
 import { PricingCards } from '@/components/marketing/sections/pricing-cards';
@@ -9,6 +10,11 @@ import { TryBoardSection } from '@/components/marketing/try-board/try-board-sect
 import { LandingMotion } from '@/components/marketing/landing-motion';
 import HeroSection from '@/components/ui/hero-section';
 import { TitleTooltips } from '@/components/ui/title-tooltips';
+
+// The title and description are the root layout's. The canonical is set here
+// rather than there, where every page without its own would inherit it and tell
+// search engines it is a copy of this one.
+export const metadata: Metadata = { alternates: { canonical: '/' } };
 
 // The figures in StatsBento are read from the services and the database, so
 // the page is regenerated on a schedule rather than frozen at build: static to

@@ -1,6 +1,6 @@
 import { FeatureIndex } from '@/components/marketing/features/feature-index';
-import { pageMetadata } from '@/components/marketing/features/feature-page';
 import { FEATURE_GROUPS } from '@/lib/marketing/features';
+import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata('/features', {
   title: 'Whiteboard Features | CanvasFlow',
