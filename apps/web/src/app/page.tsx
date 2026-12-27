@@ -94,7 +94,7 @@ export default function HomePage() {
         }
       />
       {/* On the hero's own dark ground, so the two read as one opening. */}
-      <TryBoardSection id="try" className="scroll-mt-16 bg-[#101012] pt-8" />
+      <TryBoardSection id="try" className="scroll-mt-16 bg-[#101012] pt-20 sm:pt-32" />
       <FeatureGrid id="features" className="scroll-mt-16 bg-[#101012] pt-8" />
       <HowItWorks id="how-it-works" className="scroll-mt-16 bg-[#101012] pt-8" />
       <StatsBento id="performance" className="scroll-mt-16 bg-[#101012] pt-8" />

@@ -103,9 +103,6 @@ const STYLES = `
 [data-slot=hero-section] .dashboard-frame { position: relative; margin: -8px auto 0; width: calc(100% - 48px); max-width: 1074px; display: grid; border: 1px solid #d4d4d8; border-radius: 20px; padding: 12px; background: #ffffffa6; box-shadow: 0 0 0 4px #ffffff70 inset, 0 10px 45px #0000000a; overflow: hidden; }
 [data-slot=hero-section] .dashboard-image { grid-area: 1 / 1; display: block; width: 100%; height: auto; border-radius: 10px; opacity: 0; filter: blur(5px); transform: translateY(8px); transition: opacity .4s ease, filter .4s ease, transform .4s ease; }
 [data-slot=hero-section] .dashboard-image.is-active { opacity: 1; filter: blur(0); transform: translateY(0); }
-[data-slot=hero-section] .trusted { max-width: 1024px; padding: 76px 24px 72px; margin: auto; }
-[data-slot=hero-section] .trusted > p { text-align: center; color: #626269; font-size: 18px; line-height: 28px; }
-[data-slot=hero-section] .trusted > p span { color: #18181b; }
 @keyframes hero-section-menu-in{from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); }}
 @keyframes hero-section-veil-in{from { opacity: 0; } to { opacity: 1; }}
 @keyframes hero-section-tab-progress{to { transform: scaleX(1); }}
@@ -147,14 +144,12 @@ const STYLES = `
   [data-slot=hero-section] .tab-cell button svg { width: 13px; }
   [data-slot=hero-section] .dashboard-frame { width: calc(100% - 24px); padding: 5px; border-radius: 12px; }
   [data-slot=hero-section] .dashboard-image { border-radius: 6px; }
-  [data-slot=hero-section] .trusted { padding-top: 36px; }
-  [data-slot=hero-section] .trusted > p { font-size: 15px; line-height: 24px; }
 }
 @media(prefers-reduced-motion: reduce) {
   [data-slot=hero-section], [data-slot=hero-section] *, [data-slot=hero-section]::before, [data-slot=hero-section] *::before, [data-slot=hero-section]::after, [data-slot=hero-section] *::after { animation: none !important; transition: none !important; }
 }
 [data-slot=hero-section]:is(.dark, .dark *) .site-header { background: rgb(16 16 18 / 88%); }
-[data-slot=hero-section]:is(.dark, .dark *) .main-nav, [data-slot=hero-section]:is(.dark, .dark *) .hero-copy p, [data-slot=hero-section]:is(.dark, .dark *) .trusted > p, [data-slot=hero-section]:is(.dark, .dark *) .mega-menu h2, [data-slot=hero-section]:is(.dark, .dark *) .menu-links small, [data-slot=hero-section]:is(.dark, .dark *) .changelog p { color: var(--muted-foreground); }
+[data-slot=hero-section]:is(.dark, .dark *) .main-nav, [data-slot=hero-section]:is(.dark, .dark *) .hero-copy p, [data-slot=hero-section]:is(.dark, .dark *) .mega-menu h2, [data-slot=hero-section]:is(.dark, .dark *) .menu-links small, [data-slot=hero-section]:is(.dark, .dark *) .changelog p { color: var(--muted-foreground); }
 [data-slot=hero-section]:is(.dark, .dark *) .nav-trigger:hover, [data-slot=hero-section]:is(.dark, .dark *) .nav-trigger.expanded, [data-slot=hero-section]:is(.dark, .dark *) .main-nav > a:hover, [data-slot=hero-section]:is(.dark, .dark *) .menu-links a:hover { background: var(--accent); color: var(--foreground); }
 [data-slot=hero-section]:is(.dark, .dark *) .action { color: var(--foreground); background: var(--card); border-color: var(--border); box-shadow: inset 0 1px 0 #ffffff0c, 0 2px 4px #00000030; }
 [data-slot=hero-section]:is(.dark, .dark *) .action:hover { filter: brightness(1.15); }
@@ -171,23 +166,6 @@ const STYLES = `
 [data-slot=hero-section]:is(.dark, .dark *) .dashboard-image.is-active { filter: invert(.93) hue-rotate(180deg) blur(0); }
 [data-slot=hero-section]:is(.dark, .dark *) .dashboard-image[data-dark] { filter: blur(5px); }
 [data-slot=hero-section]:is(.dark, .dark *) .dashboard-image[data-dark].is-active { filter: none; }
-[data-slot=hero-section]:is(.dark, .dark *) .trusted > p span { color: var(--foreground); }
-[data-slot=hero-section] .company-rail > p { max-width: 590px; margin-inline: auto; }
-[data-slot=hero-section] .company-rail .company-category { color: var(--muted-foreground); font: inherit; transition: color 200ms ease; }
-[data-slot=hero-section] .company-rail .company-category[aria-pressed=true], [data-slot=hero-section] .company-rail .company-category:hover { color: var(--foreground); }
-[data-slot=hero-section] .company-logo-grid { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); align-items: center; gap: 32px; margin-top: 64px; perspective: 800px; }
-[data-slot=hero-section] .company-logo-slot { position: relative; height: 40px; }
-[data-slot=hero-section] .company-logo-layer { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; opacity: 0; filter: blur(6px); transform: translateY(24px) scale(.5); transition: opacity 400ms ease-out, filter 400ms ease-out, transform 400ms cubic-bezier(.22,1,.36,1); transition-delay: var(--logo-delay); pointer-events: none; }
-[data-slot=hero-section] .company-logo-layer[data-active=true] { opacity: 1; filter: blur(0); transform: translateY(0) scale(1); transition-delay: calc(200ms + var(--logo-delay)); }
-[data-slot=hero-section] .company-logo-layer img { width: auto; max-width: 110px; height: 28px; object-fit: contain; filter: brightness(0); }
-[data-slot=hero-section]:is(.dark, .dark *) .company-logo-layer img { filter: brightness(0) invert(1); }
-@media(max-width: 767px) {
-  [data-slot=hero-section] .company-logo-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); margin-top: 40px; gap: 24px; }
-  [data-slot=hero-section] .company-logo-layer img { max-width: 90px; height: 24px; }
-}
-@media(prefers-reduced-motion: reduce) {
-  [data-slot=hero-section] .company-logo-layer { transform: none; filter: none; }
-}
 `;
 
 const features = [
@@ -342,38 +320,6 @@ const screenshot = (base: string) => ({
   srcSet: `${base}-960.webp 960w, ${base}-1568.webp 1568w`,
   sizes: '(max-width: 1122px) calc(100vw - 58px), 1050px',
 });
-
-const groups = [
-  {
-    category: 'Generative AI Companies',
-    logos: ['openai', 'bolt', 'cisco', 'hulu', 'spotify'],
-  },
-  {
-    category: 'Hosting Providers',
-    logos: ['supabase', 'cisco', 'hulu', 'spotify', 'vercel'],
-  },
-  {
-    category: 'Payments Providers',
-    logos: ['stripe', 'paypal', 'vercel', 'cisco', 'beacon'],
-  },
-  {
-    category: 'Streaming Providers',
-    logos: ['prime-video', 'hulu', 'spotify', 'cisco', 'beacon'],
-  },
-];
-const names: Record<string, string> = {
-  openai: 'OpenAI',
-  bolt: 'Bolt',
-  cisco: 'Cisco',
-  hulu: 'Hulu',
-  spotify: 'Spotify',
-  supabase: 'Supabase',
-  vercel: 'Vercel',
-  stripe: 'Stripe',
-  paypal: 'PayPal',
-  beacon: 'Beacon',
-  'prime-video': 'Prime Video',
-};
 
 function FeatureLinks({ items }: { items: typeof features }) {
   return (
@@ -621,87 +567,6 @@ function MobileSheet({ id, onNavigate }: { id: string; onNavigate: () => void })
   );
 }
 
-function CompanyRail() {
-  const [active, setActive] = useState(0);
-  const [paused, setPaused] = useState(false);
-
-  // re-arms on every change so a clicked group gets its full 3.2s
-  useEffect(() => {
-    const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
-    let timer: ReturnType<typeof setTimeout> | undefined;
-    const sync = () => {
-      clearTimeout(timer);
-      if (!paused && !reducedMotion.matches && !document.hidden) {
-        timer = setTimeout(() => setActive((current) => (current + 1) % groups.length), 3200);
-      }
-    };
-    sync();
-    reducedMotion.addEventListener('change', sync);
-    document.addEventListener('visibilitychange', sync);
-    return () => {
-      clearTimeout(timer);
-      reducedMotion.removeEventListener('change', sync);
-      document.removeEventListener('visibilitychange', sync);
-    };
-  }, [active, paused]);
-
-  return (
-    <section
-      className="trusted company-rail"
-      aria-label="Trusted by leading teams"
-      // only keyboard focus pauses: hover or a clicked button would otherwise stall the rail indefinitely
-      onFocus={(event) => {
-        if (event.target.matches(':focus-visible')) setPaused(true);
-      }}
-      onBlur={(event) => {
-        if (!event.currentTarget.contains(event.relatedTarget)) setPaused(false);
-      }}
-    >
-      <p>
-        CanvasFlow is trusted by leading teams from{' '}
-        {groups.map((group, index) => (
-          <span key={group.category}>
-            <button
-              type="button"
-              className="company-category"
-              aria-pressed={active === index}
-              onClick={() => setActive(index)}
-            >
-              {group.category}
-            </button>
-            {index < groups.length - 1 ? ', ' : ''}
-          </span>
-        ))}
-      </p>
-      <div className="company-logo-grid" aria-label={`${groups[active]!.category} company logos`}>
-        {[0, 1, 2, 3, 4].map((slot) => (
-          <div
-            className="company-logo-slot"
-            key={slot}
-            style={{ '--logo-delay': `${slot * 55}ms` } as CSSProperties}
-          >
-            {groups.map((group, index) => (
-              <div
-                key={group.category}
-                className="company-logo-layer"
-                data-active={active === index}
-                aria-hidden={active !== index}
-              >
-                <img
-                  src={`${ASSETS}/logos/${group.logos[slot]!}.svg`}
-                  alt={names[group.logos[slot]!]}
-                  width={110}
-                  height={32}
-                />
-              </div>
-            ))}
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
-
 /**
  * The hero's header on its own, for pages without the hero: the same bar,
  * menus and actions, in the dark look the landing page uses.
@@ -864,7 +729,6 @@ export default function HeroSection({ className, ...props }: ComponentProps<'div
             </div>
           </div>
         </section>
-        <CompanyRail />
       </main>
     </div>
   );
