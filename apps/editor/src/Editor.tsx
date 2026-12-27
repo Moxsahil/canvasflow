@@ -439,6 +439,7 @@ import {
   type ImageExportSettings,
 } from './file';
 import { ExportImageDialog } from './export';
+import { downloadFile, toFileName } from './file/save-file';
 import { FindBar, FindButton, useCanvasSearch } from './search';
 import { AccessRevokedDialog, ShareDialog, useShareLive } from './share';
 import { useBoardOverview } from './share/useBoardOverview';
@@ -491,7 +492,10 @@ import {
   PresenterView,
   presenterViewWidth,
   usePresentSettings,
+  slidesToPdf,
+  slidesToPptx,
   type PresentSetting,
+  type SlidesDownload,
   type SlidesTab,
 } from './slides';
 import { NoticeDialog, type Notice } from './ui/NoticeDialog';
@@ -6432,6 +6436,37 @@ export function Editor({ boardId, local = false }: EditorProps) {
     (key: PresentSetting, value: boolean) => presentSettingsStore.set(key, value),
     [presentSettingsStore],
   );
+  // The deck as a file, from the same menu: every slide as the board shows it
+  // now, with all its steps in. "Preparing" shows only if it takes long
+  // enough to notice.
+  const downloadingSlides = useRef(false);
+  const downloadSlides = useCallback(
+    async (format: SlidesDownload) => {
+      if (downloadingSlides.current || slides.length === 0) return;
+      downloadingSlides.current = true;
+      const slow = window.setTimeout(() => showToast(t('present.download.preparing')), 400);
+      try {
+        const dark = resolvedTheme === 'dark';
+        const options = {
+          shapes: shownShapes,
+          images: boardPictures.cache,
+          dark,
+          background: canvasBackgroundFor(dark ? 'dark' : 'light'),
+        };
+        const file =
+          format === 'pdf'
+            ? await slidesToPdf(slides, options, boardTitle)
+            : await slidesToPptx(slides, options, boardTitle);
+        downloadFile(toFileName(boardTitle, `.${format}`), file, file.type);
+      } catch {
+        showToast(t('present.download.failed'));
+      } finally {
+        window.clearTimeout(slow);
+        downloadingSlides.current = false;
+      }
+    },
+    [slides, shownShapes, boardPictures.cache, resolvedTheme, boardTitle, showToast, t],
+  );
 
   const presentation = usePresentation({
     on: presenting,
@@ -8699,6 +8734,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 settings={presentSettings}
                 canChangeSettings={canChangePresentSettings}
                 onSetting={setPresentSetting}
+                onDownload={(format) => void downloadSlides(format)}
                 container={editorRoot}
               />
             )}

@@ -14,3 +14,5 @@ export { PresentNotes } from './PresentNotes';
 export { PresenterView, presenterViewWidth } from './PresenterView';
 export { SlidePicture } from './SlidePicture';
 export { usePresentSettings, type PresentSetting, type PresentSettings } from './present-settings';
+export { type SlidesDownload } from './PresentSettingsMenu';
+export { slidesToPdf, slidesToPptx } from './slide-export';
