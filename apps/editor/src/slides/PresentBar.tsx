@@ -6,7 +6,7 @@ import { MenuGlide } from '@/components/ui/menu-look';
 import { useT } from '../i18n';
 import { TOP_ACTION_BUTTON } from '../toolbar/top-actions';
 import type { PresentSetting, PresentSettings } from './present-settings';
-import { PresentSettingsMenu } from './PresentSettingsMenu';
+import { PresentSettingsMenu, type SlidesDownload } from './PresentSettingsMenu';
 import type { Presentation } from './usePresentation';
 
 /** How long the bar stays once the pointer has stopped moving. */
@@ -28,6 +28,7 @@ export function PresentBar({
   settings,
   canChangeSettings = false,
   onSetting,
+  onDownload,
   container = null,
 }: {
   presentation: Presentation;
@@ -43,6 +44,8 @@ export function PresentBar({
   settings?: PresentSettings;
   canChangeSettings?: boolean;
   onSetting?: (key: PresentSetting, value: boolean) => void;
+  /** Downloads the slides as a PDF or a PowerPoint file, from the settings menu. */
+  onDownload?: (format: SlidesDownload) => void;
   /** The editor root, which the settings menu portals into. */
   container?: HTMLElement | null;
 }) {
@@ -201,6 +204,7 @@ export function PresentBar({
             onChange={onSetting}
             onPresenterView={onPresenterView}
             viewOpen={viewOpen}
+            onDownload={onDownload}
             open={menuOpen}
             onOpenChange={setMenuOpen}
             container={container}

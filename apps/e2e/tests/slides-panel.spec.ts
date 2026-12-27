@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test, type Page } from '@playwright/test';
 import { EDITOR } from './support/urls';
 
@@ -7,7 +8,8 @@ import { EDITOR } from './support/urls';
  * across a reload and taken back by an undo; shapes given entrances in the
  * Animations tab; then presented a screen and a step at a time, and left again;
  * speaker notes written under a slide, read while presenting and in the
- * presenter view; and the board's presentation settings.
+ * presenter view; the board's presentation settings; and the deck downloaded
+ * as a PDF and as a PowerPoint file.
  *
  * Needs only the editor running; nothing here signs in.
  *
@@ -372,4 +374,47 @@ test('keeps how the slides are presented with the board', async ({ page }) => {
   await page.getByTestId('present-settings-button').click();
   await expect(animate).toHaveAttribute('aria-checked', 'false');
   await expect(title).toHaveAttribute('aria-checked', 'true');
+});
+
+test('downloads the slides as a PDF and as a PowerPoint file', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  await page.mouse.click(700, 650);
+  for (let i = 0; i < 2; i++) await page.keyboard.press('Alt+a');
+  await expect.poll(() => names(page)).toEqual(['Slide 1', 'Slide 2']);
+  // Notes on the second slide, for PowerPoint's own notes.
+  await panel(page).getByTestId('slide-notes').click();
+  await page.keyboard.type('Thank everyone for coming.');
+  await page.mouse.click(700, 120);
+
+  await page.getByTestId('slides-start').click();
+  await expect(page.getByTestId('present-counter')).toHaveText('Slide 1 / 2');
+  const download = async (testId: string) => {
+    await page.getByTestId('present-settings-button').click();
+    const [file] = await Promise.all([
+      page.waitForEvent('download'),
+      page.getByTestId(testId).click(),
+    ]);
+    // Downloading leaves the presentation as it was.
+    await expect(page.getByTestId('present-settings')).toBeHidden();
+    await expect(page.getByTestId('present-counter')).toHaveText('Slide 1 / 2');
+    return { name: file.suggestedFilename(), bytes: await readFile((await file.path())!) };
+  };
+
+  // A page a slide.
+  const pdf = await download('present-download-pdf');
+  expect(pdf.name).toMatch(/\.pdf$/);
+  const pdfText = pdf.bytes.toString('latin1');
+  expect(pdfText.startsWith('%PDF-')).toBe(true);
+  expect(pdfText.match(/\/Type \/Page\b/g)).toHaveLength(2);
+
+  // A slide a slide, with the notes where PowerPoint keeps them.
+  const pptx = await download('present-download-pptx');
+  expect(pptx.name).toMatch(/\.pptx$/);
+  const pptxText = pptx.bytes.toString('latin1');
+  expect(pptxText.startsWith('PK')).toBe(true);
+  expect(pptxText).toContain('ppt/slides/slide2.xml');
+  expect(pptxText).not.toContain('ppt/slides/slide3.xml');
+  expect(pptxText).toContain('ppt/notesSlides/');
+  expect(pptxText).toContain('Thank everyone for coming.');
 });

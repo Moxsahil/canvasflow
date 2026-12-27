@@ -1,8 +1,9 @@
-import { Settings } from 'lucide-react';
+import { Download, Settings } from 'lucide-react';
 import { GlassDockItem } from '@/components/ui/glass-dock';
 import {
   InlineDropdownMenu,
   InlineDropdownMenuContent,
+  InlineDropdownMenuItem,
   InlineDropdownMenuLabel,
   InlineDropdownMenuSeparator,
   InlineDropdownMenuToggleItem,
@@ -11,6 +12,9 @@ import {
 import { useT } from '../i18n';
 import { TOP_ACTION_BUTTON } from '../toolbar/top-actions';
 import type { PresentSetting, PresentSettings } from './present-settings';
+
+/** The files the deck can be downloaded as. */
+export type SlidesDownload = 'pdf' | 'pptx';
 
 const ROWS = [
   {
@@ -33,9 +37,10 @@ const ROWS = [
 /**
  * The presentation's settings, from the gear on the presenting bar: how the
  * board moves between slides, whether people following see the presenter's
- * pointer, whether each slide's name shows on it, and the presenter view.
- * The first three are the board's, for everyone, and only someone who can
- * edit the board changes them; the presenter view is this screen's own.
+ * pointer, whether each slide's name shows on it; the deck as a PDF or a
+ * PowerPoint file; and the presenter view. The first three are the board's,
+ * for everyone, and only someone who can edit the board changes them; the
+ * rest are this screen's own.
  */
 export function PresentSettingsMenu({
   settings,
@@ -43,6 +48,7 @@ export function PresentSettingsMenu({
   onChange,
   onPresenterView,
   viewOpen,
+  onDownload,
   open,
   onOpenChange,
   container,
@@ -53,6 +59,8 @@ export function PresentSettingsMenu({
   /** Puts the presenter view up beside the slide, or away; absent where there is no room for it. */
   onPresenterView?: () => void;
   viewOpen: boolean;
+  /** Downloads the slides as a file; absent while there are none to download. */
+  onDownload?: (format: SlidesDownload) => void;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The editor root, which the menu portals into for its theme. */
@@ -100,6 +108,25 @@ export function PresentSettingsMenu({
           <InlineDropdownMenuLabel className="pb-1 whitespace-normal">
             {t('present.settings.editorsOnly')}
           </InlineDropdownMenuLabel>
+        )}
+        {onDownload && (
+          <>
+            <InlineDropdownMenuSeparator />
+            <InlineDropdownMenuItem
+              icon={<Download aria-hidden="true" />}
+              onSelect={() => onDownload('pdf')}
+              data-testid="present-download-pdf"
+            >
+              {t('present.download.pdf')}
+            </InlineDropdownMenuItem>
+            <InlineDropdownMenuItem
+              icon={<Download aria-hidden="true" />}
+              onSelect={() => onDownload('pptx')}
+              data-testid="present-download-pptx"
+            >
+              {t('present.download.pptx')}
+            </InlineDropdownMenuItem>
+          </>
         )}
         {onPresenterView && (
           <>
