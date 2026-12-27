@@ -1,6 +1,7 @@
 import { PLAN_ALLOWANCES, PLAN_PRICES, formatPlanPrice } from '@canvasflow/types';
 import { CONTACT } from '@/lib/legal';
 import { FEATURE_GROUPS } from '@/lib/marketing/features';
+import { GUIDES } from '@/lib/marketing/guides';
 import { SITE } from '@/lib/seo';
 
 export const dynamic = 'force-static';
@@ -41,6 +42,12 @@ export function GET() {
     `- [How it works](${SITE}/how-it-works): One board followed from empty to finished.`,
     `- [Pricing](${SITE}/pricing): The Free, Pro and Team plans compared.`,
     `- [Contact](${SITE}/contact): Who runs CanvasFlow. For help, email ${CONTACT.support}.`,
+    '',
+    '## Guides',
+    '',
+    ...GUIDES.map(
+      ({ slug, title, description }) => `- [${title}](${SITE}/guides/${slug}): ${description}`,
+    ),
     '',
     '## Optional',
     '',

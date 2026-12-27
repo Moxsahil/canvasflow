@@ -1,5 +1,6 @@
 import { CONTACT } from '@/lib/legal';
 import { FEATURE_PAGES } from '@/lib/marketing/features';
+import { GUIDES } from '@/lib/marketing/guides';
 import { getLiveMetrics } from '@/lib/marketing/live-metrics';
 import { cn } from '@/lib/utils';
 import { WHITEBOARD_HREF } from '@/lib/whiteboard';
@@ -20,6 +21,7 @@ const COLUMNS = [
   {
     title: 'Resources',
     links: [
+      ...GUIDES.map(({ slug, name }) => ({ label: name, href: `/guides/${slug}` })),
       { label: 'Compare plans', href: '/pricing#compare-plans' },
       { label: 'Performance', href: '/#performance' },
       { label: 'Support', href: `mailto:${CONTACT.support}` },
