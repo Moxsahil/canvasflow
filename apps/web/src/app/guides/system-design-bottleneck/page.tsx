@@ -1,16 +1,16 @@
-import type { ReactNode } from 'react';
 import {
-  Faq,
-  FeatureShell,
-  HEADING,
-  Screenshot,
-  faqData,
-  type FeatureImage,
-} from '@/components/marketing/features/feature-page';
+  COLUMN,
+  GuideNext,
+  GuidePage,
+  GuideSteps,
+  PROSE,
+  Table,
+  type GuideStep,
+} from '@/components/marketing/guides/guide-page';
+import { HEADING, type FeatureImage } from '@/components/marketing/features/feature-page';
 import { GUIDES } from '@/lib/marketing/guides';
-import { SITE, pageMetadata } from '@/lib/seo';
+import { pageMetadata } from '@/lib/seo';
 import { cn } from '@/lib/utils';
-import { WHITEBOARD_HREF } from '@/lib/whiteboard';
 
 const GUIDE = GUIDES.find(({ slug }) => slug === 'system-design-bottleneck')!;
 const PATH = `/guides/${GUIDE.slug}`;
@@ -59,7 +59,7 @@ const START = [
   { box: 'Email service', copies: '1', each: '500', total: '500', takes: '200 ms' },
 ];
 
-const STEPS: { title: string; body: ReactNode; image?: FeatureImage }[] = [
+const STEPS: GuideStep[] = [
   {
     title: 'Draw the path of one request',
     body: (
@@ -210,216 +210,106 @@ const QUESTIONS = [
   },
 ];
 
-const STRUCTURED_DATA = {
-  '@context': 'https://schema.org',
-  '@graph': [
-    {
-      '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'CanvasFlow', item: `${SITE}/` },
-        { '@type': 'ListItem', position: 2, name: GUIDE.name, item: `${SITE}${PATH}` },
-      ],
-    },
-    {
-      '@type': 'Article',
-      headline: GUIDE.title,
-      description: GUIDE.description,
-      image: `${SITE}${IMAGES}/breaking-point-1600.webp`,
-      datePublished: GUIDE.published,
-      dateModified: GUIDE.updated,
-      mainEntityOfPage: `${SITE}${PATH}`,
-      author: { '@type': 'Organization', name: 'CanvasFlow', url: `${SITE}/` },
-      publisher: { '@id': `${SITE}/#organization` },
-    },
-    faqData(QUESTIONS),
-  ],
-};
-
-const COLUMN = 'mx-auto w-full max-w-[680px]';
-const PROSE =
-  'space-y-4 text-[17px] leading-[1.7] text-pretty text-[#b4b4bd] [&_strong]:font-medium [&_strong]:text-[#fafafa]';
-const LINK =
-  'text-[#fafafa] underline decoration-white/30 underline-offset-4 transition-colors hover:decoration-[#4d84fd] outline-offset-4 focus-visible:outline-2 focus-visible:outline-[#4d84fd] rounded-[2px]';
-
-const date = new Intl.DateTimeFormat('en-GB', { dateStyle: 'long', timeZone: 'UTC' }).format(
-  new Date(GUIDE.updated),
-);
-
 /** One design, load tested on a real board: what broke it, what didn’t help, and what did. */
 export default function SystemDesignBottleneckPage() {
   return (
-    <FeatureShell data={STRUCTURED_DATA}>
-      <article>
-        <header className="px-6 pt-32 md:pt-40">
-          <div className={COLUMN}>
-            <h1 className="text-[36px] leading-[1.1] font-semibold tracking-[-1px] text-balance md:text-[52px] md:leading-[1.04] md:tracking-[-1.4px]">
-              How to find the bottleneck in a system design
-            </h1>
-            <p className="mt-5 text-sm text-[#9f9fa9]">
-              By CanvasFlow, <time dateTime={GUIDE.updated}>{date}</time>
-            </p>
-            {/* The answer first, for someone who only came for that. */}
-            <div className={cn(PROSE, 'mt-8')}>
-              <p>
-                <strong>
-                  The bottleneck is the part that runs out of room first as traffic grows. To find
-                  it, draw the path of one request, note how many requests a second each part can
-                  handle, and raise the traffic until one gives in.
-                </strong>
-              </p>
-              <p>
-                You can do that before writing any code. We did it here with a small ticket shop, in
-                a simulation, and wrote down every result. The first fix most people would try did
-                nothing at all.
-              </p>
-            </div>
-          </div>
-        </header>
+    <GuidePage
+      guide={GUIDE}
+      heading="How to find the bottleneck in a system design"
+      image={`${IMAGES}/breaking-point-1600.webp`}
+      questions={QUESTIONS}
+      answer={
+        <>
+          <p>
+            <strong>
+              The bottleneck is the part that runs out of room first as traffic grows. To find it,
+              draw the path of one request, note how many requests a second each part can handle,
+              and raise the traffic until one gives in.
+            </strong>
+          </p>
+          <p>
+            You can do that before writing any code. We did it here with a small ticket shop, in a
+            simulation, and wrote down every result. The first fix most people would try did nothing
+            at all.
+          </p>
+        </>
+      }
+    >
+      <section className="px-6 pt-14 md:pt-20" aria-labelledby="results">
+        <div className={COLUMN}>
+          <h2 id="results" className="text-xl font-semibold tracking-tight">
+            What each change did
+          </h2>
+          <Table
+            head={['Change', 'Limit a second', 'Held back by', 'Answered at 5×']}
+            rows={RUNS.map((run) => [run.change, run.limit, run.first, run.answered])}
+            numeric={[1, 3]}
+          />
+          <p className="mt-4 text-sm leading-relaxed text-[#9f9fa9]">
+            The limit is in requests a second, where fewer than 99 in 100 requests are answered. 5×
+            is about 500 requests a second, five times the traffic we designed for. Traffic wobbles
+            a little, so the live numbers in the pictures can be a few points off these.
+          </p>
+        </div>
+      </section>
 
-        <section className="px-6 pt-14 md:pt-20" aria-labelledby="results">
-          <div className={COLUMN}>
-            <h2 id="results" className="text-xl font-semibold tracking-tight">
-              What each change did
-            </h2>
-            <Table
-              head={['Change', 'Limit a second', 'Held back by', 'Answered at 5×']}
-              rows={RUNS.map((run) => [run.change, run.limit, run.first, run.answered])}
-              numeric={[1, 3]}
-            />
-            <p className="mt-4 text-sm leading-relaxed text-[#9f9fa9]">
-              The limit is in requests a second, where fewer than 99 in 100 requests are answered.
-              5× is about 500 requests a second, five times the traffic we designed for. Traffic
-              wobbles a little, so the live numbers in the pictures can be a few points off these.
-            </p>
-          </div>
-        </section>
+      <GuideSteps steps={STEPS} />
 
-        <ol className="space-y-20 px-6 pt-20 md:space-y-28 md:pt-28">
-          {STEPS.map((step, index) => (
-            <li key={step.title}>
-              <div className={COLUMN}>
-                <h2 className="text-2xl font-semibold tracking-tight text-balance md:text-[28px] md:leading-9">
-                  {index + 1}. {step.title}
-                </h2>
-                <div className={cn(PROSE, 'mt-5')}>{step.body}</div>
-              </div>
-              {step.image && (
-                <div className="mx-auto mt-9 max-w-[960px] overflow-hidden rounded-xl border border-white/10 md:rounded-2xl">
-                  <Screenshot
-                    image={step.image}
-                    sizes="(max-width: 1008px) calc(100vw - 48px), 960px"
-                  />
-                </div>
-              )}
-            </li>
-          ))}
-        </ol>
-
-        <section className="px-6 pt-20 md:pt-28">
-          <div className={COLUMN}>
-            <h2 className={HEADING}>The numbers we started with</h2>
-            <div className={cn(PROSE, 'mt-5')}>
-              <p>
-                These are the settings each box begins with in CanvasFlow: a modest one of its kind,
-                not a measurement of any real product. The API gives up on a call after a second.
-                Fans and the API each try once more when a request fails. The email service fails 1
-                request in 100 on its own. “Each” is how many requests one copy can take a second,
-                and “In all” is what its copies can take together.
-              </p>
-            </div>
-          </div>
-          <div className={COLUMN}>
-            <Table
-              head={['Box', 'Copies', 'Each', 'In all', 'Takes']}
-              rows={START.map((row) => [row.box, row.copies, row.each, row.total, row.takes])}
-              numeric={[1, 2, 3, 4]}
-            />
-          </div>
-          <div className={cn(COLUMN, PROSE, 'mt-8')}>
+      <section className="px-6 pt-20 md:pt-28">
+        <div className={COLUMN}>
+          <h2 className={HEADING}>The numbers we started with</h2>
+          <div className={cn(PROSE, 'mt-5')}>
             <p>
-              Read down the “In all” column and you can see the answer coming. Postgres, at 300, is
-              the smallest. That sum takes a minute and is worth doing for any design. What it
-              doesn’t show is how the retries pile up afterwards, or what an empty cache does.
+              These are the settings each box begins with in CanvasFlow: a modest one of its kind,
+              not a measurement of any real product. The API gives up on a call after a second. Fans
+              and the API each try once more when a request fails. The email service fails 1 request
+              in 100 on its own. “Each” is how many requests one copy can take a second, and “In
+              all” is what its copies can take together.
             </p>
           </div>
-        </section>
+        </div>
+        <div className={COLUMN}>
+          <Table
+            head={['Box', 'Copies', 'Each', 'In all', 'Takes']}
+            rows={START.map((row) => [row.box, row.copies, row.each, row.total, row.takes])}
+            numeric={[1, 2, 3, 4]}
+          />
+        </div>
+        <div className={cn(COLUMN, PROSE, 'mt-8')}>
+          <p>
+            Read down the “In all” column and you can see the answer coming. Postgres, at 300, is
+            the smallest. That sum takes a minute and is worth doing for any design. What it doesn’t
+            show is how the retries pile up afterwards, or what an empty cache does.
+          </p>
+        </div>
+      </section>
 
-        <section className="px-6 pt-20 md:pt-28">
-          <div className={COLUMN}>
-            <h2 className={HEADING}>Try it on your own design</h2>
-            <ol className={cn(PROSE, 'mt-5 list-decimal pl-5 marker:text-[#9f9fa9]')}>
-              <li>
-                Open an empty board. You don’t need an account. Draw a box for each part and join
-                them with arrows.
-              </li>
-              <li>
-                Name the boxes after what they are. Redis is treated as a cache, and Postgres as a
-                database.
-              </li>
-              <li>Press play, then choose Load test, and set the traffic to 5×.</li>
-              <li>Open Results to see the limit and which box runs out first.</li>
-              <li>
-                Click a box to use your own numbers, or to see what happens when it slows down or
-                stops.
-              </li>
-            </ol>
-            <div className="mt-8 flex flex-wrap items-center gap-x-6 gap-y-4">
-              <a
-                href={WHITEBOARD_HREF}
-                className="rounded-[10px] bg-[#135dfc] px-4 py-2 text-sm font-semibold text-white shadow-[0_2px_8px_rgb(19_93_252/0.3)] transition hover:brightness-115 active:translate-y-px"
-              >
-                Open an empty board
-              </a>
-              <a href="/features/load-test" className={cn(LINK, 'text-[15px]')}>
-                More about Load test
-              </a>
-            </div>
-          </div>
-        </section>
-      </article>
-
-      <Faq items={QUESTIONS} />
-    </FeatureShell>
-  );
-}
-
-/** A plain ruled table. Should it ever be too wide, it scrolls sideways rather than the page. */
-function Table({ head, rows, numeric }: { head: string[]; rows: string[][]; numeric: number[] }) {
-  const align = (column: number) => (numeric.includes(column) ? 'text-right tabular-nums' : '');
-  return (
-    <div className="mt-6 overflow-x-auto" tabIndex={0} role="region" aria-label={head.join(', ')}>
-      <table className="w-full border-collapse text-left text-[13px] sm:text-[15px]">
-        <thead>
-          <tr className="border-b border-white/20 align-bottom text-xs text-[#9f9fa9] sm:text-sm">
-            {head.map((cell, column) => (
-              <th
-                key={cell}
-                scope="col"
-                className={cn('py-3 pr-3 sm:pr-6 font-medium last:pr-0', align(column))}
-              >
-                {cell}
-              </th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {rows.map(([first, ...rest]) => (
-            <tr key={first} className="border-b border-white/10">
-              <th scope="row" className="py-3.5 pr-3 font-medium">
-                {first}
-              </th>
-              {rest.map((cell, index) => (
-                <td
-                  key={head[index + 1]}
-                  className={cn('py-3.5 pr-3 sm:pr-6 text-[#b4b4bd] last:pr-0', align(index + 1))}
-                >
-                  {cell}
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-    </div>
+      <section className="px-6 pt-20 md:pt-28">
+        <div className={COLUMN}>
+          <h2 className={HEADING}>Try it on your own design</h2>
+          <ol className={cn(PROSE, 'mt-5 list-decimal pl-5 marker:text-[#9f9fa9]')}>
+            <li>
+              Open an empty board. You don’t need an account. Draw a box for each part and join them
+              with arrows.
+            </li>
+            <li>
+              Name the boxes after what they are. Redis is treated as a cache, and Postgres as a
+              database.
+            </li>
+            <li>Press play, then choose Load test, and set the traffic to 5×.</li>
+            <li>Open Results to see the limit and which box runs out first.</li>
+            <li>
+              Click a box to use your own numbers, or to see what happens when it slows down or
+              stops.
+            </li>
+          </ol>
+          <GuideNext
+            action="Open an empty board"
+            more="More about Load test"
+            href="/features/load-test"
+          />
+        </div>
+      </section>
+    </GuidePage>
   );
 }
