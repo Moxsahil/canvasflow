@@ -30,6 +30,7 @@ import {
   Redo2,
   RemoveFormatting,
   Scissors,
+  LayoutTemplate,
   SquarePlus,
   SunMoon,
   TextCursorInput,
@@ -96,6 +97,7 @@ export type CommandId =
   | 'toggleDiagrams'
   | 'toggleSlides'
   | 'addSlide'
+  | 'slideTemplates'
   | 'startPresentation'
   | 'playFlow'
   | 'undo'
@@ -391,6 +393,14 @@ export const COMMANDS: readonly CommandMeta[] = [
     category: 'Board',
     shortcut: 'alt+a',
     keywords: ['new slide', 'presentation', 'deck', 'frame', 'page'],
+    available: (context) => !context.readOnly,
+  },
+  {
+    id: 'slideTemplates',
+    labelKey: 'slides.templates.start',
+    icon: LayoutTemplate,
+    category: 'Board',
+    keywords: ['slides', 'presentation', 'deck', 'template', 'pitch', 'weekly', 'lesson'],
     available: (context) => !context.readOnly,
   },
   {

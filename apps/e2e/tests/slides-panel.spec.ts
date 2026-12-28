@@ -93,6 +93,55 @@ test('shows how to make a slide on a board with none', async ({ page }) => {
   await expect(button).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('starts a deck from a template, after the slides already there', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  await page.getByTestId('slides-button').click();
+  await page.getByTestId('slides-start-template').click();
+
+  // The window opens on the first deck, with every slide of it to see.
+  const templates = page.getByTestId('slide-templates');
+  await expect(templates.getByRole('radio', { name: /Project pitch/ })).toBeFocused();
+  await expect(templates.getByRole('listitem')).toHaveCount(6);
+  await page.keyboard.press('ArrowDown');
+  await expect(templates.getByRole('radio', { name: /Weekly update/ })).toBeChecked();
+  await expect(templates.getByRole('listitem')).toHaveCount(5);
+  await page.keyboard.press('Escape');
+  await expect(templates).toBeHidden();
+  await expect(panel(page)).toContainText('No slides yet');
+
+  // Used, its slides are on the board in order, and the first is showing.
+  await page.getByTestId('slides-start-template').click();
+  await templates.getByText('Weekly update').click();
+  await page.getByTestId('slide-templates-use').click();
+  await expect(templates).toBeHidden();
+  const weekly = ['Title', 'Done', 'In progress', 'Blocked', 'Next week'];
+  await expect.poll(() => names(page)).toEqual(weekly);
+  await expect(panel(page).getByRole('button', { name: 'Slide 1: Title' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+  await expect(panel(page).getByTestId('slide-notes')).not.toHaveValue('');
+
+  // A second goes after the first, and one undo takes all of it away.
+  await page.getByTestId('slides-templates').click();
+  await templates.getByText('Lesson').click();
+  await page.getByTestId('slide-templates-use').click();
+  await expect.poll(async () => (await names(page)).slice(0, 5)).toEqual(weekly);
+  await expect(panel(page)).toContainText('11 slides');
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => names(page)).toEqual(weekly);
+
+  // Presented, the second slide's things come in a press at a time.
+  await page.getByTestId('slides-start').click();
+  const counter = page.getByTestId('present-counter');
+  await expect(counter).toHaveText('Slide 1 / 5');
+  for (let press = 0; press < 5; press++) await page.keyboard.press('ArrowRight');
+  await expect(counter).toHaveText('Slide 2 / 5');
+  await page.keyboard.press('ArrowRight');
+  await expect(counter).toHaveText('Slide 3 / 5');
+});
+
 test('presents the slides a screen at a time, and comes back to the last one shown', async ({
   page,
 }) => {

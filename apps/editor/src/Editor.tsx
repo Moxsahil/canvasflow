@@ -478,12 +478,15 @@ import { CornerMark } from './ui/CornerMark';
 import {
   AnimationsTab,
   newSlideRect,
+  placeTemplate,
   PresentBar,
   PresentMask,
   slideCamera,
   StepBadges,
   SlidesButton,
   SlidesPanel,
+  SlideTemplatesWindow,
+  type SlideTemplate,
   useEntrancePreview,
   usePresentation,
   usePresenter,
@@ -6186,6 +6189,48 @@ export function Editor({ boardId, local = false }: EditorProps) {
     glideCamera(slideCamera(frameBounds(slide), { width, height }, inset));
   }, [readOnly, slidesCover, width, height, slides, shapes, t, doc, glideCamera]);
 
+  const [templatesOpen, setTemplatesOpen] = useState(false);
+  const showSlideTemplates = useCallback(() => setTemplatesOpen(true), []);
+  const hideSlideTemplates = useCallback(() => setTemplatesOpen(false), []);
+
+  /**
+   * Put a ready-made deck on the board, after the slides it has, in one undo
+   * step. Opens the panel on the first of the new slides.
+   */
+  const addSlideTemplate = useCallback(
+    (template: SlideTemplate) => {
+      setTemplatesOpen(false);
+      if (readOnly) return;
+      const view = cameraRef.current;
+      const inset = slidesCover;
+      const centre = {
+        x: view.x + Math.max(1, width - inset.right) / 2 / view.zoom,
+        y: view.y + Math.max(1, height - inset.bottom) / 2 / view.zoom,
+      };
+      const copies = withFreshIds(template.shapes(), genId);
+      const { shapes: placed, updates } = placeTemplate(copies, slides, shapes, centre);
+      const first = placed.find(isFrame);
+      if (!first) return;
+      doc.breakUndoGroup();
+      doc.batch(() => {
+        if (updates.length > 0) {
+          doc.updateShapes(
+            updates.map(({ id, slideIndex }) => ({ id, patch: { slideIndex } })),
+            { allowLocked: new Set(updates.map(({ id }) => id)) },
+          );
+        }
+        for (const shape of placed) doc.addShape(shape);
+      });
+      doc.breakUndoGroup();
+      actorRef.send({ type: 'DESELECT' });
+      setSlidesOpen(true);
+      setSlidesTab('slides');
+      setPickedSlideId(first.id);
+      glideCamera(slideCamera(frameBounds(first), { width, height }, inset));
+    },
+    [readOnly, slidesCover, width, height, slides, shapes, doc, actorRef, glideCamera],
+  );
+
   const renameSlide = useCallback(
     (id: string, name: string) => {
       if (readOnly) return;
@@ -8136,6 +8181,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       toggleDiagrams,
       toggleSlides,
       addSlide,
+      slideTemplates: showSlideTemplates,
       startPresentation,
       playFlow: flow.enter,
       undo: handleUndo,
@@ -9009,6 +9055,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 lockedIds={lockedIds}
                 onGo={goToSlide}
                 onAdd={addSlide}
+                onTemplates={showSlideTemplates}
                 onRename={renameSlide}
                 onMove={moveSlide}
                 onNotes={setSlideNotes}
@@ -9624,6 +9671,15 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 undo: <KeyCaps keys="mod+z" size="sm" />,
               })}
             </ConfirmDialog>
+
+            <SlideTemplatesWindow
+              open={templatesOpen && !readOnly}
+              dark={resolvedTheme === 'dark'}
+              background={canvasBackgroundFor(resolvedTheme === 'dark' ? 'dark' : 'light')}
+              hasSlides={slides.length > 0}
+              onUse={addSlideTemplate}
+              onClose={hideSlideTemplates}
+            />
 
             <ExportImageDialog
               open={exportOpen}

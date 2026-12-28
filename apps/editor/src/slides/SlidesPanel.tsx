@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { NotebookText, Play, Plus, Presentation, X } from 'lucide-react';
+import { LayoutTemplate, NotebookText, Play, Plus, Presentation, X } from 'lucide-react';
 import {
   frameLabel,
   SLIDE_NOTES_MAX,
@@ -41,6 +41,8 @@ export interface SlidesPanelProps {
   lockedIds: ReadonlySet<string>;
   onGo: (id: string) => void;
   onAdd: () => void;
+  /** Choose a ready-made deck to add. */
+  onTemplates: () => void;
   onRename: (id: string, name: string) => void;
   /** Move `id` to position `to` in the order without it, counted from 0. */
   onMove: (id: string, to: number) => void;
@@ -76,6 +78,7 @@ export function SlidesPanel({
   lockedIds,
   onGo,
   onAdd,
+  onTemplates,
   onRename,
   onMove,
   onNotes,
@@ -215,6 +218,18 @@ export function SlidesPanel({
         <span className="flex-1 text-neutral-500 tabular-nums dark:text-neutral-400">
           {slides.length > 0 && t('slides.count', { count: slides.length })}
         </span>
+        {canEdit && slides.length > 0 && (
+          <button
+            type="button"
+            className={menuChipClasses}
+            onClick={onTemplates}
+            aria-label={t('slides.templates.title')}
+            title={t('slides.templates.title')}
+            data-testid="slides-templates"
+          >
+            <LayoutTemplate aria-hidden="true" />
+          </button>
+        )}
         {canEdit && (
           <button
             type="button"
@@ -268,14 +283,25 @@ export function SlidesPanel({
           <p className="text-sm font-medium">{t('slides.empty.title')}</p>
           <p className="text-neutral-500 dark:text-neutral-400">{t('slides.empty.body')}</p>
           {canEdit && (
-            <button
-              type="button"
-              onClick={onAdd}
-              className="mt-1 inline-flex h-8 items-center gap-1.5 rounded-md bg-(--color-primary) px-3 font-medium text-white outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-highlight-color)"
-            >
-              <Plus className="size-4" aria-hidden="true" />
-              {t('slides.add')}
-            </button>
+            <div className="mt-1 flex flex-wrap justify-center gap-2">
+              <button
+                type="button"
+                onClick={onTemplates}
+                data-testid="slides-start-template"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md bg-(--color-primary) px-3 font-medium text-white outline-none focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-highlight-color)"
+              >
+                <LayoutTemplate className="size-4" aria-hidden="true" />
+                {t('slides.templates.start')}
+              </button>
+              <button
+                type="button"
+                onClick={onAdd}
+                className="inline-flex h-8 items-center gap-1.5 rounded-md border border-neutral-300 px-3 font-medium outline-none hover:bg-neutral-950/5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-(--focus-highlight-color) dark:border-neutral-700 dark:hover:bg-neutral-50/7"
+              >
+                <Plus className="size-4" aria-hidden="true" />
+                {t('slides.add')}
+              </button>
+            </div>
           )}
         </div>
       ) : (
