@@ -9,6 +9,7 @@ import { boardAccessRequests, boardMembers } from '../schema/board-access.js';
 import { boards } from '../schema/boards.js';
 import { emailVerificationTokens } from '../schema/email-verification.js';
 import { addedLibraries, libraryItems } from '../schema/library.js';
+import { slideTemplates } from '../schema/slide-templates.js';
 import { passwordResetTokens } from '../schema/password-reset.js';
 import { users, type NewUserRow } from '../schema/users.js';
 import { memberships, workspaces } from '../schema/workspaces.js';
@@ -71,6 +72,7 @@ export const USER_REFERENCE_FATES = {
   'board_access_requests.requester_id': 'deleted',
   'library_items.owner_id': 'deleted',
   'added_libraries.owner_id': 'deleted',
+  'slide_templates.owner_id': 'deleted',
   'boards.owner_id': 'with-boards',
   // Someone else's board they put in the Recycle bin says "Deleted user" did.
   'boards.deleted_by': 'kept',
@@ -521,9 +523,10 @@ export async function purgeAccount(
     await tx.delete(authSessions).where(eq(authSessions.userId, userId));
     await tx.delete(emailVerificationTokens).where(eq(emailVerificationTokens.userId, userId));
     await tx.delete(passwordResetTokens).where(eq(passwordResetTokens.userId, userId));
-    // Their library is theirs alone, so it goes with the rest of them.
+    // Their library and templates are theirs alone, so they go with the rest of them.
     await tx.delete(libraryItems).where(eq(libraryItems.ownerId, userId));
     await tx.delete(addedLibraries).where(eq(addedLibraries.ownerId, userId));
+    await tx.delete(slideTemplates).where(eq(slideTemplates.ownerId, userId));
 
     // Invitations to their address name them, so they go — answered or not —
     // and so do the ones they sent that nobody has answered, which would

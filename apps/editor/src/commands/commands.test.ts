@@ -167,6 +167,9 @@ describe('availability', () => {
       'addToLibrary',
     );
     expect(available({ ...editing, canUseLibrary: false })).not.toContain('addToLibrary');
+    expect(available(editing)).toContain('saveSlideTemplate');
+    expect(available({ ...editing, canUseLibrary: false })).not.toContain('saveSlideTemplate');
+    expect(available({ ...editing, slideCount: 0 })).not.toContain('saveSlideTemplate');
     expect(available({ ...editing, selectionCount: 0, editableSelectionCount: 0 })).not.toContain(
       'addToLibrary',
     );

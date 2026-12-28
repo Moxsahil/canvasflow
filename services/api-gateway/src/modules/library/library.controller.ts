@@ -4,7 +4,6 @@ import {
   ConflictException,
   Controller,
   Delete,
-  ForbiddenException,
   Get,
   HttpCode,
   NotFoundException,
@@ -14,7 +13,6 @@ import {
   Post,
   UseGuards,
 } from '@nestjs/common';
-import { eq } from 'drizzle-orm';
 import {
   addLibrary,
   createLibraryItem,
@@ -28,9 +26,7 @@ import {
   parseLibraryName,
   removeAddedLibrary,
   renameLibraryItem,
-  users,
   type AddedLibrary,
-  type Database,
   type LibraryItem,
 } from '@canvasflow/db';
 import { DatabaseService } from '../../infra/database/database.service.js';
@@ -38,6 +34,9 @@ import { CurrentUser } from '../auth/current-user.decorator.js';
 import { type AuthenticatedUser, JwtAuthGuard } from '../auth/jwt.guard.js';
 import { Throttle } from '@nestjs/throttler';
 import { AccountThrottlerGuard } from '../auth/account-throttler.guard.js';
+import { requireAccount } from '../auth/require-account.js';
+
+const SIGN_UP = 'Sign up to keep a library of your own';
 
 /**
  * A person's library: things they saved from one board to use on any other.
@@ -54,7 +53,7 @@ export class LibraryController {
   @Get()
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async list(@CurrentUser() user: AuthenticatedUser): Promise<{ data: LibraryItem[] }> {
-    await requireAccount(this.database.db, user);
+    await requireAccount(this.database.db, user, SIGN_UP);
     return { data: await listLibraryItems(this.database.db, user.id) };
   }
 
@@ -65,7 +64,7 @@ export class LibraryController {
     @Body() body: unknown,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<{ data: LibraryItem }> {
-    await requireAccount(this.database.db, user);
+    await requireAccount(this.database.db, user, SIGN_UP);
     const parsed = parseLibraryItemInput(body);
     if (!parsed.ok) throw new BadRequestException(parsed.error);
 
@@ -84,7 +83,7 @@ export class LibraryController {
     @Body() body: unknown,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<{ data: LibraryItem[] }> {
-    await requireAccount(this.database.db, user);
+    await requireAccount(this.database.db, user, SIGN_UP);
     const parsed = parseLibraryImportInput(body);
     if (!parsed.ok) throw new BadRequestException(parsed.error);
 
@@ -104,7 +103,7 @@ export class LibraryController {
     @Body() body: unknown,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<{ data: LibraryItem }> {
-    await requireAccount(this.database.db, user);
+    await requireAccount(this.database.db, user, SIGN_UP);
     const parsed = parseLibraryName((body as { name?: unknown } | null)?.name);
     if (!parsed.ok) throw new BadRequestException(parsed.error);
 
@@ -120,7 +119,7 @@ export class LibraryController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    await requireAccount(this.database.db, user);
+    await requireAccount(this.database.db, user, SIGN_UP);
     if (!(await deleteLibraryItem(this.database.db, user.id, id))) {
       throw new NotFoundException('That item is not in your library');
     }
@@ -139,7 +138,7 @@ export class AddedLibrariesController {
   @Get()
   @Throttle({ default: { limit: 120, ttl: 60_000 } })
   async list(@CurrentUser() user: AuthenticatedUser): Promise<{ data: AddedLibrary[] }> {
-    await requireAccount(this.database.db, user);
+    await requireAccount(this.database.db, user, SIGN_UP);
     return { data: await listAddedLibraries(this.database.db, user.id) };
   }
 
@@ -150,7 +149,7 @@ export class AddedLibrariesController {
     @Body() body: unknown,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<{ data: AddedLibrary }> {
-    await requireAccount(this.database.db, user);
+    await requireAccount(this.database.db, user, SIGN_UP);
     const parsed = parseAddedLibraryInput(body);
     if (!parsed.ok) throw new BadRequestException(parsed.error);
 
@@ -168,20 +167,9 @@ export class AddedLibrariesController {
     @Param('id', new ParseUUIDPipe({ version: '4' })) id: string,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    await requireAccount(this.database.db, user);
+    await requireAccount(this.database.db, user, SIGN_UP);
     if (!(await removeAddedLibrary(this.database.db, user.id, id))) {
       throw new NotFoundException('That library is not in yours');
     }
-  }
-}
-
-/** A guest's session is a share link's, with no account behind it to keep anything in. */
-async function requireAccount(db: Database, user: AuthenticatedUser): Promise<void> {
-  const [row] = await db
-    .select({ isGuest: users.isGuest })
-    .from(users)
-    .where(eq(users.id, user.id));
-  if (!row || row.isGuest) {
-    throw new ForbiddenException('Sign up to keep a library of your own');
   }
 }

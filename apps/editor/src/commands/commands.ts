@@ -98,6 +98,7 @@ export type CommandId =
   | 'toggleSlides'
   | 'addSlide'
   | 'slideTemplates'
+  | 'saveSlideTemplate'
   | 'startPresentation'
   | 'playFlow'
   | 'undo'
@@ -402,6 +403,15 @@ export const COMMANDS: readonly CommandMeta[] = [
     category: 'Board',
     keywords: ['slides', 'presentation', 'deck', 'template', 'pitch', 'weekly', 'lesson'],
     available: (context) => !context.readOnly,
+  },
+  {
+    id: 'saveSlideTemplate',
+    labelKey: 'slides.saved.saveTitle',
+    icon: LayoutTemplate,
+    category: 'Board',
+    keywords: ['slides', 'presentation', 'deck', 'template', 'keep', 'reuse'],
+    // Kept with the account, as the library is.
+    available: (context) => !context.readOnly && context.canUseLibrary && context.slideCount > 0,
   },
   {
     id: 'toggleDiagrams',

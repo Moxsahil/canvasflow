@@ -24,7 +24,7 @@ export interface StorageUsage {
   images: number;
   boardBytes: number;
   imageBytes: number;
-  /** Shapes saved to the account's own library. */
+  /** Shapes saved to the account's own library, and slides saved as templates. */
   libraryBytes: number;
   totalBytes: number;
 }
@@ -80,6 +80,8 @@ export async function storageUsage(db: Database, userId: string): Promise<Storag
       ) AS image_bytes,
       (
         SELECT coalesce(sum(size_bytes), 0) FROM library_items WHERE owner_id = ${userId}
+      ) + (
+        SELECT coalesce(sum(size_bytes), 0) FROM slide_templates WHERE owner_id = ${userId}
       ) AS library_bytes
   `);
   return storageUsageFromRow(result.rows[0]);
