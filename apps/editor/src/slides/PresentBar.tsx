@@ -31,6 +31,7 @@ export function PresentBar({
   onSetting,
   onDownload,
   invite,
+  remote,
   container = null,
 }: {
   presentation: Presentation;
@@ -48,6 +49,8 @@ export function PresentBar({
   onSetting?: (key: PresentSetting, value: boolean) => void;
   /** Downloads the slides as a PDF or a PowerPoint file, from the settings menu. */
   onDownload?: (format: SlidesDownload) => void;
+  /** A phone as the remote, from the settings menu: its code, and whether one is on now. */
+  remote?: { readonly link: string; readonly connected: boolean };
   /** Bringing people in: absent on a board with no one else to bring, kept on this device. */
   invite?: Omit<ComponentProps<typeof PresentInvite>, 'open' | 'onOpenChange' | 'container'>;
   /** The editor root, which the settings menu portals into. */
@@ -218,6 +221,7 @@ export function PresentBar({
             onPresenterView={onPresenterView}
             viewOpen={viewOpen}
             onDownload={onDownload}
+            remote={remote}
             open={menuOpen}
             onOpenChange={setMenuOpen}
             container={container}

@@ -10,7 +10,8 @@ import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
  * on the same board is offered to join, follows the slides as they turn,
  * leaves and is offered back in, and is brought back to the board when the
  * presentation ends; the board's presentation settings reach it too; and the
- * presenter invites people, sees who follows, and a presentation link joins at once. Presence needs an account, so this signs a throwaway one
+ * presenter invites people, sees who follows, and a presentation link joins at
+ * once; and a phone opened from the presenter's code turns the slides. Presence needs an account, so this signs a throwaway one
  * up and deletes it again.
  *
  *   pnpm --filter @canvasflow/e2e test:e2e --project=slides-together
@@ -142,6 +143,43 @@ test('a second screen joins the presentation, follows it, leaves and is brought 
   await expect(third.getByTestId('present-watching')).toHaveText(`Following ${NAME}`);
   await expect(third).not.toHaveURL(/present=/);
   await third.close();
+
+  // A phone as the remote: the presenter's code opens the board as a remote,
+  // whose presses turn the presenter's slides both ways.
+  await presenter.bringToFront();
+  await presenter.mouse.move(640, 700);
+  await presenter.getByTestId('present-settings-button').click();
+  await presenter.getByTestId('present-remote').click();
+  const remotePanel = presenter.getByTestId('present-remote-panel');
+  await expect(remotePanel.getByTestId('present-remote-status')).toHaveText(
+    'No phone connected yet',
+  );
+  const remoteLink = await remotePanel
+    .locator('[data-remote-link]')
+    .getAttribute('data-remote-link');
+  expect(remoteLink).toMatch(/\?remote=[0-9a-f]{32}$/);
+  await presenter.keyboard.press('Escape');
+
+  const phone = await context.newPage();
+  await phone.setViewportSize({ width: 390, height: 844 });
+  await phone.goto(remoteLink!);
+  await expect(phone.getByTestId('phone-remote')).toBeVisible({ timeout: 20_000 });
+  await expect(phone.getByTestId('remote-counter')).toHaveText('Slide 1 / 2');
+  await phone.getByTestId('remote-next').click();
+  await expect(counter(presenter)).toHaveText('Slide 2 / 2', { timeout: 10_000 });
+  await expect(phone.getByTestId('remote-counter')).toHaveText('Slide 2 / 2');
+  await phone.getByTestId('remote-previous').click();
+  await expect(counter(presenter)).toHaveText('Slide 1 / 2', { timeout: 10_000 });
+  // The presenter's menu says a phone is on.
+  await presenter.bringToFront();
+  await presenter.mouse.move(640, 700);
+  await presenter.getByTestId('present-settings-button').click();
+  await presenter.getByTestId('present-remote').click();
+  await expect(remotePanel.getByTestId('present-remote-status')).toHaveText('Phone connected');
+  await presenter.keyboard.press('Escape');
+  await phone.getByTestId('phone-remote-close').click();
+  await expect(phone.getByTestId('phone-remote')).toBeHidden();
+  await phone.close();
 
   await presenter.bringToFront();
   await presenter.keyboard.press('ArrowRight');

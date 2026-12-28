@@ -495,6 +495,14 @@ import {
   isPresentationLink,
   withoutPresentationLink,
   useFollowers,
+  canSignRemote,
+  newRemoteToken,
+  readRemoteToken,
+  remoteLinkFor,
+  signRemote,
+  useRemoteControl,
+  PhoneRemote,
+  type RemoteCommand,
   usePresentSettings,
   slidesToPdf,
   slidesToPptx,
@@ -2155,6 +2163,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     setTyping,
     setPresenting: publishPresenting,
     setWatching: publishWatching,
+    setRemote: publishRemote,
   } = useSelfPresence({
     channel,
     user,
@@ -6547,6 +6556,43 @@ export function Editor({ boardId, local = false }: EditorProps) {
   }, [publishWatching, presenting, watchingSince]);
 
   // Who is following the presentation given from here, for the invite popup.
+  // A phone as the remote: the secret its code carries, made for this page,
+  // and the checked presses of the phone that scanned it turning the pages.
+  const [remoteToken] = useState(newRemoteToken);
+  const remoteControl = useRemoteControl({
+    channel: local ? null : channel,
+    token: remoteToken,
+    enabled: presenting && watchingSince === null,
+    onCommand: (command) => (command === 'next' ? presentation.next() : presentation.previous()),
+  });
+
+  // Opened on the phone from that code: the remote in front of the board,
+  // each press signed with the secret and sent, starting with a hello.
+  const [phoneRemoteToken, setPhoneRemoteToken] = useState(() =>
+    local ? null : readRemoteToken(window.location.href),
+  );
+  const remotePressAt = useRef(0);
+  const sendRemote = useCallback(
+    (command: RemoteCommand | null) => {
+      if (!phoneRemoteToken || !canSignRemote()) return;
+      // Always later than the press before, whatever the clock does.
+      const at = Math.max(Date.now(), remotePressAt.current + 1);
+      remotePressAt.current = at;
+      void signRemote(phoneRemoteToken, at, command).then(publishRemote);
+    },
+    [phoneRemoteToken, publishRemote],
+  );
+  useEffect(() => {
+    if (phoneRemoteToken) sendRemote(null);
+  }, [phoneRemoteToken, sendRemote]);
+  const closeRemote = useCallback(() => {
+    setPhoneRemoteToken(null);
+    publishRemote(null);
+    const here = new URL(window.location.href);
+    here.searchParams.delete('remote');
+    window.history.replaceState(window.history.state, '', here.href);
+  }, [publishRemote]);
+
   const followers = useFollowers(
     local ? null : channel,
     presenting && watchingSince === null ? presentStartedAt.current : null,
@@ -8777,6 +8823,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 canChangeSettings={canChangePresentSettings}
                 onSetting={setPresentSetting}
                 onDownload={(format) => void downloadSlides(format)}
+                remote={
+                  local || phone
+                    ? undefined
+                    : {
+                        link: remoteLinkFor(window.location.href, remoteToken),
+                        connected: remoteControl.connected,
+                      }
+                }
                 invite={
                   local
                     ? undefined
@@ -8814,7 +8868,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onClose={togglePresenterView}
               />
             )}
-            {presenter && !presenting && (
+            {phoneRemoteToken && (
+              <PhoneRemote
+                slides={slides}
+                shapes={shownShapes}
+                presenter={presenter}
+                canSign={canSignRemote()}
+                onPress={sendRemote}
+                onClose={closeRemote}
+              />
+            )}
+            {presenter && !presenting && !phoneRemoteToken && (
               <PresenterPrompt
                 name={presenterName}
                 folded={declinedSince === presenter.startedAt}
