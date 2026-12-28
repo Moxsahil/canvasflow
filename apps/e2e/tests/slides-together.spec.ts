@@ -9,7 +9,8 @@ import { EDITOR, GATEWAY, WEB, urlOn } from './support/urls';
  * Presenting together, end to end: one screen presents the slides, a second
  * on the same board is offered to join, follows the slides as they turn,
  * leaves and is offered back in, and is brought back to the board when the
- * presentation ends; the board's presentation settings reach it too. Presence needs an account, so this signs a throwaway one
+ * presentation ends; the board's presentation settings reach it too; and the
+ * presenter invites people, sees who follows, and a presentation link joins at once. Presence needs an account, so this signs a throwaway one
  * up and deletes it again.
  *
  *   pnpm --filter @canvasflow/e2e test:e2e --project=slides-together
@@ -72,7 +73,11 @@ const counter = (page: Page) => page.getByTestId('present-counter');
 test('a second screen joins the presentation, follows it, leaves and is brought back', async ({
   browser,
 }) => {
-  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const context = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    // For the presentation link, copied and read back.
+    permissions: ['clipboard-read', 'clipboard-write'],
+  });
   const presenter = await context.newPage();
   await presenter.goto(`${WEB}/login`);
   await presenter.getByLabel('Email', { exact: true }).fill(EMAIL);
@@ -96,6 +101,15 @@ test('a second screen joins the presentation, follows it, leaves and is brought 
   await presenter.getByTestId('slides-start').click();
   await expect(counter(presenter)).toHaveText('Slide 1 / 2');
 
+  // Inviting people: nobody is following yet. Escape closes the popup, not
+  // the presentation.
+  const invite = presenter.getByTestId('present-invite');
+  await presenter.getByTestId('present-invite-button').click();
+  await expect(invite).toContainText('No one else here yet');
+  await presenter.keyboard.press('Escape');
+  await expect(invite).toBeHidden();
+  await expect(counter(presenter)).toHaveText('Slide 1 / 2');
+
   // The other screen is offered to join, and follows once it has.
   await viewer.bringToFront();
   const prompt = viewer.getByTestId('presenter-prompt');
@@ -105,6 +119,29 @@ test('a second screen joins the presentation, follows it, leaves and is brought 
   await expect(viewer.getByTestId('present-watching')).toHaveText(`Following ${NAME}`);
   // The pages are the presenter's to turn.
   await expect(viewer.getByTestId('present-next')).toHaveCount(0);
+
+  // The presenter sees who is following, can show the link as a QR code,
+  // and copy it.
+  await presenter.bringToFront();
+  await presenter.mouse.move(640, 700);
+  await presenter.getByTestId('present-invite-button').click();
+  await expect(invite.getByTestId('present-follower')).toHaveText([NAME], { timeout: 10_000 });
+  await expect(invite).toContainText('1 person following');
+  await presenter.getByTestId('present-invite-qr').click();
+  await expect(invite.getByTestId('present-invite-qr-code').locator('svg')).toBeVisible();
+  await presenter.getByTestId('present-invite-copy').click();
+  await expect(presenter.getByTestId('present-invite-copy')).toHaveText('Copied');
+  const link = await presenter.evaluate(() => navigator.clipboard.readText());
+  expect(new URL(link).searchParams.get('present')).toBe('1');
+  await presenter.keyboard.press('Escape');
+
+  // Opened from the link, a third screen joins at once, with no offer to answer.
+  const third = await context.newPage();
+  await third.goto(link);
+  await expect(counter(third)).toHaveText('Slide 1 / 2', { timeout: 20_000 });
+  await expect(third.getByTestId('present-watching')).toHaveText(`Following ${NAME}`);
+  await expect(third).not.toHaveURL(/present=/);
+  await third.close();
 
   await presenter.bringToFront();
   await presenter.keyboard.press('ArrowRight');
@@ -117,6 +154,8 @@ test('a second screen joins the presentation, follows it, leaves and is brought 
   await expect(viewer.locator('.cf-cursor')).toHaveCount(0);
   await expect(viewer.getByTestId('present-settings-button')).toHaveCount(0);
   await presenter.bringToFront();
+  // The bar has gone while the pointer rested; moving it brings it back.
+  await presenter.mouse.move(640, 700);
   await presenter.getByTestId('present-settings-button').click();
   await presenter.getByTestId('present-setting-title').click();
   await presenter.getByTestId('present-setting-cursor').click();

@@ -430,9 +430,10 @@ export function usePresentation({
   useEffect(() => {
     if (!on) return;
     const onKey = (event: KeyboardEvent) => {
-      // A menu open over the slides has the keys: arrows move through its
-      // rows, and Escape closes it rather than the presentation.
-      if (event.target instanceof Element && event.target.closest('[role="menu"]')) return;
+      // A menu or popup open over the slides has the keys: arrows move
+      // through its rows, and Escape closes it rather than the presentation.
+      if (event.target instanceof Element && event.target.closest('[role="menu"], [role="dialog"]'))
+        return;
       if (!key(event)) return;
       event.preventDefault();
       event.stopPropagation();

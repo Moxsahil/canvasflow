@@ -109,6 +109,11 @@ export interface SelfPresence {
    * in — or null when they aren't. Others offered to join follow it.
    */
   readonly setPresenting: (presenting: PresencePresenting | null) => void;
+  /**
+   * The presentation followed from here — its presenter's `startedAt` — or
+   * null when none is. The presenter sees who is watching from it.
+   */
+  readonly setWatching: (startedAt: number | null) => void;
 }
 
 /**
@@ -140,6 +145,7 @@ export function useSelfPresence({
   const draftFrameRef = useRef<number | null>(null);
   const typingRef = useRef<PresenceTyping | null>(null);
   const presentingRef = useRef<PresencePresenting | null>(null);
+  const watchingRef = useRef<number | null>(null);
 
   const followedRef = useRef(false);
 
@@ -197,6 +203,7 @@ export function useSelfPresence({
       screen: null,
       following: followingRef.current,
       presenting: presentingRef.current,
+      watching: watchingRef.current,
       activity: activityRef.current,
       lastActive: Date.now(),
     });
@@ -353,6 +360,15 @@ export function useSelfPresence({
     [channel],
   );
 
+  const setWatching = useCallback(
+    (startedAt: number | null) => {
+      if (watchingRef.current === startedAt) return;
+      watchingRef.current = startedAt;
+      channel?.patch({ watching: startedAt });
+    },
+    [channel],
+  );
+
   useEffect(
     () => () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
@@ -362,7 +378,15 @@ export function useSelfPresence({
   );
 
   return useMemo(
-    () => ({ setCursor, setSelection, setLasering, setDraft, setTyping, setPresenting }),
-    [setCursor, setSelection, setLasering, setDraft, setTyping, setPresenting],
+    () => ({
+      setCursor,
+      setSelection,
+      setLasering,
+      setDraft,
+      setTyping,
+      setPresenting,
+      setWatching,
+    }),
+    [setCursor, setSelection, setLasering, setDraft, setTyping, setPresenting, setWatching],
   );
 }

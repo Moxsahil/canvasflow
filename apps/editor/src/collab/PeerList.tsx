@@ -199,7 +199,7 @@ export function PeerList({
   );
 }
 
-function PeerAvatar({
+export function PeerAvatar({
   entry,
   photo,
   theme,

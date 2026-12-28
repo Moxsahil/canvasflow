@@ -20,6 +20,7 @@ function peer(
     screen: null,
     following: null,
     presenting,
+    watching: null,
     activity: 'active',
     lastActive,
   };

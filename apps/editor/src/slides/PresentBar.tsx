@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, type ComponentProps } from 'react';
 import { ArrowLeft, ArrowRight, Maximize, Minimize, NotebookText } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { GlassDock, GlassDockItem, GlassDockSeparator } from '@/components/ui/glass-dock';
@@ -6,6 +6,7 @@ import { MenuGlide } from '@/components/ui/menu-look';
 import { useT } from '../i18n';
 import { TOP_ACTION_BUTTON } from '../toolbar/top-actions';
 import type { PresentSetting, PresentSettings } from './present-settings';
+import { PresentInvite } from './PresentInvite';
 import { PresentSettingsMenu, type SlidesDownload } from './PresentSettingsMenu';
 import type { Presentation } from './usePresentation';
 
@@ -14,8 +15,8 @@ const IDLE_MS = 2600;
 
 /**
  * The bar along the bottom while the slides are presented: back, where you
- * are in the deck, forward, the speaker notes, full screen, the settings
- * (with the presenter view), and the way out. It gets out of the slide's way
+ * are in the deck, forward, inviting people, the speaker notes, full screen,
+ * the settings (with the presenter view and the downloads), and the way out. It gets out of the slide's way
  * when the pointer rests, and comes back as soon as it moves or a key is
  * pressed.
  */
@@ -29,6 +30,7 @@ export function PresentBar({
   canChangeSettings = false,
   onSetting,
   onDownload,
+  invite,
   container = null,
 }: {
   presentation: Presentation;
@@ -46,6 +48,8 @@ export function PresentBar({
   onSetting?: (key: PresentSetting, value: boolean) => void;
   /** Downloads the slides as a PDF or a PowerPoint file, from the settings menu. */
   onDownload?: (format: SlidesDownload) => void;
+  /** Bringing people in: absent on a board with no one else to bring, kept on this device. */
+  invite?: Omit<ComponentProps<typeof PresentInvite>, 'open' | 'onOpenChange' | 'container'>;
   /** The editor root, which the settings menu portals into. */
   container?: HTMLElement | null;
 }) {
@@ -54,8 +58,9 @@ export function PresentBar({
   const [idle, setIdle] = useState(false);
   // The bar stays while its menu is open, which hangs outside it.
   const [menuOpen, setMenuOpen] = useState(false);
+  const [inviteOpen, setInviteOpen] = useState(false);
   const menuOpenRef = useRef(menuOpen);
-  menuOpenRef.current = menuOpen;
+  menuOpenRef.current = menuOpen || inviteOpen;
 
   useEffect(() => {
     let timer = 0;
@@ -166,6 +171,14 @@ export function PresentBar({
           </GlassDockItem>
         )}
         <GlassDockSeparator />
+        {watching === null && invite && (
+          <PresentInvite
+            {...invite}
+            open={inviteOpen}
+            onOpenChange={setInviteOpen}
+            container={container}
+          />
+        )}
         {/* The presenter's own: someone following along has neither. */}
         {watching === null && !viewOpen && (
           <GlassDockItem id="notes" label={`${t('present.notes')} · N`}>
