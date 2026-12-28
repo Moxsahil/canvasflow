@@ -1,4 +1,5 @@
 import { renderStaticScene } from '../src/renderers/static.js';
+import { createFrame } from '../src/shapes/frame.js';
 import { makeTestFreehand, makeTestRectangle } from './fixtures/shapes.js';
 
 const W = 200;
@@ -73,5 +74,43 @@ describe('painting one region', () => {
     });
     expect(inked(ctx, 0, 0, 100, H)).toBe(0);
     expect(inked(ctx, 100, 0, 100, H)).toBe(rightBefore);
+  });
+
+  // Screens and browser zooms that are not a whole number of device pixels to
+  // a screen pixel, over a slide filled with colour: what a strip leaves
+  // half painted shows on it as a line.
+  it.each([1.1, 1.25, 1.5])('leaves no line along its edge at a pixel ratio of %d', (ratio) => {
+    const surface = new OffscreenCanvas(Math.floor(W * ratio), Math.floor(H * ratio));
+    const ctx = surface.getContext('2d') as OffscreenCanvasRenderingContext2D;
+    ctx.scale(ratio, ratio);
+    const slide = createFrame({
+      id: 'slide',
+      x: -500,
+      y: -500,
+      width: 1200,
+      height: 1200,
+      fillColor: '#ffe8a3',
+    });
+    const scene = {
+      width: W,
+      height: H,
+      shapes: [slide],
+      camera: { x: 0, y: 0, zoom: 1 },
+      bareFrames: true,
+      darkMode: false,
+    };
+    renderStaticScene(ctx, surface, scene);
+    for (const edge of [33.3, 60.7, 101.1]) {
+      renderStaticScene(ctx, surface, {
+        ...scene,
+        region: { x: edge, y: edge / 2, width: W - edge, height: H - edge / 2 },
+      });
+    }
+    // Every pixel solid. The last row and column may be only part covered by
+    // the board itself.
+    const { data } = ctx.getImageData(0, 0, surface.width - 1, surface.height - 1);
+    let seeThrough = 0;
+    for (let i = 3; i < data.length; i += 4) if (data[i] !== 255) seeThrough += 1;
+    expect(seeThrough).toBe(0);
   });
 });
