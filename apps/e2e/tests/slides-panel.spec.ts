@@ -365,6 +365,29 @@ test('keeps speaker notes with a slide, for the presenter alone to read', async 
   await expect(view).toBeHidden();
   await expect(page.getByTestId('present-notes-button')).toBeVisible();
 
+  // With the settings menu still open over it, the view answers the pointer as
+  // ever: its cross lights up under it, and one press closes both.
+  const gear = page.getByTestId('present-settings-button');
+  const menu = page.getByTestId('present-settings');
+  await gear.click();
+  await page.getByTestId('present-view-item').click();
+  await expect(menu).toBeVisible();
+  const cross = view.getByTestId('presenter-close');
+  const ground = () => cross.evaluate((el) => getComputedStyle(el).backgroundColor);
+  const resting = await ground();
+  const at = (await cross.boundingBox())!;
+  await page.mouse.move(at.x + at.width / 2, at.y + at.height / 2);
+  await expect.poll(ground).not.toBe(resting);
+  await page.mouse.down();
+  await page.mouse.up();
+  await expect(view).toBeHidden();
+  await expect(menu).toBeHidden();
+  // The gear still closes its own menu.
+  await gear.click();
+  await expect(menu).toBeVisible();
+  await gear.click();
+  await expect(menu).toBeHidden();
+
   // Up again, it goes with the presentation, and isn't up at the next start.
   await toggleView();
   await expect(view).toBeVisible();
