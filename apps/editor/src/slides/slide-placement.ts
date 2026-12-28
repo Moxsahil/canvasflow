@@ -88,7 +88,7 @@ export function placeTemplate(
       x: last ? last.x + last.width + SLIDE_GAP : viewCentre.x - first.width / 2,
       y: last ? last.y : viewCentre.y - first.height / 2,
       width: end.x + end.width - first.x,
-      height: first.height,
+      height: Math.max(...frames.map((frame) => frame.height)),
     },
     shapes,
   );

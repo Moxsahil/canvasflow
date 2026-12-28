@@ -32,6 +32,6 @@ export {
   type RemoteCommand,
 } from './remote-control';
 export { PhoneRemote } from './PhoneRemote';
+export { useSavedTemplates } from './useSavedTemplates';
 export { SlideTemplatesWindow } from './SlideTemplatesWindow';
 export type { SlideLayout } from './slide-layouts';
-export { SLIDE_TEMPLATES, type SlideTemplate } from './templates';

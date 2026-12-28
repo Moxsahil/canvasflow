@@ -24,6 +24,7 @@ export * from './access/account-deletion.js';
 export * from './access/account-purge.js';
 export * from './access/account-restore.js';
 export * from './access/library.js';
+export * from './access/slide-templates.js';
 export * from './access/workspace-invites.js';
 export * from './access/workspace-members.js';
 export * from './access/plans.js';

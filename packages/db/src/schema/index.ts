@@ -13,6 +13,7 @@ export * from './sign-in-failures.js';
 export * from './password-reset.js';
 export * from './account-deletion.js';
 export * from './library.js';
+export * from './slide-templates.js';
 export * from './workspace-invites.js';
 export * from './notifications.js';
 export * from './board-activity.js';

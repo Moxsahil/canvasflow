@@ -488,7 +488,7 @@ import {
   SlidesPanel,
   SlideTemplatesWindow,
   type SlideLayout,
-  type SlideTemplate,
+  useSavedTemplates,
   useEntrancePreview,
   usePresentation,
   usePresenter,
@@ -6191,8 +6191,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
     glideCamera(slideCamera(frameBounds(slide), { width, height }, inset));
   }, [readOnly, slidesCover, width, height, slides, shapes, t, doc, glideCamera]);
 
-  const [templatesOpen, setTemplatesOpen] = useState(false);
-  const showSlideTemplates = useCallback(() => setTemplatesOpen(true), []);
+  const savedTemplates = useSavedTemplates({
+    userId,
+    token: authToken,
+    isGuest: user?.isGuest ?? true,
+  });
+  const [templatesOpen, setTemplatesOpen] = useState<false | 'pick' | 'save'>(false);
+  const showSlideTemplates = useCallback(() => setTemplatesOpen('pick'), []);
+  const showSaveSlides = useCallback(() => setTemplatesOpen('save'), []);
   const hideSlideTemplates = useCallback(() => setTemplatesOpen(false), []);
 
   /**
@@ -6233,9 +6239,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
   );
 
   const addSlideTemplate = useCallback(
-    (template: SlideTemplate) => {
+    (deck: readonly Shape[]) => {
       setTemplatesOpen(false);
-      addDrawnSlides(template.shapes());
+      addDrawnSlides(deck);
     },
     [addDrawnSlides],
   );
@@ -8197,6 +8203,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       toggleSlides,
       addSlide,
       slideTemplates: showSlideTemplates,
+      saveSlideTemplate: showSaveSlides,
       startPresentation,
       playFlow: flow.enter,
       undo: handleUndo,
@@ -9690,10 +9697,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
             </ConfirmDialog>
 
             <SlideTemplatesWindow
-              open={templatesOpen && !readOnly}
+              open={templatesOpen !== false && !readOnly}
+              startSaving={templatesOpen === 'save'}
               dark={resolvedTheme === 'dark'}
               background={canvasBackgroundFor(resolvedTheme === 'dark' ? 'dark' : 'light')}
-              hasSlides={slides.length > 0}
+              slides={slides}
+              shapes={shownShapes}
+              boardName={boardTitle}
+              saved={savedTemplates}
               onUse={addSlideTemplate}
               onClose={hideSlideTemplates}
             />
