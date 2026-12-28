@@ -491,6 +491,10 @@ import {
   PresentNotes,
   PresenterView,
   presenterViewWidth,
+  presentationLinkFor,
+  isPresentationLink,
+  withoutPresentationLink,
+  useFollowers,
   usePresentSettings,
   slidesToPdf,
   slidesToPptx,
@@ -2150,6 +2154,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     setDraft,
     setTyping,
     setPresenting: publishPresenting,
+    setWatching: publishWatching,
   } = useSelfPresence({
     channel,
     user,
@@ -6536,6 +6541,43 @@ export function Editor({ boardId, local = false }: EditorProps) {
     );
   }, [publishPresenting, presenting, watchingSince, presentedSlideId, presentation.revealed]);
 
+  // Following someone else's: which one, so its presenter sees who is watching.
+  useEffect(() => {
+    publishWatching(presenting && watchingSince !== null ? watchingSince : null);
+  }, [publishWatching, presenting, watchingSince]);
+
+  // Who is following the presentation given from here, for the invite popup.
+  const followers = useFollowers(
+    local ? null : channel,
+    presenting && watchingSince === null ? presentStartedAt.current : null,
+  );
+
+  // Opened from a presentation link: joined as soon as someone presents,
+  // without the offer, and the link comes off the address. Nobody presenting
+  // yet once the board is here, it says it will join when they start.
+  const [arrivalPresent, setArrivalPresent] = useState(
+    () => !local && isPresentationLink(window.location.href),
+  );
+  useEffect(() => {
+    if (!arrivalPresent || !presenter || presenting) return;
+    setArrivalPresent(false);
+    window.history.replaceState(
+      window.history.state,
+      '',
+      withoutPresentationLink(window.location.href),
+    );
+    joinPresentation();
+  }, [arrivalPresent, presenter, presenting, joinPresentation]);
+  const toldToWait = useRef(false);
+  useEffect(() => {
+    if (!arrivalPresent || presenter || !boardSynced || toldToWait.current) return;
+    const timer = window.setTimeout(() => {
+      toldToWait.current = true;
+      showToast(t('present.invite.waiting'));
+    }, 2500);
+    return () => window.clearTimeout(timer);
+  }, [arrivalPresent, presenter, boardSynced, showToast, t]);
+
   // The presentation being watched has stopped, or its presenter has gone:
   // this screen goes back to the board, and says why.
   const { end: endPresentation } = presentation;
@@ -8735,6 +8777,18 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 canChangeSettings={canChangePresentSettings}
                 onSetting={setPresentSetting}
                 onDownload={(format) => void downloadSlides(format)}
+                invite={
+                  local
+                    ? undefined
+                    : {
+                        link: presentationLinkFor(window.location.href),
+                        followers,
+                        boardId,
+                        authToken,
+                        theme: presenceTheme,
+                        onCopyFailed: () => showToast(t('notices.linkCopyFailed')),
+                      }
+                }
                 container={editorRoot}
               />
             )}

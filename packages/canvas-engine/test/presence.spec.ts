@@ -28,6 +28,7 @@ describe('parsePresenceState', () => {
     screen: { width: 800, height: 600 },
     following: 'u2',
     presenting: { slideId: 'frame-1', step: 2, startedAt: 1000 },
+    watching: 900,
     activity: 'idle',
     lastActive: 1234,
   };
@@ -116,6 +117,7 @@ describe('parsePresenceState', () => {
       screen: null,
       following: null,
       presenting: null,
+      watching: null,
       activity: 'active',
       lastActive: 0,
     });
@@ -134,6 +136,15 @@ describe('parsePresenceState', () => {
     expect(presenting({ slideId: 'f', step: 1.5, startedAt: 5 })).toBeNull();
     expect(presenting({ slideId: 'f', step: -1, startedAt: 5 })).toBeNull();
     expect(presenting({ slideId: 'f', step: 1 })).toBeNull();
+  });
+
+  it('reads the presentation followed only as a start time', () => {
+    const watching = (value: unknown) =>
+      parsePresenceState({ ...valid, watching: value })?.watching;
+    expect(watching(1234)).toBe(1234);
+    expect(watching(undefined)).toBeNull();
+    expect(watching('1234')).toBeNull();
+    expect(watching(Number.NaN)).toBeNull();
   });
 
   it('reads anything but an explicit true as not lasering', () => {

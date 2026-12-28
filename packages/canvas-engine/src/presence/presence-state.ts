@@ -144,6 +144,12 @@ export interface PresenceState {
   readonly following: string | null;
   /** The slides this peer is presenting, or null when they aren't. */
   readonly presenting: PresencePresenting | null;
+  /**
+   * The presentation this peer is following: its `startedAt`, as its
+   * presenter sent it. Null when they follow none, which is also what a peer
+   * on an older build sends. Lets a presenter see who is watching.
+   */
+  readonly watching: number | null;
   readonly activity: PresenceActivity;
   /** Author's clock. Liveness only — never used to order anything. */
   readonly lastActive: number;
@@ -306,6 +312,7 @@ export function parsePresenceState(raw: unknown): PresenceState | null {
     following: typeof candidate.following === 'string' ? candidate.following : null,
     // A peer on an older build sends none, which reads as not presenting.
     presenting: parsePresenting(candidate.presenting),
+    watching: isFiniteNumber(candidate.watching) ? candidate.watching : null,
     activity: ACTIVITIES.includes(activity) ? activity : 'active',
     lastActive: isFiniteNumber(candidate.lastActive) ? candidate.lastActive : 0,
   };
