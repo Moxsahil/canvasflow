@@ -33,4 +33,5 @@ export {
 } from './remote-control';
 export { PhoneRemote } from './PhoneRemote';
 export { SlideTemplatesWindow } from './SlideTemplatesWindow';
+export type { SlideLayout } from './slide-layouts';
 export { SLIDE_TEMPLATES, type SlideTemplate } from './templates';

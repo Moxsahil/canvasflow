@@ -15,7 +15,7 @@ import {
   type GeoKind,
   type Shape,
 } from '@canvasflow/canvas-engine';
-import { SLIDE_GAP, SLIDE_SIZE } from './slide-placement';
+import { SLIDE_SIZE } from './slide-placement';
 
 interface Box {
   readonly x: number;
@@ -30,6 +30,13 @@ interface Options extends BaseStyleInput {
   readonly textColor?: string;
   readonly step?: number;
   readonly effect?: AppearEffect;
+}
+
+/** Where a slide stands and how big it is, for one that isn't at the start of a row. */
+export interface SlideFrame {
+  readonly x?: number;
+  readonly width: number;
+  readonly height: number;
 }
 
 /** A deck's colour: for lines, and the paler one its shapes are filled with. */
@@ -54,35 +61,39 @@ export function tinted({ line, pale }: Tint) {
 
 /**
  * Draws one slide of a template, in the slide's own coordinates: 0, 0 is its
- * top left corner and `SLIDE_SIZE` its bottom right. Shapes are numbered and
+ * top left corner and `SLIDE_SIZE` its bottom right. A slide of another size
+ * has the same drawing made to fit it, in the middle. Shapes are numbered and
  * seeded, so a template looks the same every time it is shown. Ink is left at
  * the board's own, which turns light on a dark board.
  */
 export class TemplateSlide {
   readonly shapes: Shape[] = [];
   private readonly frame: FrameShape;
+  private readonly scale: number;
 
   constructor(
     private readonly prefix: string,
-    index: number,
     name: string,
     notes: string,
+    { x = 0, width, height }: SlideFrame = SLIDE_SIZE,
   ) {
+    this.scale = Math.min(width / SLIDE_SIZE.width, height / SLIDE_SIZE.height);
     this.frame = createFrame({
       id: `${prefix}-frame`,
       seed: 1,
-      x: index * (SLIDE_SIZE.width + SLIDE_GAP),
+      x,
       y: 0,
-      ...SLIDE_SIZE,
+      width,
+      height,
       name,
-      notes,
+      ...(notes !== '' && { notes }),
     });
     this.shapes.push(this.frame);
   }
 
   private next() {
     const count = this.shapes.length;
-    return { id: `${this.prefix}-${count}`, seed: 1000 + count * 7919 };
+    return { id: `${this.prefix}-${count}`, seed: 1000 + count * 7919, scale: this.scale };
   }
 
   private add(shape: Shape, { step, effect = 'fade' }: Options): string {
@@ -95,7 +106,15 @@ export class TemplateSlide {
   }
 
   private at(x: number, y: number) {
-    return { x: this.frame.x + x, y: this.frame.y + y };
+    const { frame, scale } = this;
+    return {
+      x: frame.x + (frame.width - SLIDE_SIZE.width * scale) / 2 + x * scale,
+      y: frame.y + (frame.height - SLIDE_SIZE.height * scale) / 2 + y * scale,
+    };
+  }
+
+  private size(w: number, h: number) {
+    return { width: w * this.scale, height: h * this.scale };
   }
 
   text(
@@ -132,8 +151,7 @@ export class TemplateSlide {
         strokeWidth: 3,
         ...style,
         ...this.at(x, y),
-        width: w,
-        height: h,
+        ...this.size(w, h),
         edges: 'round',
         ...words(label, size),
       }),
@@ -149,16 +167,15 @@ export class TemplateSlide {
         strokeWidth: 3,
         ...style,
         ...this.at(x, y),
-        width: w,
-        height: h,
+        ...this.size(w, h),
         ...words(label, size),
       }),
       options,
     );
   }
 
-  geo(geo: GeoKind, { x, y, w, h }: Box, options: Options = {}): string {
-    const { size: _size, step: _step, effect: _effect, ...style } = options;
+  geo(geo: GeoKind, { x, y, w, h }: Box, options: Options & { label?: string } = {}): string {
+    const { label = '', size = 34, step: _step, effect: _effect, ...style } = options;
     return this.add(
       createGeo({
         ...this.next(),
@@ -166,9 +183,9 @@ export class TemplateSlide {
         ...style,
         geo,
         ...this.at(x, y),
-        width: w,
-        height: h,
+        ...this.size(w, h),
         edges: 'round',
+        ...words(label, size),
       }),
       options,
     );
@@ -179,8 +196,7 @@ export class TemplateSlide {
       createNote({
         ...this.next(),
         ...this.at(x, y),
-        width: w,
-        height: h,
+        ...this.size(w, h),
         text,
         fontSize: options.size ?? 36,
         fillColor: colour,
@@ -199,26 +215,23 @@ export class TemplateSlide {
         strokeWidth: 3,
         ...style,
         ...this.at(x, y),
-        points: [[0, 0], ...points],
+        points: [[0, 0], ...points].map(([dx, dy]) => [dx! * this.scale, dy! * this.scale]),
       }),
       options,
     );
   }
 
-  /** An arrow between two of the slide's shapes, which it stays joined to. */
+  /** An arrow between two of the slide's shapes, which it stays joined to, or joined to nothing. */
   arrow(
     from: [number, number],
     to: [number, number],
-    start: string,
-    end: string,
+    start: string | null,
+    end: string | null,
     options: Options = {},
   ): string {
     const { size: _size, step: _step, effect: _effect, ...style } = options;
-    const joined = (shapeId: string): ArrowBinding => ({
-      shapeId,
-      anchor: { x: 0.5, y: 0.5 },
-      precise: false,
-    });
+    const joined = (shapeId: string | null): ArrowBinding | null =>
+      shapeId === null ? null : { shapeId, anchor: { x: 0.5, y: 0.5 }, precise: false };
     return this.add(
       createArrow({
         ...this.next(),
@@ -227,7 +240,7 @@ export class TemplateSlide {
         ...this.at(...from),
         points: [
           [0, 0],
-          [to[0] - from[0], to[1] - from[1]],
+          [(to[0] - from[0]) * this.scale, (to[1] - from[1]) * this.scale],
         ],
         startBinding: joined(start),
         endBinding: joined(end),

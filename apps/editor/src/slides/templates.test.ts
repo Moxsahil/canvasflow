@@ -13,6 +13,7 @@ import {
 } from '@canvasflow/canvas-engine';
 import { withFreshIds } from '../clipboard/paste-placement';
 import { placeTemplate, SLIDE_GAP, SLIDE_SIZE } from './slide-placement';
+import { SLIDE_LAYOUTS } from './slide-layouts';
 import { SLIDE_TEMPLATES } from './templates';
 
 // There is no canvas here to measure words with, so they are taken as a little
@@ -40,6 +41,21 @@ const counter = () => {
   return () => `new-${(n += 1)}`;
 };
 
+/** Every shape well inside its own slide, `margin` from the edge, and under an id of its own. */
+function expectInside(shapes: readonly Shape[], margin = 40) {
+  expect(new Set(shapes.map(({ id }) => id)).size).toBe(shapes.length);
+  const byId = new Map(shapes.filter(isFrame).map((frame) => [frame.id, frame]));
+  for (const shape of shapes) {
+    if (isFrame(shape)) continue;
+    const frame = byId.get(shape.frameId ?? '')!;
+    const box = shapeBounds(shape);
+    expect(box.x, shape.id).toBeGreaterThanOrEqual(frame.x + margin);
+    expect(box.y, shape.id).toBeGreaterThanOrEqual(frame.y + margin);
+    expect(box.x + box.width, shape.id).toBeLessThanOrEqual(frame.x + frame.width - margin);
+    expect(box.y + box.height, shape.id).toBeLessThanOrEqual(frame.y + frame.height - margin);
+  }
+}
+
 describe.each(SLIDE_TEMPLATES.map((template) => [template.id, template] as const))(
   'the %s template',
   (_id, template) => {
@@ -57,17 +73,7 @@ describe.each(SLIDE_TEMPLATES.map((template) => [template.id, template] as const
     });
 
     it('keeps everything inside the slide it stands in, under its own id', () => {
-      expect(new Set(shapes.map(({ id }) => id)).size).toBe(shapes.length);
-      const byId = new Map(frames.map((frame) => [frame.id, frame]));
-      for (const shape of shapes) {
-        if (isFrame(shape)) continue;
-        const frame = byId.get(shape.frameId ?? '')!;
-        const box = shapeBounds(shape);
-        expect(box.x, shape.id).toBeGreaterThanOrEqual(frame.x + 40);
-        expect(box.y, shape.id).toBeGreaterThanOrEqual(40);
-        expect(box.x + box.width, shape.id).toBeLessThanOrEqual(frame.x + frame.width - 40);
-        expect(box.y + box.height, shape.id).toBeLessThanOrEqual(frame.height - 40);
-      }
+      expectInside(shapes);
     });
 
     it('is made of shapes a board keeps as they are', () => {
@@ -88,6 +94,39 @@ describe.each(SLIDE_TEMPLATES.map((template) => [template.id, template] as const
 
     it('comes out the same each time', () => {
       expect(template.shapes()).toBe(shapes);
+    });
+  },
+);
+
+describe.each(SLIDE_LAYOUTS.map((layout) => [layout.id, layout] as const))(
+  'the %s layout',
+  (_id, layout) => {
+    it('is one untimed slide of shapes a board keeps, all inside it', () => {
+      const shapes = layout.shapes(SLIDE_SIZE);
+      const frames = shapes.filter(isFrame);
+      expect(frames).toHaveLength(1);
+      expect(frames[0]).toMatchObject(SLIDE_SIZE);
+      expect(frames[0]!.notes).toBeUndefined();
+      expect(slideEntrances(frames[0]!.id, shapes)).toEqual([]);
+      expectInside(shapes);
+      for (const shape of shapes) {
+        expect(sanitizeShape(shape, () => 'x')).toMatchObject({ kind: shape.kind });
+      }
+    });
+
+    it('fits a slide of another size, in proportion and in the middle', () => {
+      const full = layout.shapes(SLIDE_SIZE);
+      const half = layout.shapes({ width: 800, height: 450 });
+      full.forEach((shape, i) => {
+        const [a, b] = [shapeBounds(shape), shapeBounds(half[i]!)];
+        expect(b.x).toBeCloseTo(a.x / 2, 0);
+        expect(b.y).toBeCloseTo(a.y / 2, 0);
+        expect(Math.abs(b.width - a.width / 2), shape.id).toBeLessThan(4);
+        expect(Math.abs(b.height - a.height / 2), shape.id).toBeLessThan(4);
+      });
+      const square = layout.shapes({ width: 1600, height: 1600 });
+      expectInside(square);
+      expect(shapeBounds(square[1]!).y).toBeCloseTo(shapeBounds(full[1]!).y + 350, 0);
     });
   },
 );

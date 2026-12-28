@@ -93,6 +93,37 @@ test('shows how to make a slide on a board with none', async ({ page }) => {
   await expect(button).toHaveAttribute('aria-pressed', 'false');
 });
 
+test('adds a slide laid out ready to fill in, from the add button', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  await page.getByTestId('slides-button').click();
+
+  // Escape closes the menu with nothing added; the first tile is a blank slide.
+  const layouts = page.getByTestId('slide-layouts');
+  await page.getByTestId('slides-add').click();
+  await expect(layouts.getByRole('button')).toHaveCount(6);
+  await page.keyboard.press('Escape');
+  await expect(layouts).toBeHidden();
+  await expect(panel(page)).toContainText('No slides yet');
+  await page.getByTestId('slides-add').click();
+  await layouts.getByRole('button', { name: 'Blank' }).click();
+  await expect(layouts).toBeHidden();
+  await expect.poll(() => names(page)).toEqual(['Slide 1']);
+
+  // A layout goes after it and is the slide showing.
+  await page.getByTestId('slides-add').click();
+  await layouts.getByRole('button', { name: 'Comparison' }).click();
+  await expect.poll(() => names(page)).toEqual(['Slide 1', 'Comparison']);
+  await expect(panel(page).getByRole('button', { name: 'Slide 2: Comparison' })).toHaveAttribute(
+    'aria-current',
+    'true',
+  );
+
+  // One undo takes the slide and everything on it away.
+  await page.keyboard.press('ControlOrMeta+z');
+  await expect.poll(() => names(page)).toEqual(['Slide 1']);
+});
+
 test('starts a deck from a template, after the slides already there', async ({ page }) => {
   await page.goto(`${EDITOR}/`);
   await expect(page.getByTestId('local-account-button')).toBeVisible();
