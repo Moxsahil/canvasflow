@@ -1,6 +1,6 @@
 'use client';
 
-import { Suspense, useState, useSyncExternalStore } from 'react';
+import { Suspense, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useRouter, useSearchParams } from 'next/navigation';
 import Link from 'next/link';
 import { GoogleMark, GitHubMark } from '@/components/auth/auth-shell';
@@ -15,6 +15,7 @@ import { Component as PencilLoader } from '@/components/ui/loader-1';
 import { safeRedirect } from '@/lib/safe-redirect';
 import { cn } from '@/lib/utils';
 import { oauthStartUrl, signInWithPassword } from '@/features/auth/api/signin';
+import { lastSignInMethod } from '@/features/auth/last-sign-in';
 import { rememberEmail, rememberedEmail, subscribeToNothing } from '@/features/auth/reset-handoff';
 
 /**
@@ -42,6 +43,7 @@ function LoginForm() {
   // server renders an empty field and the browser fills it in without a
   // hydration mismatch.
   const offered = useSyncExternalStore(subscribeToNothing, rememberedEmail, () => '');
+  const lastUsed = useSyncExternalStore(subscribeToNothing, lastSignInMethod, () => null);
   const [typed, setTyped] = useState<string | null>(null);
   const email = typed ?? offered;
   const justReset = searchParams.get('reset') === '1';
@@ -91,26 +93,32 @@ function LoginForm() {
     >
       <div className="space-y-5 short:space-y-3">
         <div className="space-y-3 short:space-y-2">
-          <button
-            type="button"
-            className={splitStyles.provider}
-            onClick={() => {
-              window.location.href = oauthStartUrl('google', next);
-            }}
-          >
-            <GoogleMark />
-            Continue with Google
-          </button>
-          <button
-            type="button"
-            className={splitStyles.provider}
-            onClick={() => {
-              window.location.href = oauthStartUrl('github', next);
-            }}
-          >
-            <GitHubMark />
-            Continue with GitHub
-          </button>
+          <LastUsed show={lastUsed === 'google'}>
+            <button
+              type="button"
+              aria-describedby={lastUsed === 'google' ? LAST_USED_ID : undefined}
+              className={splitStyles.provider}
+              onClick={() => {
+                window.location.href = oauthStartUrl('google', next);
+              }}
+            >
+              <GoogleMark />
+              Continue with Google
+            </button>
+          </LastUsed>
+          <LastUsed show={lastUsed === 'github'}>
+            <button
+              type="button"
+              aria-describedby={lastUsed === 'github' ? LAST_USED_ID : undefined}
+              className={splitStyles.provider}
+              onClick={() => {
+                window.location.href = oauthStartUrl('github', next);
+              }}
+            >
+              <GitHubMark />
+              Continue with GitHub
+            </button>
+          </LastUsed>
         </div>
 
         <SplitDivider />
@@ -166,16 +174,23 @@ function LoginForm() {
             )
           )}
 
-          <button type="submit" disabled={loading} className={splitStyles.submit}>
-            {loading ? (
-              <>
-                <PencilLoader className="h-7 w-7" />
-                <span className="sr-only">Signing in</span>
-              </>
-            ) : (
-              'Sign in'
-            )}
-          </button>
+          <LastUsed show={lastUsed === 'password'}>
+            <button
+              type="submit"
+              disabled={loading}
+              aria-describedby={lastUsed === 'password' ? LAST_USED_ID : undefined}
+              className={splitStyles.submit}
+            >
+              {loading ? (
+                <>
+                  <PencilLoader className="h-7 w-7" />
+                  <span className="sr-only">Signing in</span>
+                </>
+              ) : (
+                'Sign in'
+              )}
+            </button>
+          </LastUsed>
         </form>
       </div>
 
@@ -183,6 +198,32 @@ function LoginForm() {
           for anybody who does not have one yet. */}
       <TermsAgreement className={splitStyles.agreement} linkClassName={splitStyles.agreementLink} />
     </SplitShell>
+  );
+}
+
+const LAST_USED_ID = 'login-last-used';
+
+/**
+ * Tags the way in this browser used last time.
+ *
+ * The tag sits on the button's corner, out of the flow, so it moves nothing
+ * and cannot run into the label on a narrow phone. It is beside the button
+ * rather than inside it, so the button keeps its name and the tag is read out
+ * as its description.
+ */
+function LastUsed({ show, children }: { show: boolean; children: ReactNode }) {
+  return (
+    <div className="relative">
+      {children}
+      {show && (
+        <span
+          id={LAST_USED_ID}
+          className="pointer-events-none absolute -top-2.5 -right-2 rounded-full bg-[#27272a] px-2 py-0.5 text-[11px] leading-3.5 font-medium text-[#fafafa] ring-1 ring-white/15"
+        >
+          Last used
+        </span>
+      )}
+    </div>
   );
 }
 

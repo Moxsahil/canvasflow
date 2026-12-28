@@ -8,7 +8,7 @@ export const metadata = pageMetadata('/privacy', {
 });
 
 /** Move this whenever the text below changes: the page tells readers it did. */
-const LAST_UPDATED = '2026-12-24';
+const LAST_UPDATED = '2026-12-28';
 
 const privacyEmail = <a href={`mailto:${CONTACT.privacy}`}>{CONTACT.privacy}</a>;
 const supportEmail = <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>;
@@ -305,8 +305,8 @@ const SECTIONS: LegalSection[] = [
     body: (
       <>
         <p>
-          We use only the cookies CanvasFlow needs to work, none for advertising or analytics, which
-          is why there’s no cookie banner:
+          We use only cookies that run CanvasFlow and its sign-in, none for advertising or
+          analytics, which is why there’s no cookie banner:
         </p>
         <ul>
           <li>
@@ -318,6 +318,11 @@ const SECTIONS: LegalSection[] = [
           <li>
             <strong>cf.oauth.next</strong> and <strong>cf.oauth.terms</strong> carry a Google or
             GitHub sign-in through the trip to that provider and back, for up to 10 minutes.
+          </li>
+          <li>
+            <strong>cf.last-sign-in</strong> remembers whether this browser last signed in with
+            Google, GitHub or a password, so the sign-in page can point it out. It doesn’t say which
+            account, and lasts for up to a year.
           </li>
         </ul>
         <p>

@@ -27,6 +27,7 @@ import {
   ACCESS_COOKIE,
   REFRESH_COOKIE,
   clearSessionCookies,
+  rememberSignInMethod,
   setSessionCookies,
 } from './auth-cookies.js';
 
@@ -131,6 +132,7 @@ export class AuthController {
     const result = await this.auth.signIn(parsed.data, contextOf(request, userAgent));
 
     setSessionCookies(response, result);
+    rememberSignInMethod(response, 'password');
 
     // The tokens are in the cookies, not here. A body that also carried them
     // would put the long-lived one somewhere JavaScript can read, which is the

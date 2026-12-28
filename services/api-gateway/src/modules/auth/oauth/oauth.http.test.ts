@@ -1,8 +1,10 @@
 import { randomUUID } from 'node:crypto';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import type { Request, Response } from 'express';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import { accounts, users } from '@canvasflow/db';
 import { TERMS_VERSION } from '@canvasflow/types';
+import { OAuthController } from './oauth.controller.js';
 import { OAuthService, OAuthSignInError, type OAuthIdentity } from './oauth.service.js';
 import {
   Client,
@@ -89,6 +91,27 @@ describe('starting a provider sign-in', () => {
     expect(location.origin).toBe(WEB_URL);
     expect(location.searchParams.get('error')).toEqual(expect.any(String));
     expect(client.cookies.has('cf.access')).toBe(false);
+  });
+});
+
+describe('coming back from a provider', () => {
+  it('notes which provider it was, for the sign-in page', async () => {
+    const controller = gateway.get(OAuthController);
+    for (const provider of ['google', 'github'] as const) {
+      const request = { user: identity({ provider }), headers: {}, cookies: {} };
+      const response = { cookie: vi.fn(), clearCookie: vi.fn(), redirect: vi.fn() };
+      await controller[provider === 'google' ? 'googleCallback' : 'gitHubCallback'](
+        request as unknown as Request,
+        'vitest',
+        response as unknown as Response,
+      );
+      expect(response.cookie).toHaveBeenCalledWith(
+        'cf.last-sign-in',
+        provider,
+        expect.objectContaining({ httpOnly: false, path: '/' }),
+      );
+      expect(response.redirect).toHaveBeenCalledOnce();
+    }
   });
 });
 
