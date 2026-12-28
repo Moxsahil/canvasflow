@@ -1,6 +1,6 @@
 export { SlidesButton } from './SlidesButton';
 export { SlidesPanel } from './SlidesPanel';
-export { newSlideRect, slideCamera, SLIDE_GAP, SLIDE_SIZE } from './slide-placement';
+export { newSlideRect, placeTemplate, slideCamera, SLIDE_GAP, SLIDE_SIZE } from './slide-placement';
 export { PresentBar } from './PresentBar';
 export { PresentMask } from './PresentMask';
 export { presentCamera, usePresentation, type Presentation } from './usePresentation';
@@ -32,3 +32,5 @@ export {
   type RemoteCommand,
 } from './remote-control';
 export { PhoneRemote } from './PhoneRemote';
+export { SlideTemplatesWindow } from './SlideTemplatesWindow';
+export { SLIDE_TEMPLATES, type SlideTemplate } from './templates';
