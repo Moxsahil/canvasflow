@@ -58,7 +58,8 @@ export interface StaticSceneOptions extends SceneShapeContext {
   /**
    * Repaint only this part of the canvas, in screen pixels, leaving the rest
    * as it is: the strip a pan has just brought into view, the rest having
-   * been moved across already. Cleared, clipped to and culled to.
+   * been moved across already. Cleared, clipped to and culled to, grown to
+   * whole device pixels.
    */
   readonly region?: Rect;
 }
@@ -100,6 +101,18 @@ function inView(shape: Shape, view: Rect): boolean {
   );
 }
 
+/** A rectangle in screen pixels as the whole device pixels it touches. */
+function wholePixels(rect: Rect, scaleX: number, scaleY: number): Rect {
+  const x = Math.floor(rect.x * scaleX);
+  const y = Math.floor(rect.y * scaleY);
+  return {
+    x,
+    y,
+    width: Math.ceil((rect.x + rect.width) * scaleX) - x,
+    height: Math.ceil((rect.y + rect.height) * scaleY) - y,
+  };
+}
+
 /**
  * Paint all finished shapes to the static canvas.
  *
@@ -139,25 +152,29 @@ export function renderStaticScene(
   const shapes = visibleShapes(opts.shapes);
 
   const region = opts.region;
+  ctx.save();
   if (region) {
-    ctx.clearRect(region.x, region.y, region.width, region.height);
+    // On whole device pixels. An edge part-way through a pixel would clear
+    // and paint only part of it, leaving a faint line there — and a pan moves
+    // that line along with the picture and adds another at its next step.
+    const toDevice = ctx.getTransform();
+    const device = wholePixels(region, toDevice.a, toDevice.d);
+    ctx.setTransform(1, 0, 0, 1, 0, 0);
+    ctx.clearRect(device.x, device.y, device.width, device.height);
+    ctx.beginPath();
+    ctx.rect(device.x, device.y, device.width, device.height);
+    ctx.clip();
+    ctx.setTransform(toDevice);
   } else {
     clearCanvas(ctx, width, height);
   }
 
-  ctx.save();
-  if (region) {
-    ctx.beginPath();
-    ctx.rect(region.x, region.y, region.width, region.height);
-    ctx.clip();
-  }
-
   // Before the camera transform, so it covers the canvas rather than a
-  // camera-sized rectangle somewhere in world space.
+  // camera-sized rectangle somewhere in world space. The clip keeps it to the
+  // region, if there is one.
   if (backgroundColor) {
     ctx.fillStyle = backgroundColor;
-    if (region) ctx.fillRect(region.x, region.y, region.width, region.height);
-    else ctx.fillRect(0, 0, width, height);
+    ctx.fillRect(0, 0, width, height);
   }
 
   ctx.save();
