@@ -3,7 +3,7 @@ import { Throttle, ThrottlerGuard } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
 import { parseEnv } from '../../../config/env.js';
 import { requestLocation } from '../../../common/request-origin.js';
-import { setSessionCookies } from '../auth-cookies.js';
+import { rememberSignInMethod, setSessionCookies } from '../auth-cookies.js';
 import { OAuthFailureFilter } from './oauth-failure.filter.js';
 import { GitHubOAuthGuard, GoogleOAuthGuard } from './oauth.guards.js';
 import { takeNext } from './oauth-next.js';
@@ -107,6 +107,7 @@ export class OAuthController {
     );
 
     setSessionCookies(response, result);
+    rememberSignInMethod(response, identity.provider);
 
     // Read back where this sign-in was headed before it left. Spent here, so
     // the next one in this browser starts from nothing.

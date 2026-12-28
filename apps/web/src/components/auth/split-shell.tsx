@@ -5,6 +5,7 @@ import Link from 'next/link';
 import { Eye, EyeOff } from 'lucide-react';
 import { PASSWORD_MAX_LENGTH } from '@/features/auth/password-rules';
 import { cn } from '@/lib/utils';
+import { PanelBoard } from './panel-board';
 import { splitStyles } from './split-styles';
 
 export { splitStyles };
@@ -17,8 +18,8 @@ const MARK =
   'M34.5 34.5H67.5L58.5 44.5H32V73.5H58.5L50 83H34.5A12 12 0 0 1 22.5 71V46.5A12 12 0 0 1 34.5 34.5ZM73.5 34.5H98.5V44.5H72.5V54.5H98.5L92.5 64.5H72.5V83H63V46.2Z';
 
 /**
- * The frame for signing in and signing up: the form on the left, a quiet
- * panel about CanvasFlow on the right that leaves on narrow screens. Both
+ * The frame for signing in and signing up: the form on the right, a small
+ * board to play with on the left that leaves on narrow screens. Both
  * pages fit one screen at any size — an auth page that scrolls reads as broken
  * — so the gaps tighten on short windows.
  */
@@ -34,7 +35,7 @@ export function SplitShell({
   /** The line under the form that points to the other auth page. */
   footer?: ReactNode;
   /**
-   * The CanvasFlow panel on the right. Sign-in and sign-up show it; the pages
+   * The CanvasFlow panel on the left. Sign-in and sign-up show it; the pages
    * reached from an email leave it out and sit in the middle of the screen.
    */
   panel?: boolean;
@@ -84,39 +85,17 @@ export function SplitShell({
         </div>
 
         {panel && (
-          <div className="h-dvh py-6 pr-6 max-lg:hidden lg:sticky lg:top-0">
-            <div className="relative grid h-full grid-rows-[1fr_auto] gap-32 overflow-hidden rounded-2xl bg-white/[0.02] p-12 inset-ring inset-ring-white/10">
-              <div className="relative z-10 mx-auto flex max-w-xs flex-col justify-center">
-                <div className="space-y-6">
-                  <p className="text-center text-lg text-balance">
-                    Brainstorm, plan and present on one live canvas.
-                  </p>
-                  <div className="space-y-3">
-                    <div className="relative mx-auto grid size-8 place-items-center overflow-hidden rounded-full bg-[#135dfc] before:absolute before:inset-0 before:rounded-full before:border before:border-white/25">
-                      <svg className="size-4 text-white" viewBox="20 20 80 80" fill="currentColor">
-                        <path d={MARK} />
-                      </svg>
-                    </div>
-                    <div className="space-y-1">
-                      <p className="text-center text-sm text-balance">CanvasFlow</p>
-                      <p className="text-center text-xs text-balance text-white/65">
-                        The whiteboard your team shares
-                      </p>
-                    </div>
-                  </div>
-                </div>
+          <div className="order-first h-dvh py-6 pl-6 max-lg:hidden lg:sticky lg:top-0">
+            <div className="flex h-full flex-col gap-6 rounded-2xl bg-[#111113] p-8 inset-ring inset-ring-white/10 short:gap-4 short:p-6">
+              <PanelBoard className="min-h-0 w-full flex-1" />
+              <div className="space-y-1 text-center">
+                <p className="text-base text-balance">
+                  Brainstorm, plan and present on one live canvas.
+                </p>
+                <p className="text-sm text-balance text-[#9f9fa9]">
+                  Drag a box and its arrows follow.
+                </p>
               </div>
-              <div className="relative z-10 mx-auto mt-4 flex max-w-xs flex-wrap justify-center gap-x-10 gap-y-6 pb-4 text-sm font-medium text-white/75">
-                {['Whiteboard', 'Mind maps', 'AI diagrams', 'Live editing', 'Comments'].map(
-                  (feature) => (
-                    <span key={feature}>{feature}</span>
-                  ),
-                )}
-              </div>
-              <div
-                aria-hidden="true"
-                className="absolute inset-x-0 bottom-0 h-120 bg-[radial-gradient(ellipse_80%_70%_at_50%_100%,rgb(19_93_252/0.45),rgb(19_93_252/0.12)_45%,transparent_75%)]"
-              />
             </div>
           </div>
         )}

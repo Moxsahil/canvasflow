@@ -7,6 +7,13 @@
    app used `dark:` before this, so nothing changes meaning by moving it. */
 @custom-variant dark (&:is(.dark *));
 
+/* The board's hand-drawn lettering, for the drawing on the sign-in pages. */
+@font-face {
+  font-family: 'Excalifont';
+  src: url('/assets/fonts/excalifont/excalifont-latin.woff2') format('woff2');
+  font-display: swap;
+}
+
 /* A window short enough that the auth card has to tighten to fit without
    scrolling — a laptop at 125% or 150% scaling is about 610–730px tall. Taller
    screens keep the roomier spacing. */

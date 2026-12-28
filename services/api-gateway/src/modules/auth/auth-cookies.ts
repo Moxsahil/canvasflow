@@ -1,4 +1,5 @@
 import type { Response } from 'express';
+import { LAST_SIGN_IN_COOKIE, type SignInMethod } from '@canvasflow/types';
 import { parseEnv } from '../../config/env.js';
 
 /**
@@ -57,6 +58,26 @@ export function setSessionCookies(response: Response, credentials: IssuedCredent
     ...shared,
     path: REFRESH_COOKIE_PATH,
     expires: credentials.refreshTokenExpiresAt,
+  });
+}
+
+/** Long enough to still help somebody who comes back after most of a year. */
+const LAST_SIGN_IN_TTL_MS = 365 * 24 * 60 * 60 * 1000;
+
+/**
+ * Note how this browser signed in, for the sign-in page's "Last used" tag.
+ *
+ * Only for a sign-in that succeeded, never for a renewal, which says nothing
+ * about how somebody got in. Readable by script because the page reads it, and
+ * safe to be: it names a method, not an account. Signing out leaves it alone,
+ * since that is when it becomes useful.
+ */
+export function rememberSignInMethod(response: Response, method: SignInMethod): void {
+  response.cookie(LAST_SIGN_IN_COOKIE, method, {
+    ...baseOptions(),
+    httpOnly: false,
+    path: '/',
+    maxAge: LAST_SIGN_IN_TTL_MS,
   });
 }
 

@@ -89,6 +89,32 @@ describe('sign-in', () => {
     expect(JSON.parse(text).data.accessTokenExpiresAt).toEqual(expect.any(String));
   });
 
+  it('notes the method for the sign-in page, and only when signing in worked', async () => {
+    const client = new Client(gateway);
+    const email = freshEmail('last-used');
+    await client.post('/auth/signup', { email, password: TEST_PASSWORD, name: 'Last' });
+
+    await client.post('/auth/signin', { email, password: 'not the password' });
+    expect(client.cookies.has('cf.last-sign-in')).toBe(false);
+
+    const response = await fetch(`${gateway.url}/auth/signin`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email, password: TEST_PASSWORD }),
+    });
+    const note = response.headers.getSetCookie().find((c) => c.startsWith('cf.last-sign-in='));
+    expect(note).toMatch(/^cf\.last-sign-in=password;/);
+    // The page's own script reads it.
+    expect(note).not.toMatch(/HttpOnly/i);
+  });
+
+  it('keeps that note through signing out, which is when it is needed', async () => {
+    const { client } = await signUpAndIn(gateway, 'last-used-out');
+    await client.post('/auth/signout');
+    expect(client.cookies.has('cf.access')).toBe(false);
+    expect(client.cookies.get('cf.last-sign-in')).toBe('password');
+  });
+
   it('gives the same answer for a wrong password and an unknown address', async () => {
     const { email } = await signUpAndIn(gateway, 'wrong');
     const client = new Client(gateway);
