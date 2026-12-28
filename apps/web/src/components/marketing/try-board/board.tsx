@@ -845,13 +845,7 @@ export function Board({ startActive, touch, onWake, onShapes }: BoardProps) {
     );
   };
 
-  const arrange = (id: string, to: Arrange) =>
-    edit(() => {
-      if (to === 'front') doc.bringToFront(id);
-      else if (to === 'forward') doc.bringForward(id);
-      else if (to === 'backward') doc.sendBackward(id);
-      else doc.sendToBack(id);
-    });
+  const arrange = (id: string, to: Arrange) => edit(() => doc.arrangeShapes([id], to));
 
   const removeSelected = () => edit(() => doc.deleteShapes([...selected]));
 

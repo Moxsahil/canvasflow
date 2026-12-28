@@ -24,6 +24,7 @@ export * from './outline.js';
 export * from './handles.js';
 export * from './flip.js';
 export * from './link.js';
+export * from './layer-order.js';
 export * from './lock.js';
 export * from './visibility.js';
 export * from './rotation.js';

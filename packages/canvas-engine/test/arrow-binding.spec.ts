@@ -321,6 +321,94 @@ describe('fixed bindings', () => {
   });
 });
 
+describe('an arrow bent by hand', () => {
+  // Out of the bottom of one box, round a bend, and into the left of another.
+  const from = box('from', 0, 0);
+  const to = box('to', 300, 200);
+  const settled = (arrow: ArrowShape, ...shapes: Shape[]): ArrowShape => {
+    const [patch] = boundArrowPatches([arrow], mapOf(...shapes));
+    return patch ? { ...arrow, ...patch } : arrow;
+  };
+  const bent = (arrowType: 'curved' | 'straight'): ArrowShape =>
+    settled(
+      createArrow({
+        id: 'arrow',
+        x: 50,
+        y: 100,
+        points: [
+          [0, 0],
+          [60, 170],
+          [250, 150],
+        ],
+        arrowType,
+        startBinding: fixedAt('from', 0.5, 1),
+        endBinding: fixedAt('to', 0, 0.5),
+      }),
+      from,
+      to,
+    );
+  const onBoard = (arrow: ArrowShape) => arrow.points.map(([x, y]) => [arrow.x + x, arrow.y + y]);
+
+  it.each(['curved', 'straight'] as const)('follows its shapes when %s', (type) => {
+    const arrow = bent(type);
+    expect(arrowsAffectedBy([arrow], new Set(['to']))).toEqual([arrow]);
+
+    const after = onBoard(settled(arrow, from, box('to', 400, 60)));
+    const before = onBoard(arrow);
+    // The end is on the same spot of the box that moved, the head's reach
+    // short of it; the start and the bend are where they were.
+    expect(Math.hypot(after[2]![0]! - 400, after[2]![1]! - 110)).toBeCloseTo(2);
+    expect(after[0]![0]).toBeCloseTo(before[0]![0]!);
+    expect(after[0]![1]).toBeCloseTo(before[0]![1]!);
+    expect(after[1]![0]).toBeCloseTo(before[1]![0]!);
+    expect(after[1]![1]).toBeCloseTo(before[1]![1]!);
+  });
+
+  it('keeps its curve when both its shapes move together', () => {
+    const arrow = bent('curved');
+    const after = settled(arrow, box('from', 70, -40), box('to', 370, 160));
+    expect(after.points).toEqual(arrow.points);
+    expect(after.x).toBeCloseTo(arrow.x + 70, 2);
+    expect(after.y).toBeCloseTo(arrow.y - 40, 2);
+  });
+
+  it('leaves a bend level with an end where it was put, on a curve', () => {
+    const arrow: ArrowShape = {
+      ...createArrow({
+        id: 'arrow',
+        x: 0,
+        y: 250,
+        points: [
+          [0, 0],
+          [150, 0],
+          [298, 0],
+        ],
+        arrowType: 'curved',
+      }),
+      endBinding: fixedAt('to', 0, 0.5),
+    };
+    expect(onBoard(settled(arrow, box('to', 300, 400)))[1]).toEqual([150, 250]);
+  });
+
+  it('fixes an end aimed at the middle to where its last run meets the shape', () => {
+    // Coming down onto the box from a bend above it, not across from the start.
+    const arrow = createArrow({
+      id: 'arrow',
+      x: 0,
+      y: 250,
+      points: [
+        [0, 0],
+        [350, -200],
+        [350, -50],
+      ],
+      endBinding: { shapeId: 'to', anchor: { x: 0.5, y: 0.5 }, precise: false },
+    });
+    const pinned = withPinnedBindings(arrow, mapOf(to));
+    expect(pinned.endBinding?.anchor.x).toBeCloseTo(0.5);
+    expect(pinned.endBinding?.anchor.y).toBeCloseTo(0);
+  });
+});
+
 describe('withPinnedBindings', () => {
   it('fixes an end that aims at the middle to where it meets the shape now', () => {
     const arrow = arrowBetween([0, 50], [250, 50], { end: 'box' });

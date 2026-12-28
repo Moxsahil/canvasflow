@@ -218,7 +218,6 @@ export interface CommandMeta {
 const canEdit = (context: CommandContext) => !context.readOnly;
 const hasSelection = (context: CommandContext) =>
   !context.readOnly && context.editableSelectionCount > 0;
-/** The z-order operations act on one shape; the document ignores them otherwise. */
 const hasOneSelected = (context: CommandContext) =>
   !context.readOnly && context.selectionCount === 1 && context.editableSelectionCount === 1;
 const hasShapes = (context: CommandContext) => context.shapeCount > 0;
@@ -642,7 +641,7 @@ export const COMMANDS: readonly CommandMeta[] = [
     category: 'Arrange',
     shortcut: ']',
     keywords: ['layer', 'up', 'raise', 'z-order'],
-    available: hasOneSelected,
+    available: hasSelection,
   },
   {
     id: 'sendBackward',
@@ -651,7 +650,7 @@ export const COMMANDS: readonly CommandMeta[] = [
     category: 'Arrange',
     shortcut: '[',
     keywords: ['layer', 'down', 'lower', 'z-order'],
-    available: hasOneSelected,
+    available: hasSelection,
   },
   {
     id: 'bringToFront',
@@ -660,7 +659,7 @@ export const COMMANDS: readonly CommandMeta[] = [
     category: 'Arrange',
     shortcut: 'mod+]',
     keywords: ['layer', 'top', 'z-order'],
-    available: hasOneSelected,
+    available: hasSelection,
   },
   {
     id: 'sendToBack',
@@ -669,7 +668,7 @@ export const COMMANDS: readonly CommandMeta[] = [
     category: 'Arrange',
     shortcut: 'mod+[',
     keywords: ['layer', 'bottom', 'z-order'],
-    available: hasOneSelected,
+    available: hasSelection,
   },
 
   {

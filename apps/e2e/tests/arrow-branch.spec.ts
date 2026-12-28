@@ -4,7 +4,9 @@ import { EDITOR } from './support/urls';
 /**
  * Branching an arrow, end to end, on the board kept in the browser: a new
  * arrow started on an existing arrow's line forks it at a branch point, which
- * one undo takes back, and which can be picked up and moved on its own.
+ * one undo takes back, and which can be picked up and moved on its own. And a
+ * curved arrow bent by hand staying on the shapes it is attached to, and
+ * several shapes at once sent up and down the pile.
  *
  * Needs only the editor running; nothing here signs in.
  *
@@ -79,4 +81,73 @@ test('starts an arrow anywhere else as it always did', async ({ page }) => {
   await drag(page, 'a', [200, 400], [600, 400]);
   await page.keyboard.press('Escape');
   expect(await shapeCount(page)).toBe('2');
+});
+
+test('keeps a bent curved arrow on its shapes as they move', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  await page.keyboard.press('Alt+/');
+  const strip = page.locator('.cf-stats-strip');
+
+  await drag(page, 'r', [200, 200], [340, 260]);
+  await drag(page, 'r', [600, 480], [740, 540]);
+  // Out of the bottom of the first box and into the left of the second, made a
+  // curve, then pulled down by its middle.
+  await drag(page, 'a', [270, 260], [600, 510]);
+  await page.getByRole('radio', { name: 'Curved' }).click();
+  await drag(page, null, [435, 385], [340, 520]);
+  await page.mouse.click(900, 620);
+
+  // The second box moved away by its edge: the arrow's end is still at it.
+  await drag(page, null, [670, 480], [770, 330]);
+  await page.waitForTimeout(600);
+  await page.mouse.click(900, 620);
+  await page.mouse.click(693, 363);
+  await expect(strip).toContainText('Arrow');
+
+  // That end dragged off and back on takes hold again.
+  await drag(page, null, [698, 361], [560, 600]);
+  await drag(page, null, [560, 600], [700, 345]);
+  await page.mouse.click(900, 620);
+  await drag(page, null, [770, 330], [840, 400]);
+  await page.waitForTimeout(600);
+  await page.mouse.click(900, 620);
+  await page.mouse.click(763, 417);
+  await expect(strip).toContainText('Arrow');
+});
+
+test('arranges several shapes at once', async ({ page }) => {
+  await page.goto(`${EDITOR}/`);
+  await expect(page.getByTestId('local-account-button')).toBeVisible();
+  // Three notes, each over the corner of the one before it.
+  for (const at of [300, 380, 460]) {
+    await page.keyboard.press('s');
+    await page.mouse.click(at, at);
+    await page.keyboard.type(`${at}`);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+  }
+  await page.keyboard.press('v');
+  await page.mouse.click(230, 230);
+  await page.keyboard.down('Shift');
+  await page.mouse.click(440, 310);
+  await page.keyboard.up('Shift');
+
+  const board = () =>
+    page
+      .locator('canvas[data-layer="board"]')
+      .evaluate((canvas: HTMLCanvasElement) => canvas.toDataURL());
+  const under = await board();
+
+  // The two underneath, over the third and back under it: by button, then a
+  // step at a time from the keyboard.
+  await page.getByRole('button', { name: 'Bring to front' }).click();
+  await expect.poll(board).not.toBe(under);
+  const over = await board();
+  await page.getByRole('button', { name: 'Send to back' }).click();
+  await expect.poll(board).toBe(under);
+  await page.keyboard.press(']');
+  await expect.poll(board).toBe(over);
+  await page.keyboard.press('[');
+  await expect.poll(board).toBe(under);
 });
