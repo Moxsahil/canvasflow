@@ -29,6 +29,7 @@ describe('parsePresenceState', () => {
     following: 'u2',
     presenting: { slideId: 'frame-1', step: 2, startedAt: 1000 },
     watching: 900,
+    remote: { at: 5000, command: 'next', proof: 'ab12cd34ef56ab78' },
     activity: 'idle',
     lastActive: 1234,
   };
@@ -118,6 +119,7 @@ describe('parsePresenceState', () => {
       following: null,
       presenting: null,
       watching: null,
+      remote: null,
       activity: 'active',
       lastActive: 0,
     });
@@ -145,6 +147,22 @@ describe('parsePresenceState', () => {
     expect(watching(undefined)).toBeNull();
     expect(watching('1234')).toBeNull();
     expect(watching(Number.NaN)).toBeNull();
+  });
+
+  it('reads a remote press only with a time, a known command and a hex proof', () => {
+    const remote = (value: unknown) => parsePresenceState({ ...valid, remote: value })?.remote;
+    const proof = '0123456789abcdef';
+    expect(remote({ at: 1, command: 'previous', proof })).toEqual({
+      at: 1,
+      command: 'previous',
+      proof,
+    });
+    expect(remote({ at: 1, command: null, proof })).toEqual({ at: 1, command: null, proof });
+    expect(remote(undefined)).toBeNull();
+    expect(remote({ at: 1, command: 'end', proof })).toBeNull();
+    expect(remote({ at: 1, command: 'next', proof: 'not hex at all!' })).toBeNull();
+    expect(remote({ at: 1, command: 'next', proof: 'abc' })).toBeNull();
+    expect(remote({ at: -1, command: 'next', proof })).toBeNull();
   });
 
   it('reads anything but an explicit true as not lasering', () => {

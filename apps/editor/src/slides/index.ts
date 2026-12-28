@@ -22,3 +22,13 @@ export {
   withoutPresentationLink,
 } from './presentation-link';
 export { useFollowers, type Follower } from './useFollowers';
+export {
+  canSignRemote,
+  newRemoteToken,
+  readRemoteToken,
+  remoteLinkFor,
+  signRemote,
+  useRemoteControl,
+  type RemoteCommand,
+} from './remote-control';
+export { PhoneRemote } from './PhoneRemote';

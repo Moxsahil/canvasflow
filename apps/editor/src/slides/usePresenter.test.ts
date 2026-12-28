@@ -21,6 +21,7 @@ function peer(
     following: null,
     presenting,
     watching: null,
+    remote: null,
     activity: 'active',
     lastActive,
   };

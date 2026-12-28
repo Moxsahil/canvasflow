@@ -73,6 +73,21 @@ export interface PresencePresenting {
   readonly startedAt: number;
 }
 
+/**
+ * A phone acting as a presentation's remote: its last press, signed with the
+ * secret in the code it scanned, so the presenter's screen can tell it came
+ * from that phone. The secret itself is never sent. `at` only ever grows, so
+ * a press copied from here and sent again is older than one already taken.
+ */
+export interface PresenceRemote {
+  /** When it was pressed, on the phone's clock, in milliseconds. */
+  readonly at: number;
+  /** What was pressed, or null for the hello a phone sends on arriving. */
+  readonly command: 'next' | 'previous' | null;
+  /** The signature over `at` and `command`, as hex. */
+  readonly proof: string;
+}
+
 export interface PresenceTyping {
   readonly shapeId: string;
   readonly text: string;
@@ -150,6 +165,8 @@ export interface PresenceState {
    * on an older build sends. Lets a presenter see who is watching.
    */
   readonly watching: number | null;
+  /** This peer as a phone remote: its last signed press, or null. */
+  readonly remote: PresenceRemote | null;
   readonly activity: PresenceActivity;
   /** Author's clock. Liveness only — never used to order anything. */
   readonly lastActive: number;
@@ -216,6 +233,17 @@ function parsePresenting(raw: unknown): PresencePresenting | null {
   if (!isFiniteNumber(step) || !Number.isInteger(step) || step < 0 || step > 9999) return null;
   if (!isFiniteNumber(startedAt)) return null;
   return { slideId, step, startedAt };
+}
+
+const REMOTE_COMMANDS = ['next', 'previous'] as const;
+
+function parseRemote(raw: unknown): PresenceRemote | null {
+  if (!raw || typeof raw !== 'object') return null;
+  const { at, command, proof } = raw as { at?: unknown; command?: unknown; proof?: unknown };
+  if (!isFiniteNumber(at) || at < 0) return null;
+  if (command !== null && !REMOTE_COMMANDS.includes(command as 'next')) return null;
+  if (typeof proof !== 'string' || !/^[0-9a-f]{16,128}$/.test(proof)) return null;
+  return { at, command: command as PresenceRemote['command'], proof };
 }
 
 function parseScreen(raw: unknown): PresenceScreen | null {
@@ -313,6 +341,7 @@ export function parsePresenceState(raw: unknown): PresenceState | null {
     // A peer on an older build sends none, which reads as not presenting.
     presenting: parsePresenting(candidate.presenting),
     watching: isFiniteNumber(candidate.watching) ? candidate.watching : null,
+    remote: parseRemote(candidate.remote),
     activity: ACTIVITIES.includes(activity) ? activity : 'active',
     lastActive: isFiniteNumber(candidate.lastActive) ? candidate.lastActive : 0,
   };

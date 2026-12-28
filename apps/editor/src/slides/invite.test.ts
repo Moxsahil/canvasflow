@@ -37,6 +37,7 @@ function peer(id: string, name: string, watching: number | null, lastActive = 1_
     following: null,
     presenting: null,
     watching,
+    remote: null,
     activity: 'active',
     lastActive,
   };

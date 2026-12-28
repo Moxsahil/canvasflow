@@ -6,10 +6,15 @@ import {
   InlineDropdownMenuItem,
   InlineDropdownMenuLabel,
   InlineDropdownMenuSeparator,
+  InlineDropdownMenuSub,
+  InlineDropdownMenuSubContent,
+  InlineDropdownMenuSubTrigger,
   InlineDropdownMenuToggleItem,
   InlineDropdownMenuTrigger,
 } from '@/components/ui/inline-dropdown-menu';
+import { cn } from '@/lib/utils';
 import { useT } from '../i18n';
+import { QRCode } from '../share';
 import { TOP_ACTION_BUTTON } from '../toolbar/top-actions';
 import type { PresentSetting, PresentSettings } from './present-settings';
 
@@ -38,7 +43,8 @@ const ROWS = [
  * The presentation's settings, from the gear on the presenting bar: how the
  * board moves between slides, whether people following see the presenter's
  * pointer, whether each slide's name shows on it; the deck as a PDF or a
- * PowerPoint file; and the presenter view. The first three are the board's,
+ * PowerPoint file; a phone as the remote; and the presenter view. The first
+ * three are the board's,
  * for everyone, and only someone who can edit the board changes them; the
  * rest are this screen's own.
  */
@@ -49,6 +55,7 @@ export function PresentSettingsMenu({
   onPresenterView,
   viewOpen,
   onDownload,
+  remote,
   open,
   onOpenChange,
   container,
@@ -61,6 +68,8 @@ export function PresentSettingsMenu({
   viewOpen: boolean;
   /** Downloads the slides as a file; absent while there are none to download. */
   onDownload?: (format: SlidesDownload) => void;
+  /** The code a phone scans to be the remote, and whether one is on now; absent where there is none. */
+  remote?: { readonly link: string; readonly connected: boolean };
   open: boolean;
   onOpenChange: (open: boolean) => void;
   /** The editor root, which the menu portals into for its theme. */
@@ -126,6 +135,42 @@ export function PresentSettingsMenu({
             >
               {t('present.download.pptx')}
             </InlineDropdownMenuItem>
+          </>
+        )}
+        {remote && (
+          <>
+            <InlineDropdownMenuSeparator />
+            <InlineDropdownMenuSub>
+              <InlineDropdownMenuSubTrigger data-testid="present-remote">
+                {t('present.remote')}
+              </InlineDropdownMenuSubTrigger>
+              <InlineDropdownMenuSubContent
+                container={container}
+                collisionPadding={8}
+                className="w-60 max-w-none min-w-0 items-stretch gap-0 p-3"
+                data-testid="present-remote-panel"
+              >
+                <div className="grid place-items-center" data-remote-link={remote.link}>
+                  <QRCode value={remote.link} size={176} />
+                </div>
+                <p className="pt-2.5 text-[11px] leading-snug text-neutral-500 dark:text-neutral-400">
+                  {t('present.remote.hint')}
+                </p>
+                <p
+                  className="flex items-center gap-1.5 pt-2 text-xs font-medium"
+                  data-testid="present-remote-status"
+                >
+                  <span
+                    aria-hidden="true"
+                    className={cn(
+                      'size-2 rounded-full',
+                      remote.connected ? 'bg-green-500' : 'bg-neutral-400/60',
+                    )}
+                  />
+                  {remote.connected ? t('present.remote.connected') : t('present.remote.none')}
+                </p>
+              </InlineDropdownMenuSubContent>
+            </InlineDropdownMenuSub>
           </>
         )}
         {onPresenterView && (

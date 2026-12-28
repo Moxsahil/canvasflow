@@ -4,6 +4,7 @@ import {
   type PresenceActivity,
   type PresenceCamera,
   type PresencePresenting,
+  type PresenceRemote,
   type PresenceScreen,
   type PresenceTyping,
   type Shape,
@@ -114,6 +115,8 @@ export interface SelfPresence {
    * null when none is. The presenter sees who is watching from it.
    */
   readonly setWatching: (startedAt: number | null) => void;
+  /** This client as a phone remote: its last signed press, or null. */
+  readonly setRemote: (remote: PresenceRemote | null) => void;
 }
 
 /**
@@ -146,6 +149,7 @@ export function useSelfPresence({
   const typingRef = useRef<PresenceTyping | null>(null);
   const presentingRef = useRef<PresencePresenting | null>(null);
   const watchingRef = useRef<number | null>(null);
+  const remoteRef = useRef<PresenceRemote | null>(null);
 
   const followedRef = useRef(false);
 
@@ -204,6 +208,7 @@ export function useSelfPresence({
       following: followingRef.current,
       presenting: presentingRef.current,
       watching: watchingRef.current,
+      remote: remoteRef.current,
       activity: activityRef.current,
       lastActive: Date.now(),
     });
@@ -369,6 +374,15 @@ export function useSelfPresence({
     [channel],
   );
 
+  // Kept for the first publish too: a phone's hello can come before it.
+  const setRemote = useCallback(
+    (remote: PresenceRemote | null) => {
+      remoteRef.current = remote;
+      channel?.patch({ remote });
+    },
+    [channel],
+  );
+
   useEffect(
     () => () => {
       if (frameRef.current !== null) cancelAnimationFrame(frameRef.current);
@@ -386,7 +400,17 @@ export function useSelfPresence({
       setTyping,
       setPresenting,
       setWatching,
+      setRemote,
     }),
-    [setCursor, setSelection, setLasering, setDraft, setTyping, setPresenting, setWatching],
+    [
+      setCursor,
+      setSelection,
+      setLasering,
+      setDraft,
+      setTyping,
+      setPresenting,
+      setWatching,
+      setRemote,
+    ],
   );
 }
