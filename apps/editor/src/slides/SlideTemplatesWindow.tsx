@@ -50,24 +50,37 @@ export function SlideTemplatesWindow({
         onClose={onClose}
       />
       <div className="flex h-[468px] min-h-0 gap-[20px] px-[20px] pt-[16px] max-[699px]:h-auto max-[699px]:flex-col max-[699px]:gap-[12px]">
-        <fieldset className="m-0 flex w-[232px] min-w-0 shrink-0 flex-col gap-[6px] border-0 p-0 max-[699px]:w-full">
+        {/* Down the side, or a row to swipe along on a phone; it scrolls when the decks don't fit. */}
+        <fieldset
+          className={cn(
+            'm-0 flex w-[232px] min-w-0 shrink-0 flex-col gap-[4px] overflow-y-auto border-0 p-0 max-[699px]:w-full max-[699px]:flex-row max-[699px]:overflow-x-auto max-[699px]:pb-[6px]',
+            SCROLLBAR,
+          )}
+        >
           <legend className="sr-only">{t('slides.templates.title')}</legend>
           {SLIDE_TEMPLATES.map((template) => (
             <label
               key={template.id}
-              className="block cursor-pointer rounded-[10px] border border-transparent px-[12px] py-[10px] transition-colors hover:bg-[var(--surface-wash)] has-checked:border-[var(--surface-accent)] has-checked:bg-[var(--surface-accent-wash)] has-focus-visible:ring-2 has-focus-visible:ring-[var(--surface-accent)] max-[699px]:py-[7px]"
+              className="relative block shrink-0 cursor-pointer rounded-[10px] border border-transparent px-[12px] py-[8px] transition-colors hover:bg-[var(--surface-wash)] has-checked:border-[var(--surface-accent)] has-checked:bg-[var(--surface-accent-wash)] has-focus-visible:ring-2 has-focus-visible:ring-inset has-focus-visible:ring-[var(--surface-accent)] max-[699px]:border-[var(--surface-border)] max-[699px]:whitespace-nowrap"
             >
               <input
                 type="radio"
                 name="slide-template"
                 value={template.id}
                 checked={template.id === picked.id}
-                onChange={() => setPickedId(template.id)}
+                onChange={(event) => {
+                  setPickedId(template.id);
+                  // The whole of it, where the list scrolls: the input is only its corner.
+                  event.currentTarget.parentElement?.scrollIntoView({
+                    block: 'nearest',
+                    inline: 'nearest',
+                  });
+                }}
                 data-autofocus={template.id === picked.id ? '' : undefined}
                 className="sr-only"
               />
               <span className="block text-[13px] font-medium">{t(template.nameKey)}</span>
-              <span className="mt-[2px] block text-[11.5px] leading-[1.45] text-[var(--surface-fg-muted)]">
+              <span className="mt-[2px] block text-[11.5px] leading-[1.45] text-[var(--surface-fg-muted)] max-[699px]:sr-only">
                 {t(template.descriptionKey)}
               </span>
             </label>

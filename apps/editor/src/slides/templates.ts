@@ -1,6 +1,18 @@
 import type { Shape } from '@canvasflow/canvas-engine';
 import type { TranslationKey } from '../i18n';
-import { TemplateSlide, tinted, type Tint } from './template-slides';
+import { DESIGN_REVIEW, RETROSPECTIVE, ROADMAP, WORKSHOP } from './team-decks';
+import {
+  BLUE,
+  checklist,
+  deck,
+  GREEN,
+  numbered,
+  ORANGE,
+  RED,
+  titleSlide,
+  YELLOW_NOTE,
+} from './template-parts';
+import { tinted } from './template-slides';
 
 /**
  * Decks to start a presentation from.
@@ -18,55 +30,6 @@ export interface SlideTemplate {
   readonly shapes: () => readonly Shape[];
 }
 
-const BLUE: Tint = { line: '#1971c2', pale: '#a5d8ff' };
-const GREEN: Tint = { line: '#2f9e44', pale: '#b2f2bb' };
-const ORANGE: Tint = { line: '#f08c00', pale: '#ffd8a8' };
-const RED: Tint = { line: '#e03131', pale: '#ffc9c9' };
-
-const YELLOW_NOTE = '#ffec99';
-
-type Draw = (slide: TemplateSlide) => void;
-
-/** Drawn the first time it is asked for, and kept. */
-function deck(id: string, slides: [name: string, notes: string, draw: Draw][]) {
-  let drawn: readonly Shape[] | null = null;
-  return () => {
-    drawn ??= slides.flatMap(([name, notes, draw], index) => {
-      const slide = new TemplateSlide(`${id}-${index + 1}`, index, name, notes);
-      draw(slide);
-      return slide.shapes;
-    });
-    return drawn;
-  };
-}
-
-/** Three things with an empty box beside each, one press apart. */
-function checklist(slide: TemplateSlide, items: string[], tint: Tint, ticked = false) {
-  items.forEach((item, i) => {
-    const y = 270 + i * 150;
-    const step = i + 1;
-    slide.box({ x: 112, y, w: 64, h: 64 }, '', { strokeColor: tint.line, step });
-    if (ticked) {
-      const tick: [number, number][] = [
-        [14, 18],
-        [42, -24],
-      ];
-      slide.line(124, y + 32, tick, { strokeColor: tint.line, strokeWidth: 6, step });
-    }
-    slide.text(214, y + 8, item, { size: 40, step });
-  });
-}
-
-/** Three things, numbered in circles, one press apart. */
-function numbered(slide: TemplateSlide, items: string[], tint: Tint, x = 112) {
-  items.forEach((item, i) => {
-    const y = 270 + i * 165;
-    const step = i + 1;
-    slide.ellipse({ x, y, w: 100, h: 100 }, String(i + 1), { ...tinted(tint), size: 40, step });
-    slide.text(x + 140, y + 26, item, { size: 40, step });
-  });
-}
-
 export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
   {
     id: 'pitch',
@@ -77,10 +40,11 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
         'Title',
         'Say who you are and, in one sentence, what this project is.',
         (s) => {
-          s.text(110, 300, 'Project name', { size: 104 });
-          s.line(114, 446, [420, 0], { strokeColor: BLUE.line, strokeWidth: 8 });
-          s.text(112, 486, 'What it does, and who it is for', { size: 44 });
-          s.text(112, 760, 'Your name, date', { size: 34 });
+          titleSlide(
+            s,
+            ['Project name', 'What it does, and who it is for', 'Your name, date'],
+            BLUE,
+          );
           const fill = { strokeColor: BLUE.line, fillColor: BLUE.pale, strokeWidth: 4 };
           s.geo('cloud', { x: 1060, y: 190, w: 380, h: 240 }, fill);
           s.geo('arrow-down', { x: 1200, y: 460, w: 100, h: 120 }, { strokeColor: BLUE.line });
@@ -187,10 +151,7 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
         'Title',
         'Give the week in one sentence before the detail.',
         (s) => {
-          s.text(110, 300, 'Weekly update', { size: 104 });
-          s.line(114, 446, [420, 0], { strokeColor: GREEN.line, strokeWidth: 8 });
-          s.text(112, 486, 'Team name', { size: 44 });
-          s.text(112, 760, 'Week of', { size: 34 });
+          titleSlide(s, ['Weekly update', 'Team name', 'Week of'], GREEN);
           // A week as five days, the last one ticked.
           for (let day = 0; day < 5; day++) {
             const last = day === 4;
@@ -270,6 +231,24 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
     ]),
   },
   {
+    id: 'retro',
+    nameKey: 'slides.templates.retro',
+    descriptionKey: 'slides.templates.retro.description',
+    shapes: RETROSPECTIVE,
+  },
+  {
+    id: 'roadmap',
+    nameKey: 'slides.templates.roadmap',
+    descriptionKey: 'slides.templates.roadmap.description',
+    shapes: ROADMAP,
+  },
+  {
+    id: 'design',
+    nameKey: 'slides.templates.design',
+    descriptionKey: 'slides.templates.design.description',
+    shapes: DESIGN_REVIEW,
+  },
+  {
     id: 'lesson',
     nameKey: 'slides.templates.lesson',
     descriptionKey: 'slides.templates.lesson.description',
@@ -278,10 +257,7 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
         'Title',
         'Start with a question the lesson will answer.',
         (s) => {
-          s.text(110, 300, 'Lesson title', { size: 104 });
-          s.line(114, 446, [420, 0], { strokeColor: ORANGE.line, strokeWidth: 8 });
-          s.text(112, 486, 'Subject and class', { size: 44 });
-          s.text(112, 760, 'Your name', { size: 34 });
+          titleSlide(s, ['Lesson title', 'Subject and class', 'Your name'], ORANGE);
           const fill = { strokeColor: ORANGE.line, fillColor: ORANGE.pale, strokeWidth: 4 };
           s.geo('triangle', { x: 1060, y: 230, w: 250, h: 220 }, fill);
           s.ellipse({ x: 1270, y: 400, w: 200, h: 200 }, '', { strokeColor: ORANGE.line });
@@ -366,5 +342,11 @@ export const SLIDE_TEMPLATES: readonly SlideTemplate[] = [
         },
       ],
     ]),
+  },
+  {
+    id: 'workshop',
+    nameKey: 'slides.templates.workshop',
+    descriptionKey: 'slides.templates.workshop.description',
+    shapes: WORKSHOP,
   },
 ];

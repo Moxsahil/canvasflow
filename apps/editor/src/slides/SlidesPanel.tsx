@@ -9,10 +9,11 @@ import {
 } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { menuChipClasses, menuSurfaceClasses } from '@/components/ui/menu-look';
-import { formatShortcut } from '../help/platform';
 import { useT } from '../i18n';
 import { SCROLLBAR } from '../settings/settings-ui';
 import { scrollbarStyle } from './scrollbar';
+import type { SlideLayout } from './slide-layouts';
+import { SlideLayoutMenu } from './SlideLayoutMenu';
 import { SlidePicture } from './SlidePicture';
 import './slides.css';
 
@@ -40,7 +41,10 @@ export interface SlidesPanelProps {
   /** Slides that are locked keep their name. */
   lockedIds: ReadonlySet<string>;
   onGo: (id: string) => void;
+  /** Add a blank slide. */
   onAdd: () => void;
+  /** Add a slide laid out ready to fill in. */
+  onAddLayout: (layout: SlideLayout) => void;
   /** Choose a ready-made deck to add. */
   onTemplates: () => void;
   onRename: (id: string, name: string) => void;
@@ -56,6 +60,8 @@ export interface SlidesPanelProps {
   onTab: (tab: SlidesTab) => void;
   /** What the Animations tab shows, made by the editor, which knows the selection. */
   animations: React.ReactNode;
+  /** The editor root, which the panel's menu portals into for its theme. */
+  container: HTMLElement | null;
 }
 
 export type SlidesTab = 'slides' | 'animations';
@@ -78,6 +84,7 @@ export function SlidesPanel({
   lockedIds,
   onGo,
   onAdd,
+  onAddLayout,
   onTemplates,
   onRename,
   onMove,
@@ -87,6 +94,7 @@ export function SlidesPanel({
   tab,
   onTab,
   animations,
+  container,
 }: SlidesPanelProps) {
   const t = useT();
   const listRef = useRef<HTMLOListElement>(null);
@@ -231,16 +239,13 @@ export function SlidesPanel({
           </button>
         )}
         {canEdit && (
-          <button
-            type="button"
-            className={menuChipClasses}
-            onClick={onAdd}
-            aria-label={t('slides.add')}
-            title={`${t('slides.add')} · ${formatShortcut('alt+a')}`}
-            data-testid="slides-add"
-          >
-            <Plus aria-hidden="true" />
-          </button>
+          <SlideLayoutMenu
+            dark={dark}
+            background={background}
+            onBlank={onAdd}
+            onLayout={onAddLayout}
+            container={container}
+          />
         )}
         <button
           type="button"

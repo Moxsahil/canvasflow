@@ -482,10 +482,12 @@ import {
   PresentBar,
   PresentMask,
   slideCamera,
+  SLIDE_SIZE,
   StepBadges,
   SlidesButton,
   SlidesPanel,
   SlideTemplatesWindow,
+  type SlideLayout,
   type SlideTemplate,
   useEntrancePreview,
   usePresentation,
@@ -6194,12 +6196,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
   const hideSlideTemplates = useCallback(() => setTemplatesOpen(false), []);
 
   /**
-   * Put a ready-made deck on the board, after the slides it has, in one undo
-   * step. Opens the panel on the first of the new slides.
+   * Put slides that come with something drawn on them on the board, after the
+   * ones it has, in one undo step. Opens the panel on the first of the new slides.
    */
-  const addSlideTemplate = useCallback(
-    (template: SlideTemplate) => {
-      setTemplatesOpen(false);
+  const addDrawnSlides = useCallback(
+    (drawn: readonly Shape[]) => {
       if (readOnly) return;
       const view = cameraRef.current;
       const inset = slidesCover;
@@ -6207,7 +6208,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
         x: view.x + Math.max(1, width - inset.right) / 2 / view.zoom,
         y: view.y + Math.max(1, height - inset.bottom) / 2 / view.zoom,
       };
-      const copies = withFreshIds(template.shapes(), genId);
+      const copies = withFreshIds(drawn, genId);
       const { shapes: placed, updates } = placeTemplate(copies, slides, shapes, centre);
       const first = placed.find(isFrame);
       if (!first) return;
@@ -6229,6 +6230,20 @@ export function Editor({ boardId, local = false }: EditorProps) {
       glideCamera(slideCamera(frameBounds(first), { width, height }, inset));
     },
     [readOnly, slidesCover, width, height, slides, shapes, doc, actorRef, glideCamera],
+  );
+
+  const addSlideTemplate = useCallback(
+    (template: SlideTemplate) => {
+      setTemplatesOpen(false);
+      addDrawnSlides(template.shapes());
+    },
+    [addDrawnSlides],
+  );
+
+  /** One slide laid out ready to fill in, the size of the last one, as a blank one is. */
+  const addSlideLayout = useCallback(
+    (layout: SlideLayout) => addDrawnSlides(layout.shapes(slides[slides.length - 1] ?? SLIDE_SIZE)),
+    [addDrawnSlides, slides],
   );
 
   const renameSlide = useCallback(
@@ -9055,6 +9070,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 lockedIds={lockedIds}
                 onGo={goToSlide}
                 onAdd={addSlide}
+                onAddLayout={addSlideLayout}
                 onTemplates={showSlideTemplates}
                 onRename={renameSlide}
                 onMove={moveSlide}
@@ -9076,6 +9092,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                     onPreview={previewSlide}
                   />
                 }
+                container={editorRoot}
               />
             )}
 
