@@ -1,5 +1,6 @@
 import * as Y from 'yjs';
 import { generateKeyBetween, generateNKeysBetween } from 'fractional-indexing';
+import { layerOrderAfter, shapesMovedInLayers, type LayerMove } from '../shapes/layer-order.js';
 import { lockedShapeIds, type LockFacts } from '../shapes/lock.js';
 import type { ArrowShape, Shape } from '../shapes/shape.js';
 import { layoutMindMaps } from '../mindmap/layout.js';
@@ -558,62 +559,45 @@ export class BoardDocument {
     }, 'local');
   }
 
-  sendToBack(id: string): void {
+  /**
+   * Send shapes to the front or back of the board, or one step forward or
+   * backward, as one undo step. See `layerOrderAfter` for where that puts
+   * them.
+   *
+   * Only the shapes that move are given new keys. Locked ones are left where
+   * they are, unless they stand in a frame that is being moved.
+   */
+  arrangeShapes(ids: readonly string[], move: LayerMove): void {
     if (this.readOnly) return;
+    const locked = this.lockedIds();
+    const shapes = this.getShapes();
+    const moving = shapesMovedInLayers(
+      shapes,
+      ids.filter((id) => !locked.has(id)),
+    );
+    const order = layerOrderAfter(shapes, moving, move);
+    if (!order) return;
+
     this.yDoc.transact(() => {
-      let currentMin: string | null = null;
-      for (let i = 0; i < this.yShapes.length; i++) {
-        const yMap = this.yShapes.get(i);
-        if (yMap.get('id') === id) continue;
-        const z = yMap.get('zIndex');
-        if (typeof z === 'string' && (currentMin === null || z < currentMin)) {
-          currentMin = z;
+      const stored = new Map(this.getDistinctZIndexes().map((item) => [item.id, item]));
+      let below: string | null = null;
+      for (let i = 0; i < order.length; i++) {
+        if (!moving.has(order[i]!)) {
+          below = stored.get(order[i]!)?.zIndex ?? below;
+          continue;
         }
+        let end = i;
+        while (end < order.length && moving.has(order[end]!)) end++;
+        const above = end < order.length ? (stored.get(order[end]!)?.zIndex ?? null) : null;
+        const keys = generateNKeysBetween(below, above, end - i);
+        for (; i < end; i++) {
+          const yMap = stored.get(order[i]!)?.yMap;
+          if (!yMap) continue;
+          yMap.set('zIndex', keys[keys.length - (end - i)]!);
+          this.setAttribution(yMap);
+        }
+        i--;
       }
-      const newZIndex = generateKeyBetween(null, currentMin);
-      this.updateShape(id, { zIndex: newZIndex } as unknown as Partial<Shape>);
-    }, 'local');
-  }
-
-  /**
-   * Move the shape one layer forward (up in z-order).
-   * If already at the top, no-op.
-   */
-  bringForward(id: string): void {
-    if (this.readOnly) return;
-    this.yDoc.transact(() => {
-      const sorted = this.getDistinctZIndexes();
-      const currentIdx = sorted.findIndex((s) => s.id === id);
-      if (currentIdx === -1 || currentIdx === sorted.length - 1) return;
-
-      // Get the shape currently above us and the one above that
-      const above = sorted[currentIdx + 1]!;
-      const aboveAbove = sorted[currentIdx + 2]?.zIndex ?? null;
-
-      // Insert between the one above us and the one above that
-      const newZIndex = generateKeyBetween(above.zIndex, aboveAbove);
-      this.updateShape(id, { zIndex: newZIndex } as unknown as Partial<Shape>);
-    }, 'local');
-  }
-
-  /**
-   * Move the shape one layer backward (down in z-order).
-   * If already at the bottom, no-op.
-   */
-  sendBackward(id: string): void {
-    if (this.readOnly) return;
-    this.yDoc.transact(() => {
-      const sorted = this.getDistinctZIndexes();
-      const currentIdx = sorted.findIndex((s) => s.id === id);
-      if (currentIdx === -1 || currentIdx === 0) return;
-
-      // Get the shape currently below us and the one below that
-      const below = sorted[currentIdx - 1]!;
-      const belowBelow = sorted[currentIdx - 2]?.zIndex ?? null;
-
-      // Insert between the one below us and the one below that
-      const newZIndex = generateKeyBetween(belowBelow, below.zIndex);
-      this.updateShape(id, { zIndex: newZIndex } as unknown as Partial<Shape>);
     }, 'local');
   }
 

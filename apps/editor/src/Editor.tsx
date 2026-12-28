@@ -718,18 +718,18 @@ function attachArrowEnds(arrow: ArrowShape, shapes: readonly Shape[]): ArrowShap
  * very spot it had it: an end stays where it was attached.
  */
 function reattachArrowEnd(arrow: ArrowShape, index: number, shapes: readonly Shape[]): ArrowShape {
-  // An arrow with a bend in it is routed by hand and never attaches to
-  // anything, here or anywhere else — see `arrowsAffectedBy`. An elbow
-  // arrow's bends are routed for it, and its two ends attach as any do.
   const elbow = arrow.arrowType === 'elbow';
   const last = arrow.points.length - 1;
-  if (!elbow && arrow.points.length !== 2) return arrow;
+  // A bend is no end, and attaches to nothing.
   if (index !== 0 && index !== last) return arrow;
 
   const atStart = index === 0;
   const [px, py] = arrow.points[index]!;
   const point = { x: arrow.x + px, y: arrow.y + py };
-  const [ox, oy] = arrow.points[atStart ? last : 0]!;
+  // Where the line comes in from: the bend next to this end, if there is one.
+  // An elbow arrow's bends are its route, still to be worked out.
+  const beside = atStart ? 1 : last - 1;
+  const [ox, oy] = arrow.points[elbow ? (atStart ? last : 0) : beside]!;
   const otherPoint = { x: arrow.x + ox, y: arrow.y + oy };
   // As for an arrow just drawn: nothing locked or hidden takes hold of it.
   const targets = withoutLocked(visibleShapes(shapes), lockedShapeIds(shapes));
@@ -5940,23 +5940,19 @@ export function Editor({ boardId, local = false }: EditorProps) {
   }, []);
 
   const handleBringForward = useCallback(() => {
-    if (selectedIds.length !== 1) return;
-    doc.bringForward(selectedIds[0]!);
+    doc.arrangeShapes(selectedIds, 'forward');
   }, [doc, selectedIds]);
 
   const handleSendBackward = useCallback(() => {
-    if (selectedIds.length !== 1) return;
-    doc.sendBackward(selectedIds[0]!);
+    doc.arrangeShapes(selectedIds, 'backward');
   }, [doc, selectedIds]);
 
   const handleBringToFront = useCallback(() => {
-    if (selectedIds.length !== 1) return;
-    doc.bringToFront(selectedIds[0]!);
+    doc.arrangeShapes(selectedIds, 'front');
   }, [doc, selectedIds]);
 
   const handleSendToBack = useCallback(() => {
-    if (selectedIds.length !== 1) return;
-    doc.sendToBack(selectedIds[0]!);
+    doc.arrangeShapes(selectedIds, 'back');
   }, [doc, selectedIds]);
 
   // Duplicate: clone selected shapes with 10px offset, auto-select the clones
@@ -8404,7 +8400,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     cornerless: propertyCornerless,
     shapeOutline: propertyOutline,
     onReshape: handleReshape,
-    canReorder: selectedIds.length === 1,
+    canReorder: editableIds.length > 0,
     onStyleChange: handleStyleChange,
     layerActions: {
       onSendToBack: handleSendToBack,
@@ -8576,12 +8572,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 unbindText: canUnbindText ? handleUnbindText : null,
                 wrapTextInContainer: canWrapText ? handleWrapText : null,
                 exportImage: showExport,
-                // The document reorders one shape at a time, so these wait
-                // for a single selection — as the properties panel's do.
-                bringToFront: editableIds.length === 1 ? handleBringToFront : null,
-                bringForward: editableIds.length === 1 ? handleBringForward : null,
-                sendBackward: editableIds.length === 1 ? handleSendBackward : null,
-                sendToBack: editableIds.length === 1 ? handleSendToBack : null,
+                bringToFront: editableIds.length > 0 ? handleBringToFront : null,
+                bringForward: editableIds.length > 0 ? handleBringForward : null,
+                sendBackward: editableIds.length > 0 ? handleSendBackward : null,
+                sendToBack: editableIds.length > 0 ? handleSendToBack : null,
                 lock: selectedIds.length > 0 ? handleToggleLock : null,
                 unlockAll: shapes.length > 0 ? handleUnlockAll : null,
                 hide: selectedIds.length > 0 ? handleHide : null,

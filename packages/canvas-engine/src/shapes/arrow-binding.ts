@@ -324,32 +324,49 @@ export function resolveArrowTerminals(
   const startAim = startTarget ? aimPointFor(arrow.startBinding!, startTarget) : stored.start;
   const endAim = endTarget ? aimPointFor(arrow.endBinding!, endTarget) : stored.end;
 
-  if (startAim.x === endAim.x && startAim.y === endAim.y) return stored;
+  const bends = arrow.points.length > 2;
+  if (!bends && startAim.x === endAim.x && startAim.y === endAim.y) return stored;
 
   let start = startAim;
   let end = endAim;
 
-  // A fixed end with a bend before it stops short along its own last run, not
-  // along the line to the far end, which would knock a right-angled route off
-  // the square.
-  const bends = arrow.points.length > 2;
-  const beforeEnd = bends ? absolutePoint(arrow, arrow.points.length - 2) : startAim;
-  const afterStart = bends ? absolutePoint(arrow, 1) : endAim;
+  // An end with a bend before it comes in along its own last run, not along
+  // the line to the far end, which would knock a right-angled route off the
+  // square.
+  const { beforeEnd, afterStart } = neighboursOfEnds(arrow, startAim, endAim);
 
   if (endTarget) {
     const gap = boundArrowGap(arrow, arrow.endArrowhead, endTarget);
     const precise = arrow.endBinding!.precise;
-    const meets = precise ? endAim : outlineCrossing(endTarget, startAim, endAim);
-    if (meets) end = backOff(precise ? beforeEnd : startAim, meets, gap);
+    const meets = precise ? endAim : outlineCrossing(endTarget, beforeEnd, endAim);
+    if (meets) end = backOff(beforeEnd, meets, gap);
   }
   if (startTarget) {
     const gap = boundArrowGap(arrow, arrow.startArrowhead, startTarget);
     const precise = arrow.startBinding!.precise;
-    const meets = precise ? startAim : outlineCrossing(startTarget, endAim, startAim);
-    if (meets) start = backOff(precise ? afterStart : endAim, meets, gap);
+    const meets = precise ? startAim : outlineCrossing(startTarget, afterStart, startAim);
+    if (meets) start = backOff(afterStart, meets, gap);
   }
 
-  return keepApart(start, end, startAim, endAim);
+  // With a bend between them the ends are free to be as close as they like, or
+  // to face away from each other: the line goes round.
+  return bends ? { start, end } : keepApart(start, end, startAim, endAim);
+}
+
+/**
+ * What each end of an arrow comes from: the bend next to it, or for one with
+ * no bends, the spot the other end aims at.
+ */
+function neighboursOfEnds(
+  arrow: ArrowShape,
+  startAim: Point,
+  endAim: Point,
+): { beforeEnd: Point; afterStart: Point } {
+  if (arrow.points.length <= 2) return { beforeEnd: startAim, afterStart: endAim };
+  return {
+    beforeEnd: absolutePoint(arrow, arrow.points.length - 2),
+    afterStart: absolutePoint(arrow, 1),
+  };
 }
 
 /**
@@ -410,9 +427,11 @@ export function withPinnedBindings(
   const startAim = startTarget ? aimPointFor(arrow.startBinding!, startTarget) : stored.start;
   const endAim = endTarget ? aimPointFor(arrow.endBinding!, endTarget) : stored.end;
 
+  const { beforeEnd, afterStart } = neighboursOfEnds(arrow, startAim, endAim);
+
   let { startBinding, endBinding } = arrow;
   if (pinEnd) {
-    const meets = outlineCrossing(endTarget!, startAim, endAim) ?? stored.end;
+    const meets = outlineCrossing(endTarget!, beforeEnd, endAim) ?? stored.end;
     endBinding = {
       ...arrow.endBinding!,
       anchor: normalizedAnchorFor(endTarget!, meets),
@@ -420,7 +439,7 @@ export function withPinnedBindings(
     };
   }
   if (pinStart) {
-    const meets = outlineCrossing(startTarget!, endAim, startAim) ?? stored.start;
+    const meets = outlineCrossing(startTarget!, afterStart, startAim) ?? stored.start;
     startBinding = {
       ...arrow.startBinding!,
       anchor: normalizedAnchorFor(startTarget!, meets),
@@ -459,9 +478,8 @@ export function arrowIsBoundTo(arrow: ArrowShape, shapeIds: ReadonlySet<string>)
  * of the things that moved — dragging a bound arrow moves its stored points,
  * and they have to be put back where its attachments say they belong.
  *
- * Only two-point arrows take part, and elbow arrows, which are routed rather
- * than bent by hand. Any other arrow with a bend in it is a shape the person
- * routed by hand, and rewriting its ends would throw that away.
+ * Bends or none: the ends of an arrow bent by hand follow what they are
+ * attached to as any do, and its bends are kept — see `keptBends`.
  */
 export function arrowsAffectedBy(
   shapes: readonly Shape[],
@@ -470,9 +488,6 @@ export function arrowsAffectedBy(
   const affected: ArrowShape[] = [];
   for (const shape of shapes) {
     if (!isArrow(shape)) continue;
-    // An elbow arrow's bends are its route, worked out afresh whenever its
-    // ends move, so it takes part however many it has.
-    if (shape.points.length !== 2 && shape.arrowType !== 'elbow') continue;
     if (!shape.startBinding && !shape.endBinding) continue;
     if (arrowIsBoundTo(shape, changedIds) || changedIds.has(shape.id)) {
       affected.push(shape);
@@ -524,6 +539,12 @@ export function boundArrowPatches(
     const current = storedTerminals(arrow);
     if (samePoint(current.start, start) && samePoint(current.end, end)) continue;
 
+    const carried = carriedWhole(arrow, shapesById);
+    if (carried) {
+      patches.push({ id: arrow.id, x: carried.x, y: carried.y, points: arrow.points });
+      continue;
+    }
+
     const bends = keptBends(arrow, current, start, end);
     patches.push({
       id: arrow.id,
@@ -539,12 +560,44 @@ export function boundArrowPatches(
 }
 
 /**
- * An arrow's bends, carried along when its ends move.
+ * Where a bent arrow goes when the shapes at both its ends have moved
+ * together: the whole arrow, bends and all, by as much as they did, so that
+ * two shapes dragged as one keep the curve between them. Null when the two
+ * ends did not move alike, or there are no bends to carry.
+ */
+function carriedWhole(
+  arrow: ArrowShape,
+  shapesById: ReadonlyMap<string, Shape>,
+): { x: number; y: number } | null {
+  if (arrow.points.length <= 2 || !arrow.startBinding || !arrow.endBinding) return null;
+
+  // How far short of its shape an end stops depends on where the bend next to
+  // it is, and the bend is moving too: so the arrow is moved by what its end
+  // did, and again by the little left over, until the end is where it belongs.
+  let moved = arrow;
+  for (let step = 0; step < 8; step++) {
+    const belongs = resolveArrowTerminals(moved, shapesById);
+    const stands = storedTerminals(moved);
+    if (samePoint(stands.end, belongs.end)) {
+      return samePoint(stands.start, belongs.start) ? { x: moved.x, y: moved.y } : null;
+    }
+    moved = {
+      ...moved,
+      x: moved.x + belongs.end.x - stands.end.x,
+      y: moved.y + belongs.end.y - stands.end.y,
+    };
+  }
+  return null;
+}
+
+/**
+ * An arrow's bends, when its ends move apart from each other.
  *
- * They stay where they are, except that a run from an end that was level or
- * upright stays level or upright: the bend next to that end slides with it.
- * That is what keeps a right-angled route right-angled while the shapes at
- * either end are dragged about.
+ * They stay where they were put, except that in a line of straight runs, a
+ * run from an end that was level or upright stays level or upright: the bend
+ * next to that end slides with it. That is what keeps a right-angled route
+ * right-angled while the shapes at either end are dragged about. A curve has
+ * no runs to keep square.
  */
 function keptBends(
   arrow: ArrowShape,
@@ -554,7 +607,7 @@ function keptBends(
 ): Point[] {
   const bends: Array<{ x: number; y: number }> = [];
   for (let i = 1; i < arrow.points.length - 1; i++) bends.push({ ...absolutePoint(arrow, i) });
-  if (bends.length === 0) return bends;
+  if (bends.length === 0 || arrow.arrowType === 'curved') return bends;
 
   const level = (a: Point, b: Point) => Math.abs(a.y - b.y) < 0.5;
   const upright = (a: Point, b: Point) => Math.abs(a.x - b.x) < 0.5;

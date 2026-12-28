@@ -21,9 +21,8 @@ describe('BoardDocument read-only', () => {
     doc.deleteShapes(['a']);
     doc.nudgeShapes(['a'], 5, 5);
     doc.bringToFront('a');
-    doc.sendToBack('a');
-    doc.bringForward('a');
-    doc.sendBackward('a');
+    doc.arrangeShapes(['a'], 'front');
+    doc.arrangeShapes(['b'], 'back');
     doc.replaceShapes([rect('z')]);
     const duplicated = doc.duplicateShapes(['a'], { dx: 1, dy: 1 }, () => 'dup');
 

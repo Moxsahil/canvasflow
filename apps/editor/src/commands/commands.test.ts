@@ -241,10 +241,13 @@ describe('availability', () => {
     }
   });
 
-  it('withholds the z-order commands unless exactly one shape is selected', () => {
+  it('offers the z-order commands for one shape or several, and not for none', () => {
     const zOrder = ['bringForward', 'sendBackward', 'bringToFront', 'sendToBack'];
     const many = available({ ...editing, selectionCount: 2 });
-    for (const id of zOrder) expect(many, id).not.toContain(id);
+    for (const id of zOrder) expect(many, id).toContain(id);
+
+    const none = available({ ...editing, selectionCount: 0, editableSelectionCount: 0 });
+    for (const id of zOrder) expect(none, id).not.toContain(id);
 
     const one = available({ ...editing, selectionCount: 1 });
     for (const id of zOrder) expect(one, id).toContain(id);
