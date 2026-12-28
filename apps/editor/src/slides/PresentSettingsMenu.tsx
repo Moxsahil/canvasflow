@@ -78,7 +78,10 @@ export function PresentSettingsMenu({
   const t = useT();
   const label = t('present.settings');
   return (
-    <InlineDropdownMenu open={open} onOpenChange={onOpenChange}>
+    // Not modal: the rest of the screen stays live under the pointer while the
+    // menu is up, so one press on the presenter view, or on the bar, both
+    // closes the menu and does what it was aimed at.
+    <InlineDropdownMenu open={open} onOpenChange={onOpenChange} modal={false}>
       <GlassDockItem id="settings" label={label}>
         <InlineDropdownMenuTrigger asChild>
           <button
