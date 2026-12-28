@@ -30,7 +30,7 @@ describe('SignOutDialog', () => {
     expect(html).toContain('data-testid="sign-out-confirm"');
     const button = html.split('<button').find((part) => part.includes('sign-out-confirm')) ?? '';
     expect(button).toContain('>Log out<');
-    expect(button).not.toContain('text-[var(--surface-fg-muted)]');
+    expect(button).toContain('data-variant="danger"');
     expect(html).not.toContain('--surface-warn-wash)');
   });
 

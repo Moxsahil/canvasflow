@@ -1,7 +1,9 @@
 import { useId } from 'react';
-import { TriangleAlert } from 'lucide-react';
+import { LogOut, TriangleAlert } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { useT } from '../i18n';
+import { PhoneConfirm } from '../settings/phone/PhoneConfirm';
+import { usePhoneWindow } from '../ui/breakpoints';
 import {
   SurfaceWindow,
   WindowBody,
@@ -40,12 +42,12 @@ interface SignOutDialogProps {
  * The last word before a session ends.
  *
  * Asked rather than done, because the click that ends it is two rows below the
- * one that opens a board, and because it leaves the page. The badge is whoever
- * is leaving, and Log out is drawn as the context menu's Delete row is: red
- * text on no fill, and the same red behind it on hover. A warning appears only
- * when something is at stake — a board that has not finished reaching the
- * server. Amber for an account, whose drawing waits on this device; red for a
- * guest, who would lose it.
+ * one that opens a board, and because it leaves the page. Laid out as every
+ * other confirmation is, with the red button "Log out everywhere" has, and as a
+ * card from the foot of the screen on a phone. A warning appears only when
+ * something is at stake — a board that has not finished reaching the server.
+ * Amber for an account, whose drawing waits on this device; red for a guest,
+ * who would lose it.
  */
 export function SignOutDialog({
   open,
@@ -60,14 +62,45 @@ export function SignOutDialog({
   const t = useT();
   const titleId = useId();
   const bodyId = useId();
-  const close = () => onOpenChange(false);
+  const phone = usePhoneWindow();
+  const close = () => {
+    if (!busy) onOpenChange(false);
+  };
+
+  const body = isGuest ? t('signOut.guestBody', { name }) : t('signOut.body');
+  const warning = synced
+    ? null
+    : `${t('signOut.notSynced')} ${isGuest ? t('signOut.notSyncedGuest') : t('signOut.notSyncedAccount')}`;
+
+  if (phone) {
+    return (
+      <PhoneConfirm
+        open={open}
+        icon={<LogOut aria-hidden="true" className="size-[25px]" />}
+        title={t('signOut.title')}
+        body={
+          <>
+            {body}
+            {warning && <strong className="mt-[10px] block font-medium">{warning}</strong>}
+          </>
+        }
+        label={busy ? t('signOut.busy') : t('menu.signOut')}
+        danger
+        busy={busy}
+        theme={theme}
+        onConfirm={onConfirm}
+        onClose={close}
+        testId="sign-out-dialog"
+      />
+    );
+  }
 
   return (
     <SurfaceWindow
       open={open}
       theme={theme}
       onClose={close}
-      width={460}
+      width={440}
       labelledBy={titleId}
       describedBy={bodyId}
       alert
@@ -76,15 +109,13 @@ export function SignOutDialog({
       <WindowHeader
         titleId={titleId}
         title={t('signOut.title')}
-        onClose={busy ? undefined : close}
+        description={body}
+        descriptionId={bodyId}
+        onClose={close}
       />
 
-      <WindowBody>
-        <p id={bodyId} className="text-[12.5px] leading-[1.6] text-[var(--surface-fg-muted)]">
-          {isGuest ? t('signOut.guestBody', { name }) : t('signOut.body')}
-        </p>
-
-        {!synced && (
+      {warning && (
+        <WindowBody>
           <div
             className={cn(
               'flex items-start gap-[9px] rounded-[10px] px-[12px] py-[10px] text-[11.5px] leading-[1.6] text-[var(--surface-fg)]',
@@ -98,22 +129,19 @@ export function SignOutDialog({
               )}
               aria-hidden="true"
             />
-            <span>
-              {t('signOut.notSynced')}{' '}
-              {isGuest ? t('signOut.notSyncedGuest') : t('signOut.notSyncedAccount')}
-            </span>
+            <span>{warning}</span>
           </div>
-        )}
-      </WindowBody>
+        </WindowBody>
+      )}
 
       <WindowFooter>
         {/* Focus lands here: the button that ends the session is never the
             one under the first keystroke. */}
-        <WindowButton disabled={busy} autoFocus data-autofocus onClick={close}>
+        <WindowButton variant="ghost" disabled={busy} autoFocus data-autofocus onClick={close}>
           {t('common.cancel')}
         </WindowButton>
         <WindowButton
-          variant="primary"
+          variant="danger"
           busy={busy}
           busyLabel={t('signOut.busy')}
           onClick={onConfirm}
