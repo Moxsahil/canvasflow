@@ -11,7 +11,7 @@ import {
 } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { can, DIAGRAM_LIMIT_REACHED } from '@canvasflow/types';
+import { can, DIAGRAM_LIMIT_REACHED, type BoardVersion } from '@canvasflow/types';
 import { useActorRef, useSelector } from '@xstate/react';
 import {
   arrowsAffectedBy,
@@ -413,6 +413,12 @@ import {
 } from './workspace';
 import { useBillingReadAhead } from './billing/billing-cache';
 import type { UpgradeVia } from './billing/upgrade-back';
+import {
+  PhoneVersionHistory,
+  VersionHistoryPanel,
+  VersionPreview,
+  useBoardVersions,
+} from './version-history';
 import { takeAiPanelLink } from './diagrams/panel-link';
 import { announceAccountChanged } from './sync/account-events';
 import {
@@ -1608,7 +1614,26 @@ export function Editor({ boardId, local = false }: EditorProps) {
   const viewMode = preferences.values.viewMode;
   /** The slides being presented: the board shown a slide at a time, untouchable. */
   const [presenting, setPresenting] = useState(false);
-  const readOnly = accessRevoked || (user?.readOnly ?? true) || viewMode || presenting;
+  /**
+   * The board's earlier versions: whoever may change the board may look back at
+   * it, with an account. The gateway holds the same line; this decides what is
+   * offered. By role, not by whether the board can be edited now: an archived
+   * board still has its history.
+   */
+  const canSeeHistory =
+    accountHere && !accessRevoked && (user?.role === 'owner' || user?.role === 'editor');
+  const [historyOpen, setHistoryOpen] = useState(false);
+  const [viewedVersion, setViewedVersion] = useState<BoardVersion | null>(null);
+  /** An earlier version is over the board, which nothing may change unseen beneath it. */
+  const lookingBack =
+    viewedVersion !== null &&
+    historyOpen &&
+    canSeeHistory &&
+    !preferences.values.focusMode &&
+    !viewMode &&
+    !presenting;
+  const readOnly =
+    accessRevoked || (user?.readOnly ?? true) || viewMode || presenting || lookingBack;
   /**
    * Both of the modes that put the chrome away, leaving the canvas and the one
    * button that brings it back. Focus mode keeps editing — by shortcut, since
@@ -6114,9 +6139,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
   // As wide as the row of buttons above it, from the left edge of the bar of
   // icons to the right edge of the share button, so the panel's sides line up
   // with that row's. Measured, since the row grows as people join.
+  // The board's history stands in the same place, one or the other at a time.
+  const historyShown = historyOpen && canSeeHistory && !chromeHidden && !flowOn;
+  const sidePanelShown = slidesShown || historyShown;
   const [slidesWidth, setSlidesWidth] = useState(SLIDES_WIDTH);
   useLayoutEffect(() => {
-    if (!slidesShown || phone || !editorRoot) return;
+    // Under an earlier version the row says less, being read-only; the width
+    // it had is kept, so choosing one does not move the list.
+    if (!sidePanelShown || lookingBack || phone || !editorRoot) return;
     const bar = editorRoot.querySelector<HTMLElement>('.cf-top-actions');
     const row = editorRoot.querySelector<HTMLElement>('.cf-top-right-dock');
     if (!bar || !row) return;
@@ -6134,7 +6164,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     observer.observe(bar);
     observer.observe(row);
     return () => observer.disconnect();
-  }, [slidesShown, phone, editorRoot]);
+  }, [sidePanelShown, lookingBack, phone, editorRoot]);
 
   // What the panel covers of the board: the right-hand side on a desktop
   // (the panel and its margins), the bottom on a phone, above the toolbar.
@@ -6297,8 +6327,27 @@ export function Editor({ boardId, local = false }: EditorProps) {
 
   // From what is on screen: while a flow plays the panel is away, and asking
   // for it brings it back once the flow stops.
-  const toggleSlides = useCallback(() => setSlidesOpen(!slidesShown), [slidesShown]);
+  const toggleSlides = useCallback(() => {
+    setHistoryOpen(false);
+    setSlidesOpen(!slidesShown);
+  }, [slidesShown]);
   const closeSlides = useCallback(() => setSlidesOpen(false), []);
+
+  // The AI panel keeps what is typed in it while an earlier version is looked at.
+  const canDiagram = !readOnly || lookingBack;
+
+  // ── Version history ──────────────────────────────────────────────────────
+  const versions = useBoardVersions(boardId, historyShown);
+  const showHistory = useCallback(() => {
+    setSlidesOpen(false);
+    setViewedVersion(null);
+    setHistoryOpen(true);
+  }, []);
+  const closeHistory = useCallback(() => {
+    setViewedVersion(null);
+    setHistoryOpen(false);
+  }, []);
+  const leaveVersion = useCallback(() => setViewedVersion(null), []);
 
   // Shapes shown coming in on the board as an effect is picked for them.
   const entrancePreview = useEntrancePreview(
@@ -8017,6 +8066,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
     (workspaceId: string) => upgradeWorkspace(workspaceId),
     [upgradeWorkspace],
   );
+  const upgradeFromHistory = useCallback(
+    () => upgradeWorkspace(boardSwitcher.workspaceId),
+    [upgradeWorkspace, boardSwitcher.workspaceId],
+  );
   const upgradeFromSettings = useCallback(
     (workspaceId: string) => upgradeWorkspace(workspaceId, 'settings'),
     [upgradeWorkspace],
@@ -8176,7 +8229,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
       notice !== null ||
       accessRevoked ||
       // The slides have the keys while they are presented.
-      presenting,
+      presenting ||
+      // The board is out of sight under an earlier version of itself.
+      lookingBack,
     // The notice that asks for the paste keystroke has to be able to get it.
     pasteWhileDisabled: isPasteNotice(notice),
   });
@@ -8241,6 +8296,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       renameBoard: handleRenameBoard,
       liveCollaboration: showShare,
       copyLink: handleCopyBoardLink,
+      versionHistory: showHistory,
       resetCanvas: showReset,
       findOnCanvas: search.openSearch,
       help: handleShowHelp,
@@ -8265,6 +8321,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       slideCount: slides.length,
       canShareLinks: runsSharing,
       hasAccount: !local,
+      canSeeHistory,
       canBindText,
       canUnbindText,
       canWrapText,
@@ -8430,11 +8487,12 @@ export function Editor({ boardId, local = false }: EditorProps) {
       // below is simply left out of the tree instead.
       data-chrome-hidden={chromeHidden ? '' : undefined}
       data-slides-open={slidesShown ? '' : undefined}
+      data-history-open={historyShown ? '' : undefined}
       data-presenting={presenting ? '' : undefined}
       // Read by global.css too: the sidebar steps aside while the diagrams
       // panel is open, and is back once it is closed or minimized.
       data-diagrams-open={
-        diagramsOpen && !diagramsMinimized && !chromeHidden && !readOnly && !local ? '' : undefined
+        diagramsOpen && !diagramsMinimized && !chromeHidden && canDiagram && !local ? '' : undefined
       }
       style={
         {
@@ -8503,6 +8561,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
             /* Live on an empty board too — it recentres the view as well as
                clearing, so it always does something. Null for a viewer, whose
                edits the document refuses anyway. */
+            versionHistory: canSeeHistory ? showHistory : false,
             resetCanvas: readOnly ? null : showReset,
             commandPalette: togglePalette,
             findOnCanvas: search.openSearch,
@@ -9113,7 +9172,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
             <div className="cf-top-right-dock">
               {/* Under the buttons, out of their row: the dock is laid out
                   the same with or without it. */}
-              {showWelcome && !phone && !slidesShown && <WelcomeTopHint />}
+              {showWelcome && !phone && !sidePanelShown && <WelcomeTopHint />}
               {/* Comments, search, play, slides and Ask AI share one bar, the
                   bottom dock's build with its tooltip hanging below, and as
                   tall as the share button beside it: 3px round its 28px
@@ -9334,7 +9393,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 container={editorRoot}
               />
             )}
-            {!chromeHidden && !readOnly && !local && diagramsOpen && phone && (
+            {!chromeHidden && canDiagram && !local && diagramsOpen && phone && (
               <Suspense fallback={null}>
                 <PhoneDiagramSheet
                   panel={diagrams}
@@ -9355,7 +9414,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 />
               </Suspense>
             )}
-            {!chromeHidden && !readOnly && !local && diagramsOpen && !phone && (
+            {!chromeHidden && canDiagram && !local && diagramsOpen && !phone && (
               <Suspense fallback={null}>
                 <DiagramPanel
                   panel={diagrams}
@@ -9647,7 +9706,43 @@ export function Editor({ boardId, local = false }: EditorProps) {
               />
             )}
 
-            {!chromeHidden && !slidesShown && <CornerMark canvasWidth={width} />}
+            {!chromeHidden && !sidePanelShown && <CornerMark canvasWidth={width} />}
+
+            {/* The board's earlier versions, and the one being looked at over
+                the board and its chrome. */}
+            {historyShown && viewedVersion && (
+              <VersionPreview
+                boardId={boardId}
+                version={viewedVersion}
+                token={authToken}
+                theme={resolvedTheme}
+                background={canvasBackgroundFor(resolvedTheme === 'dark' ? 'dark' : 'light')}
+                insetRight={phone ? 0 : slidesCover.right}
+                onBack={phone ? closeHistory : leaveVersion}
+                onShowList={phone ? leaveVersion : undefined}
+              />
+            )}
+            {historyShown && !phone && (
+              <VersionHistoryPanel
+                versions={versions}
+                viewedId={viewedVersion?.id ?? null}
+                onView={setViewedVersion}
+                onCurrent={leaveVersion}
+                onUpgrade={managesBoardWorkspace ? upgradeFromHistory : undefined}
+                onClose={closeHistory}
+                dark={resolvedTheme === 'dark'}
+              />
+            )}
+            {historyShown && phone && !viewedVersion && (
+              <PhoneVersionHistory
+                versions={versions}
+                onView={setViewedVersion}
+                onUpgrade={managesBoardWorkspace ? upgradeFromHistory : undefined}
+                onClose={closeHistory}
+                theme={presenceTheme}
+                container={editorRoot}
+              />
+            )}
 
             {/* Just above the zoom panel, or in its corner while it is away. */}
             <Toast toast={toast.toast} />

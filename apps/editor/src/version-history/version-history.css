@@ -1,0 +1,73 @@
+/* Down the right-hand side where the slides go, at their measured width. Over
+   an earlier version, which covers the rest of the board's chrome. */
+.cf-history-panel {
+  position: absolute;
+  top: 4rem;
+  right: 1rem;
+  bottom: 1rem;
+  width: var(--cf-slides-width, 16rem);
+  z-index: calc(var(--zIndex-layerUI) + 3);
+}
+
+/* Over the board and everything floating on it; menus and windows still open
+   above. */
+.cf-version-preview {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  z-index: calc(var(--zIndex-layerUI) + 2);
+}
+
+/* The bar is centred in the part of the board the list leaves clear, and only
+   the bar itself takes presses. */
+.cf-version-bar {
+  position: absolute;
+  top: calc(0.75rem + env(safe-area-inset-top));
+  left: 0;
+  display: flex;
+  justify-content: center;
+  padding: 0 0.75rem;
+  pointer-events: none;
+  z-index: var(--zIndex-layerUI);
+}
+
+/* The style panel and corner notices stand clear of the list, as they do of
+   the slides. */
+.cf-editor[data-history-open]:not([data-phone]) .cf-properties-container {
+  right: calc(var(--cf-slides-width, 16rem) + 2rem);
+}
+
+.cf-editor[data-history-open]:not([data-phone]) .cf-bottom-notice {
+  right: calc(var(--cf-slides-width, 16rem) + 2rem);
+}
+
+/* On a phone: the tiles as big as the people, so every row's words line up,
+   and the days set well apart. */
+.cf-history-sheet {
+  padding-top: 8px;
+}
+
+.cf-history-sheet .st-g {
+  --hl: 62px;
+}
+
+.cf-history-sheet .st-ic {
+  width: 36px;
+  height: 36px;
+  border-radius: 11px;
+}
+
+.cf-history-sheet .st-r {
+  min-height: 64px;
+}
+
+.cf-history-sheet .st-sl {
+  padding: 26px 6px 10px;
+  color: var(--s-fg);
+  font-weight: 600;
+}
+
+/* The bright green is too pale to read on white. */
+.cf-ps.light .cf-history-sheet .st-r .t small.now {
+  color: #1a7f37;
+}

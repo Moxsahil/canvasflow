@@ -2017,5 +2017,20 @@
   "welcome.board.saves": "你画的一切都会随时保存。",
   "welcome.board.share": "分享白板，一起实时绘图。",
   "hints.canvasPanning": "{{scroll}} 或 {{spaceDrag}} 移动白板，或使用抓手工具",
-  "hints.arrowBranch": "从箭头上开始画即可分支"
+  "hints.arrowBranch": "从箭头上开始画即可分支",
+  "menu.versionHistory": "版本历史",
+  "history.close": "关闭版本历史",
+  "history.current": "当前版本",
+  "history.live": "所有人现在看到的内容",
+  "history.back": "返回白板",
+  "history.viewing": "白板当时的样子：{{when}}",
+  "history.blank": "当时白板上没有内容",
+  "history.older": "显示更早的版本",
+  "history.unavailable": "暂时无法加载版本历史。你的白板安然无恙。",
+  "history.gone": "此版本已不再保留。",
+  "history.empty.title": "还没有更早的版本",
+  "history.empty.body": "白板有变化时会自动保存。",
+  "history.keepsDays": "{{plan}} 保留最近 {{days}} 天。",
+  "history.keepsAll": "{{plan}} 会一直保留版本。",
+  "history.thinned": "一周之后，每天只保留最后一个版本。"
 }

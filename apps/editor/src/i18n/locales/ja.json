@@ -2017,5 +2017,20 @@
   "welcome.board.saves": "描いたものはその場で保存されます。",
   "welcome.board.share": "ボードを共有すれば、ライブで一緒に描けます。",
   "hints.canvasPanning": "{{scroll}} または {{spaceDrag}} でボードを移動、または手のひらツールを使います",
-  "hints.arrowBranch": "矢印の上から描き始めると分岐できます"
+  "hints.arrowBranch": "矢印の上から描き始めると分岐できます",
+  "menu.versionHistory": "バージョン履歴",
+  "history.close": "バージョン履歴を閉じる",
+  "history.current": "現在のバージョン",
+  "history.live": "いま全員に見えている状態",
+  "history.back": "ボードに戻る",
+  "history.viewing": "当時のボード: {{when}}",
+  "history.blank": "ボードには何もありませんでした",
+  "history.older": "以前のバージョンを表示",
+  "history.unavailable": "現在、バージョン履歴を読み込めません。ボードは無事です。",
+  "history.gone": "このバージョンはもう保存されていません。",
+  "history.empty.title": "以前のバージョンはまだありません",
+  "history.empty.body": "ボードの変更に合わせて自動的に保存されます。",
+  "history.keepsDays": "{{plan}} では過去 {{days}} 日分を保存します。",
+  "history.keepsAll": "{{plan}} ではバージョンを無期限に保存します。",
+  "history.thinned": "1 週間を過ぎると、各日の最後のバージョンだけが残ります。"
 }

@@ -2078,5 +2078,20 @@
   "welcome.board.saves": "Tudo o que você desenha é salvo na hora.",
   "welcome.board.share": "Compartilhe o quadro para desenhar junto ao vivo.",
   "hints.canvasPanning": "{{scroll}} ou {{spaceDrag}} para se mover pelo quadro, ou use a ferramenta mão",
-  "hints.arrowBranch": "Comece sobre uma seta para ramificá-la"
+  "hints.arrowBranch": "Comece sobre uma seta para ramificá-la",
+  "menu.versionHistory": "Histórico de versões",
+  "history.close": "Fechar o histórico de versões",
+  "history.current": "Versão atual",
+  "history.live": "O que todos veem agora",
+  "history.back": "Voltar ao quadro",
+  "history.viewing": "O quadro como estava: {{when}}",
+  "history.blank": "Não havia nada no quadro",
+  "history.older": "Mostrar versões mais antigas",
+  "history.unavailable": "Não é possível carregar o histórico de versões agora. Seu quadro está seguro.",
+  "history.gone": "Esta versão não está mais guardada.",
+  "history.empty.title": "Ainda não há versões anteriores",
+  "history.empty.body": "Elas são salvas sozinhas conforme o quadro muda.",
+  "history.keepsDays": "{{plan}} guarda os últimos {{days}} dias.",
+  "history.keepsAll": "{{plan}} guarda as versões para sempre.",
+  "history.thinned": "Depois de uma semana, fica só a última versão de cada dia."
 }

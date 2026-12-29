@@ -2078,5 +2078,20 @@
   "welcome.board.saves": "आप जो भी ड्रॉ करते हैं, वह साथ-साथ सेव होता जाता है।",
   "welcome.board.share": "साथ मिलकर लाइव ड्रॉ करने के लिए बोर्ड शेयर करें।",
   "hints.canvasPanning": "बोर्ड पर घूमने के लिए {{scroll}} या {{spaceDrag}} करें, या हाथ टूल इस्तेमाल करें",
-  "hints.arrowBranch": "किसी तीर से शाखा निकालने के लिए उसी पर से शुरू करें"
+  "hints.arrowBranch": "किसी तीर से शाखा निकालने के लिए उसी पर से शुरू करें",
+  "menu.versionHistory": "वर्ज़न हिस्ट्री",
+  "history.close": "वर्ज़न हिस्ट्री बंद करें",
+  "history.current": "मौजूदा वर्ज़न",
+  "history.live": "जो अभी सबको दिख रहा है",
+  "history.back": "बोर्ड पर वापस जाएँ",
+  "history.viewing": "बोर्ड जैसा तब था: {{when}}",
+  "history.blank": "बोर्ड पर कुछ नहीं था",
+  "history.older": "पुराने वर्ज़न दिखाएँ",
+  "history.unavailable": "वर्ज़न हिस्ट्री अभी लोड नहीं हो सकती। आपका बोर्ड सुरक्षित है।",
+  "history.gone": "यह वर्ज़न अब उपलब्ध नहीं है।",
+  "history.empty.title": "अभी कोई पुराना वर्ज़न नहीं है",
+  "history.empty.body": "बोर्ड बदलने पर ये अपने आप सेव होते हैं।",
+  "history.keepsDays": "{{plan}} पिछले {{days}} दिन रखता है।",
+  "history.keepsAll": "{{plan}} वर्ज़न हमेशा के लिए रखता है।",
+  "history.thinned": "एक हफ़्ते बाद हर दिन का सिर्फ़ आख़िरी वर्ज़न रहता है।"
 }

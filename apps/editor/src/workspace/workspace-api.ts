@@ -85,7 +85,7 @@ function workspaceBoardsUrl(workspaceId: string): string {
 }
 
 /** One board's own record, which the gateway serves. */
-function boardUrl(boardId: string): string {
+export function boardUrl(boardId: string): string {
   return `${env.VITE_API_URL}/boards/${boardId}`;
 }
 
@@ -97,7 +97,10 @@ function boardUrl(boardId: string): string {
  * only names what was asked for, since the routes answer for boards as well
  * as workspaces.
  */
-async function failure(res: Response, subject: 'workspace' | 'board'): Promise<WorkspaceApiError> {
+export async function failure(
+  res: Response,
+  subject: 'workspace' | 'board',
+): Promise<WorkspaceApiError> {
   if (res.status === 401) {
     return new WorkspaceApiError(t('errors.sessionExpired'), 401);
   }

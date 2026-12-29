@@ -2078,5 +2078,20 @@
   "welcome.board.saves": "Tutto ciò che disegni viene salvato mentre lavori.",
   "welcome.board.share": "Condividi la lavagna per disegnare insieme dal vivo.",
   "hints.canvasPanning": "{{scroll}} o {{spaceDrag}} per muoverti sulla lavagna, oppure usa lo strumento mano",
-  "hints.arrowBranch": "Inizia su una freccia per diramarla"
+  "hints.arrowBranch": "Inizia su una freccia per diramarla",
+  "menu.versionHistory": "Cronologia versioni",
+  "history.close": "Chiudi la cronologia versioni",
+  "history.current": "Versione attuale",
+  "history.live": "Ciò che tutti vedono ora",
+  "history.back": "Torna alla lavagna",
+  "history.viewing": "La lavagna com’era: {{when}}",
+  "history.blank": "Sulla lavagna non c’era nulla",
+  "history.older": "Mostra versioni precedenti",
+  "history.unavailable": "Al momento non è possibile caricare la cronologia versioni. La tua lavagna è al sicuro.",
+  "history.gone": "Questa versione non è più conservata.",
+  "history.empty.title": "Ancora nessuna versione precedente",
+  "history.empty.body": "Si salvano da sole man mano che la lavagna cambia.",
+  "history.keepsDays": "{{plan}} conserva gli ultimi {{days}} giorni.",
+  "history.keepsAll": "{{plan}} conserva le versioni per sempre.",
+  "history.thinned": "Dopo una settimana resta solo l’ultima versione di ogni giorno."
 }
