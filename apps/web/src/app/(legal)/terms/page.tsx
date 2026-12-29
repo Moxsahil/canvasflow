@@ -1,6 +1,6 @@
 import { TERMS_VERSION } from '@canvasflow/types';
 import { LegalDocument, type LegalSection } from '@/components/legal/legal-document';
-import { CONTACT, MINIMUM_AGE, OPERATOR } from '@/lib/legal';
+import { COMPLAINTS, CONTACT, MINIMUM_AGE, OPERATOR } from '@/lib/legal';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata('/terms', {
@@ -17,7 +17,8 @@ const legalEmail = <a href={`mailto:${CONTACT.legal}`}>{CONTACT.legal}</a>;
 /**
  * Every claim here is one the product keeps today: share links carry a role
  * and a guest switch and can be turned off, boards save to a file and export
- * as PNG or SVG, and nothing can be bought. Change the product, change this.
+ * as PNG or SVG, and plans are sold by Polar. The AI features are the ones in
+ * the gateway's ai-diagrams module. Change the product, change this.
  */
 const SECTIONS: LegalSection[] = [
   {
@@ -148,6 +149,77 @@ const SECTIONS: LegalSection[] = [
         <p>
           You’re responsible for your content. Only upload things you have the right to use. We may
           remove content that breaks these terms or the law.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'ai-features',
+    title: 'AI features',
+    body: (
+      <>
+        <p>
+          Some features use AI, and only when you ask for them: drawing or changing a diagram or
+          mind map from your words, suggesting ideas for a mind map topic, and explaining a load
+          test. The AI is made by Anthropic. Our <a href="/privacy">Privacy Policy</a> says what is
+          sent to it.
+        </p>
+        <ul>
+          <li>
+            <strong>Check what it makes.</strong> AI can be wrong, leave things out or make things
+            up. Don’t rely on it for legal, medical, financial or safety decisions, or in place of
+            testing a real system.
+          </li>
+          <li>
+            <strong>What it makes for you is yours.</strong> We treat it as your content, and don’t
+            claim ownership of it. Someone who asks for something similar may get a similar result,
+            and the law may not give AI-made work the same protection as your own.
+          </li>
+          <li>
+            <strong>Be careful what you type.</strong> Don’t include secrets, or other people’s
+            private information, in what you ask for.
+          </li>
+          <li>
+            <strong>The same rules apply.</strong> <a href="#acceptable-use">Acceptable use</a>{' '}
+            covers AI features too, and so does Anthropic’s{' '}
+            <a href="https://www.anthropic.com/legal/aup">Usage Policy</a>. Don’t pass off what AI
+            made as a real person’s words or work in order to mislead anyone.
+          </li>
+        </ul>
+        <p>
+          Each plan includes a number of AI uses a month, shown on our{' '}
+          <a href="/pricing">pricing</a>. The AI may refuse some requests.
+        </p>
+      </>
+    ),
+  },
+  {
+    id: 'copyright',
+    title: 'Copyright',
+    body: (
+      <>
+        <p>
+          If you think something on CanvasFlow copies your work without permission, email{' '}
+          {legalEmail} with:
+        </p>
+        <ul>
+          <li>your name and how to reach you;</li>
+          <li>what your work is, and a link to it or a copy if you can;</li>
+          <li>a link to the board, or enough detail for us to find what you’re reporting;</li>
+          <li>
+            a statement that you own the work, or are allowed to act for the owner, and that what
+            you’ve told us is true.
+          </li>
+        </ul>
+        <p>
+          We’ll look into it, and remove or block the content where the law requires it or it breaks
+          these terms. Where we can, we’ll tell the person who posted it and pass on your report, so
+          they can answer it.
+        </p>
+        <p>
+          If we removed something of yours and you think that was a mistake, reply and tell us why
+          you’re allowed to use it. We may close the accounts of people who keep copying other
+          people’s work.
         </p>
       </>
     ),
@@ -304,11 +376,13 @@ const SECTIONS: LegalSection[] = [
           Email us at {legalEmail}. For help with your account, email {supportEmail}.
         </p>
         {/* Required of a service run from India: the IT Rules, 2021 ask for a named Grievance
-            Officer with published contact details, and set both deadlines below. */}
+            Officer with published contact details, and set the deadlines below. */}
         <p>
           <strong>Grievance Officer.</strong> Complaints about content or conduct on CanvasFlow go
           to our Grievance Officer, {OPERATOR.name}, at {legalEmail}. We’ll acknowledge your
-          complaint within 24 hours and resolve it within 15 days.
+          complaint within {COMPLAINTS.acknowledgeHours} hours and resolve it within{' '}
+          {COMPLAINTS.resolveDays} days. Where the law sets a shorter deadline, such as for intimate
+          images shared without consent, we’ll act within that.
         </p>
       </>
     ),

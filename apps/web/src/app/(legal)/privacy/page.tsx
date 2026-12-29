@@ -8,7 +8,7 @@ export const metadata = pageMetadata('/privacy', {
 });
 
 /** Move this whenever the text below changes: the page tells readers it did. */
-const LAST_UPDATED = '2026-12-28';
+const LAST_UPDATED = '2026-12-29';
 
 const privacyEmail = <a href={`mailto:${CONTACT.privacy}`}>{CONTACT.privacy}</a>;
 const supportEmail = <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>;
@@ -23,8 +23,12 @@ const supportEmail = <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>
  * can be restored for 30 days or deleted for good by hand
  * (packages/db/src/access/board-trash.ts), and a daily job erases it, pictures
  * and all, once its 30 days are up (.github/workflows/purge-deleted-boards.yml).
- * Nothing yet removes guest rows or the audit log — the retention section says
- * exactly that. Usage analytics goes to PostHog's EU
+ * Nothing yet removes guest rows, the audit log, notification records or answered
+ * invitations — the retention section says exactly that. Daily counts of who
+ * changed which board go after 35 days, when the weekly digest runs. An AI
+ * request carries the words typed and, to change a diagram, that diagram; to
+ * expand a mind map topic, the topics around it; to explain a load test, the
+ * boxes, arrows and results (services/api-gateway/src/modules/ai-diagrams). Usage analytics goes to PostHog's EU
  * cloud only after a yes saved on the account: the editor sends a short list
  * of named events (apps/editor/src/analytics), with page addresses stripped,
  * keeps PostHog's id in local storage rather than a cookie, and deletes it on
@@ -58,8 +62,8 @@ const SECTIONS: LegalSection[] = [
         <p>Only what CanvasFlow needs to work:</p>
         <ul>
           <li>
-            <strong>Your account:</strong> your name, email address and password. We store the
-            password only as a one-way hash, so we can’t read it. Also your profile photo if you
+            <strong>Your account:</strong> your name, username, email address and password. We store
+            the password only as a one-way hash, so we can’t read it. Also your profile photo if you
             upload one, your cursor colour, and when you agreed to our Terms of Service and which
             version.
           </li>
@@ -69,10 +73,11 @@ const SECTIONS: LegalSection[] = [
             and we don’t keep their access tokens.
           </li>
           <li>
-            <strong>What you create:</strong> your boards and everything on them, images you upload,
-            board and workspace names, who you share boards with and the access you gave them,
-            requests people make to join your boards, share links (stored only as a hash), and which
-            boards you let other websites embed.
+            <strong>What you create:</strong> your boards and everything on them, comments included,
+            images you upload, your library, slide templates you save, board and workspace names,
+            who you share boards with and the access you gave them, requests people make to join
+            your boards, share links (stored only as a hash), and which boards you let other
+            websites embed.
           </li>
           <li>
             <strong>Links you put on a board:</strong> when you paste a link, our server visits that
@@ -82,10 +87,37 @@ const SECTIONS: LegalSection[] = [
             whoever opens the board, so that site sees them as it would on its own pages.
           </li>
           <li>
-            <strong>Diagrams you generate:</strong> when you ask CanvasFlow to draw a diagram from a
-            description, the description is sent to Anthropic, whose AI writes the diagram, and the
-            diagram is put on your board. We don’t keep the description. We keep only how many
-            diagrams you’ve generated each month, to apply your plan’s limit.
+            <strong>People you invite:</strong> the email address you send a workspace invitation
+            to, who sent it, and whether it was accepted.
+          </li>
+          <li>
+            <strong>What you ask AI to do:</strong> AI features run only when you use them, and send
+            Anthropic, whose AI does the work, only what that request needs:
+            <ul>
+              <li>to draw a diagram or mind map: the description you type;</li>
+              <li>
+                to change one it made: your request and that diagram or mind map, words included;
+              </li>
+              <li>
+                to suggest ideas for a mind map topic: that topic, the ones above it and the ones
+                already under it;
+              </li>
+              <li>
+                to explain a load test: the names and settings of the boxes in it, the labels on its
+                arrows, and the results.
+              </li>
+            </ul>
+            We don’t send your name, your email address or the rest of the board. Our servers don’t
+            keep what was sent. We keep only how many times you’ve used AI each month, to apply your
+            plan’s limit.
+          </li>
+          <li>
+            <strong>Board activity:</strong> which boards you changed on which days, and how many
+            changes you made. The weekly summary is built from it.
+          </li>
+          <li>
+            <strong>Notifications:</strong> which emails you want, and a record of what you were
+            notified about, who did it, where, and whether we emailed you.
           </li>
           <li>
             <strong>If you buy a plan:</strong> you pay Polar, our payment provider, and your card
@@ -147,8 +179,14 @@ const SECTIONS: LegalSection[] = [
           </li>
           <li>
             <strong>To email you about your account:</strong> to confirm your address, reset your
-            password, and warn you about security events such as a password change. We don’t send
-            marketing emails.
+            password, and warn you about security events such as a password change.
+          </li>
+          <li>
+            <strong>To email you about your boards and workspaces:</strong> when someone mentions
+            you in a comment (with what they wrote), joins through you, changes what you can do,
+            invites you to a workspace or offers you its ownership, and with a weekly summary if you
+            turn it on. You can turn off everything here except invitations and ownership offers in{' '}
+            <strong>Settings → Notifications</strong>. We don’t send marketing emails.
           </li>
           <li>
             <strong>To keep things secure:</strong> to show you where you’re signed in, stop misuse
@@ -167,8 +205,9 @@ const SECTIONS: LegalSection[] = [
           </li>
         </ul>
         <p>
-          We use your data only for these purposes. We don’t sell it, use it for advertising, or
-          send your boards to AI services.
+          We use your data only for these purposes. We don’t sell it, use it for advertising, or use
+          your boards to train AI. Nothing on your boards goes to an AI service unless you use an AI
+          feature, and then only what’s listed under <a href="#what-we-collect">What we collect</a>.
         </p>
         <p>
           Under the DPDP Act, this is data you give us so you can use CanvasFlow, used only for
@@ -187,8 +226,9 @@ const SECTIONS: LegalSection[] = [
         <ul>
           <li>
             <strong>People you work with.</strong> The people you share a board with see what’s on
-            it, and your name and profile photo while you’re on it together. Your cursor moves live
-            on their screens; we don’t save it.
+            it, and your name and profile photo. Your cursor moves live on their screens; we don’t
+            save it. People in your workspaces and on your boards can see your username, and whoever
+            runs a workspace or a board’s sharing can also see your email address.
           </li>
           <li>
             <strong>Anyone who sees a board you embed.</strong> If you turn on Embed on a website
@@ -211,7 +251,8 @@ const SECTIONS: LegalSection[] = [
               <li>Polar, which sells our paid plans and takes payments, only if you buy one</li>
               <li>Zoho, which hosts the mailbox your emails to us arrive in</li>
               <li>
-                Anthropic, which turns a description into a diagram, only when you ask for one
+                Anthropic, whose AI draws diagrams and mind maps and explains load tests, only when
+                you ask it to
               </li>
               <li>
                 PostHog, which stores usage analytics in the European Union, only if you allow it
@@ -242,8 +283,8 @@ const SECTIONS: LegalSection[] = [
           Our servers and database are in Singapore, and some providers, such as Cloudflare, Vercel
           and Resend, work through networks around the world. So when you use CanvasFlow, your data
           is stored and handled outside India. Usage analytics, if you allow it, is stored by
-          PostHog in the European Union, and descriptions you ask us to turn into diagrams are
-          handled by Anthropic, a company in the United States.
+          PostHog in the European Union, and what you send to AI features is handled by Anthropic, a
+          company in the United States.
         </p>
         <p>
           Indian law allows this, and lets the government restrict transfers to particular
@@ -266,6 +307,25 @@ const SECTIONS: LegalSection[] = [
             <strong>Boards you delete:</strong> moved to the Recycle bin, where you can restore them
             for 30 days or delete them for good straight away. After 30 days, we delete them for
             good, with their pictures.
+          </li>
+          <li>
+            <strong>Your library and slide templates:</strong> until you delete them or close your
+            account.
+          </li>
+          <li>
+            <strong>What you send to AI features:</strong> not kept on our servers. Anthropic may
+            keep it for a limited time under its own terms.
+          </li>
+          <li>
+            <strong>Board activity:</strong> about six weeks.
+          </li>
+          <li>
+            <strong>Notification records:</strong> until you close your account.
+          </li>
+          <li>
+            <strong>Workspace invitations:</strong> kept as a record of who invited whom, until the
+            workspace is deleted. When you close your account, invitations sent to your address are
+            deleted.
           </li>
           <li>
             <strong>Guest names:</strong> kept with the board the guest joined. They aren’t deleted
@@ -327,8 +387,9 @@ const SECTIONS: LegalSection[] = [
         </ul>
         <p>
           The editor also keeps copies of the boards you open in your browser, so they keep working
-          offline and catch up when you reconnect, along with your editor settings. Clearing your
-          browser’s data for CanvasFlow removes them.
+          offline and catch up when you reconnect, along with your editor settings and your past AI
+          requests with the diagrams they made. Clearing your browser’s data for CanvasFlow removes
+          them.
         </p>
         <p>
           You can also draw at app.canvasflowapp.com without an account. That board, and any

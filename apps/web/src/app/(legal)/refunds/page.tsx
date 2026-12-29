@@ -1,6 +1,6 @@
 import { PLAN_NAMES, PLAN_PRICES, formatPlanPrice } from '@canvasflow/types';
 import { LegalDocument, type LegalSection } from '@/components/legal/legal-document';
-import { CONTACT, OPERATOR } from '@/lib/legal';
+import { COMPLAINTS, CONTACT, OPERATOR } from '@/lib/legal';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata('/refunds', {
@@ -9,7 +9,7 @@ export const metadata = pageMetadata('/refunds', {
 });
 
 /** Move this whenever the text below changes: the page tells readers it did. */
-const LAST_UPDATED = '2026-10-28';
+const LAST_UPDATED = '2026-12-29';
 
 const supportEmail = <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>;
 const legalEmail = <a href={`mailto:${CONTACT.legal}`}>{CONTACT.legal}</a>;
@@ -189,7 +189,8 @@ const SECTIONS: LegalSection[] = [
         </p>
         <p>
           Complaints go to our Grievance Officer, {OPERATOR.name}, at {legalEmail}. We’ll
-          acknowledge your complaint within 24 hours and resolve it within 15 days.
+          acknowledge your complaint within {COMPLAINTS.acknowledgeHours} hours and resolve it
+          within {COMPLAINTS.resolveDays} days.
         </p>
       </>
     ),
