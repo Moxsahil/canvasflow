@@ -1,5 +1,6 @@
 import { pgTable, text, timestamp, uuid, pgEnum, bigint, index } from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
+import { bytea } from './bytea.js';
 import { users } from './users.js';
 import { workspaces } from './workspaces.js';
 
@@ -77,6 +78,14 @@ export const boards = pgTable(
   }),
 );
 
+/**
+ * Earlier drawings of a board, for its version history.
+ *
+ * Written by the sync-server beside each save (see access/board-versions). The
+ * newest row follows the board until it is ten minutes old or the drawing
+ * rests, then stays as it was. `createdAt` is when it was started, and
+ * `updatedAt` the save it holds.
+ */
 export const boardVersions = pgTable(
   'board_versions',
   {
@@ -84,16 +93,26 @@ export const boardVersions = pgTable(
     boardId: uuid('board_id')
       .notNull()
       .references(() => boards.id, { onDelete: 'cascade' }),
+    /** Whose save this version holds. */
     authorId: uuid('author_id')
       .notNull()
       .references(() => users.id),
+    /** A name somebody gave it; null for one saved by itself. */
     label: text('label'),
-    snapshotUrl: text('snapshot_url').notNull(),
+    /** The drawing as gzipped JSON: its shapes, never its comments. */
+    drawing: bytea('drawing').notNull(),
+    /** SHA-256 of the drawing, so a save that changed nothing drawn adds no version. */
+    contentHash: text('content_hash').notNull(),
+    /** Length of `drawing`, compressed. */
     sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
   (table) => ({
-    boardIdx: index('board_versions_board_id_idx').on(table.boardId),
+    boardCreatedIdx: index('board_versions_board_id_created_at_idx').on(
+      table.boardId,
+      table.createdAt,
+    ),
   }),
 );
 
