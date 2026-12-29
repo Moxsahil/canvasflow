@@ -1,63 +1,113 @@
+<div align="center">
+
+<a href="https://canvasflowapp.com"><img src="apps/web/public/brand/logo-512.png" width="88" alt="CanvasFlow logo" /></a>
+
 # CanvasFlow
+
+**A real-time collaborative whiteboard with AI diagrams, load testing and presentations.**
+
+Sketch on an infinite canvas, turn a description into a diagram, and edit the same board with other people live.
+
+[**Open the editor**](https://app.canvasflowapp.com) · [Website](https://canvasflowapp.com) · [All features](https://canvasflowapp.com/features) · [How it works](https://canvasflowapp.com/how-it-works)
 
 [![CI](https://github.com/Moxsahil/canvasflow/actions/workflows/ci.yml/badge.svg)](https://github.com/Moxsahil/canvasflow/actions/workflows/ci.yml)
 
-A collaborative whiteboard. Sketch diagrams, mind maps and notes on an infinite
-canvas, turn a description into a diagram with AI, and edit the same board with
-other people in real time, with live cursors and comments.
+<img src="https://img.shields.io/badge/TypeScript-3178C6?style=flat-square&logo=typescript&logoColor=white" alt="TypeScript" />
+<img src="https://img.shields.io/badge/Next.js_15-000000?style=flat-square&logo=nextdotjs&logoColor=white" alt="Next.js 15" />
+<img src="https://img.shields.io/badge/React_18-20232A?style=flat-square&logo=react&logoColor=61DAFB" alt="React 18" />
+<img src="https://img.shields.io/badge/NestJS_10-E0234E?style=flat-square&logo=nestjs&logoColor=white" alt="NestJS 10" />
+<img src="https://img.shields.io/badge/PostgreSQL-4169E1?style=flat-square&logo=postgresql&logoColor=white" alt="PostgreSQL" />
+<img src="https://img.shields.io/badge/Yjs_CRDTs-6E56CF?style=flat-square" alt="Yjs CRDTs" />
 
-Live at [canvasflowapp.com](https://canvasflowapp.com). The editor is at
-[app.canvasflowapp.com](https://app.canvasflowapp.com), and works without an
-account.
+<br />
+
+<a href="https://app.canvasflowapp.com"><img src="apps/web/public/assets/features/live-collaboration/overview-1600.webp" width="100%" alt="A CanvasFlow board with a flowchart, sticky notes and the named cursors of two other people" /></a>
+
+<sub>No account needed: open the editor and draw. The board stays in your browser until you sign up.</sub>
+
+</div>
+
+## Contents
+
+[Highlights](#highlights) · [Performance](#performance) · [Features](#features) · [Architecture](#architecture) · [Getting started](#getting-started) · [Development](#development) · [Deployment](#deployment) · [Security](#security) · [Documentation](#documentation)
+
+## Highlights
+
+<table>
+<tr>
+<td width="50%" valign="top">
+<a href="https://canvasflowapp.com/features/live-collaboration"><img src="apps/web/public/assets/features/live-collaboration/overview-960.webp" alt="A board edited by several people, with named cursors" /></a>
+<h4>Edit together, live</h4>
+<p>Everyone’s cursor and edits on one board, merged without conflicts. Keeps working offline and catches up after.</p>
+</td>
+<td width="50%" valign="top">
+<a href="https://canvasflowapp.com/features/ai-diagrams"><img src="apps/web/public/assets/features/ai-diagrams/overview-960.webp" alt="The CanvasFlow AI panel with a generated system diagram" /></a>
+<h4>Diagrams from a description</h4>
+<p>Describe a system or process, get an editable diagram, then ask for changes and compare versions.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://canvasflowapp.com/features/load-test"><img src="apps/web/public/assets/features/load-test/overview-960.webp" alt="A system diagram under a simulated traffic spike" /></a>
+<h4>Load-test a design</h4>
+<p>Press play on a system diagram to simulate traffic, send a spike, break an arrow and find the bottleneck.</p>
+</td>
+<td width="50%" valign="top">
+<a href="https://canvasflowapp.com/features/presentations"><img src="apps/web/public/assets/features/presentations/overview-960.webp" alt="Frames on a board shown as slides in the Slides panel" /></a>
+<h4>Present from the board</h4>
+<p>Frames become slides, with step-by-step entrances, speaker notes, templates and a phone remote.</p>
+</td>
+</tr>
+<tr>
+<td width="50%" valign="top">
+<a href="https://canvasflowapp.com/features/mind-maps"><img src="apps/web/public/assets/features/mind-maps/overview-960.webp" alt="A mind map with coloured branches" /></a>
+<h4>Mind maps that lay themselves out</h4>
+<p>Grow a map from the keyboard, paste in a list, or expand a branch with AI.</p>
+</td>
+<td width="50%" valign="top">
+<a href="https://canvasflowapp.com/features/comments"><img src="apps/web/public/assets/features/comments/overview-960.webp" alt="A comment thread pinned to a shape" /></a>
+<h4>Comments in context</h4>
+<p>Threads pinned to the board, with replies, reactions and @mentions.</p>
+</td>
+</tr>
+</table>
+
+## Performance
+
+| Measured locally             | Result                                               |
+| ---------------------------- | ---------------------------------------------------- |
+| Users connected to one board | **200** in a load test, with zero lost updates       |
+| Opening a long-lived board   | **7.6 s → 148 ms** after compacting its sync history |
+| Pan and zoom, 2,000 shapes   | **59 FPS**                                           |
+
+The benchmarks live in [`scripts/metrics`](scripts/metrics), and a [local scaling lab](#development) runs the sync server as several instances behind a load balancer.
+
+### How it stays fast
+
+- **Three stacked canvases.** Finished shapes, the shape being drawn, and selection each have their own layer, so moving the pointer never repaints the whole board.
+- **A framework-free engine.** Rendering, geometry, hit-testing and arrow routing live in [`packages/canvas-engine`](packages/canvas-engine), with no React and an R-tree spatial index.
+- **Conflict-free documents.** Boards are Yjs CRDTs synced through Hocuspocus and cached in the browser, so offline edits merge on reconnect.
 
 ## Features
 
-- **Canvas**: rectangles, diamonds, ellipses, arrows, lines, freehand drawing,
-  text, images, frames and sticky notes, drawn in a hand-sketched style. Text
-  goes inside shapes, with a font picker and text colour. Arrows attach
-  anywhere on a shape's outline, straight or as elbow connectors with routed,
-  rounded bends and draggable segments. A bucket fill tool fills closed areas.
-- **Shapes**: rotate, resize from any edge, flip, snap, reorder, lock, hide and
-  add links to shapes, then copy a link that opens the board framed on them.
-  Undo, an eraser and a laser pointer for presenting.
-- **Mind maps**: grown from the keyboard and laid out automatically, with
-  lists pasted in and copied out.
-- **AI**: describe a diagram and get laid-out shapes, from a CanvasFlow AI panel
-  that keeps chats and versions. It can also start a mind map or expand a topic.
-  Use is counted against the plan.
-- **Embeds**: videos, designs and documents play on the board, other pages
-  become link cards, and a board can be embedded on another website.
-- **Library**: save shapes to a personal library, place them on any board,
-  browse packs in a catalogue, and import or export them.
-- **Real-time collaboration**: boards sync through Yjs, so edits from everyone
-  merge without conflicts, with live cursors and presence. Boards keep working
-  offline and catch up when the connection returns.
-- **Comments**: threads pinned to the board, with replies, emoji reactions and
-  @mentions by username.
-- **Sharing and workspaces**: workspaces with email invites, member roles and
-  ownership hand-over; board members with owner, editor and viewer roles; a
-  live share session with links; and guests who join by link without an
-  account. Boards can be pinned, archived and renamed in place.
-- **Without an account**: draw at the editor's own address. The board stays in
-  the browser until you sign up.
-- **Export**: PNG or SVG, copy as PNG, SVG, text, Mermaid or JSON, save or
-  open `.canvasflow` board files, and download every board you own as a zip.
-- **Editor**: a command palette, search across the board, a context menu, a
-  docked or floating style panel, canvas stats, focus and view-only modes,
-  light and dark themes with an accent colour, and ten languages.
-- **Phones, tablets and pens**: a phone layout with bottom sheets; a pen mode
-  that ignores a resting hand, fingers to pan and pinch-zoom, two- and
-  three-finger taps to undo and redo, and hold to open the menu.
-- **Notifications**: emails for mentions, people joining and access changes,
-  and a weekly digest of what others changed on your boards.
-- **Plans**: Free, Pro and Team, billed through Polar.
-- **Accounts and privacy**: email and password, Google or GitHub, usernames,
-  email verification, password recovery by email link, and sessions that can be
-  ended everywhere at once. Data & Privacy shows storage used, exports
-  everything, and holds the opt-in usage analytics switch. Deleting an account
-  has a 7-day grace period.
+| Area                  | What you get                                                                                                                                                                          |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Canvas**            | Hand-drawn shapes, freehand ink, text, images, frames and sticky notes; arrows that stay attached, with routed elbow connectors; bucket fill, snapping, locking and grouping by frame |
+| **AI**                | Diagrams from a description, with chats and versions; mind maps started or expanded from a topic; load-test results explained                                                         |
+| **Load test**         | Simulated traffic through a system diagram, with spikes, failures, saved scenarios and weak-spot checks                                                                               |
+| **Presentations**     | Frames as slides, ready-made and personal templates, animations, speaker notes, presenter view, follow-along links, phone remote, PDF and PowerPoint download                         |
+| **Collaboration**     | Live cursors, presence, follow mode, pinned comment threads, emoji reactions and @mentions                                                                                            |
+| **Sharing**           | Workspaces with roles and email invites; owner, editor and viewer access per board; guests who join by link without an account                                                        |
+| **Library**           | Personal shape library, a catalogue of packs, import and export                                                                                                                       |
+| **Embeds and export** | Videos, designs and documents on the board; boards embedded on other sites; PNG, SVG, text, Mermaid, JSON and `.canvasflow` files                                                     |
+| **Tablet and phone**  | Pen mode with palm rejection, sketch to shape, touch gestures and a phone layout                                                                                                      |
+| **Editor**            | Command palette, board search, focus and view-only modes, light and dark themes, ten languages                                                                                        |
+| **Account**           | Email, Google or GitHub sign-in; email notifications and a weekly digest; full data export; a 30-day Recycle bin; account deletion with a 7-day grace period                          |
+| **Plans**             | Free, Pro and Team, billed through Polar                                                                                                                                              |
 
-## How it fits together
+## Architecture
+
+A TypeScript monorepo: two front ends, an API gateway and a real-time sync server.
 
 ```mermaid
 flowchart LR
@@ -76,6 +126,9 @@ flowchart LR
     GW --> PO["Polar<br/>billing"]
 ```
 
+<details>
+<summary><b>What each package does</b></summary>
+
 | Part                     | What it does                                                                                                                                  |
 | ------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/web`               | Website, pricing and upgrade pages, legal pages, sign-in and sign-up, password recovery, invites, and the remaining workspace and board APIs. |
@@ -90,9 +143,17 @@ flowchart LR
 | `apps/e2e`               | Playwright end-to-end tests.                                                                                                                  |
 | `infra/scaling`          | A local lab for running the sync server as several instances behind a load balancer.                                                          |
 
-**Stack:** TypeScript throughout · Next.js 15 · React 18 · Vite · NestJS 10 ·
-Hocuspocus and Yjs · Drizzle ORM · PostgreSQL · Tailwind CSS 4 · Turborepo and
-pnpm workspaces · Vitest and Playwright.
+</details>
+
+### Tech stack
+
+| Layer         | Tools                                                                  |
+| ------------- | ---------------------------------------------------------------------- |
+| **Front end** | Next.js 15, React 18, Vite, Tailwind CSS 4, Canvas 2D, Rough.js        |
+| **Back end**  | NestJS 10, Hocuspocus, Yjs, Redis (optional, for several instances)    |
+| **Data**      | PostgreSQL, Drizzle ORM, Cloudflare R2                                 |
+| **Services**  | Anthropic (AI), Polar (billing), Resend (email)                        |
+| **Tooling**   | Turborepo, pnpm workspaces, Vitest, Playwright, GitHub Actions, CodeQL |
 
 ## Getting started
 
@@ -161,7 +222,10 @@ pnpm format          # Prettier; CI runs `pnpm format:check`
 
 Run one package with a filter, for example `pnpm --filter @canvasflow/api-gateway dev`.
 
-### Database
+Every pull request runs formatting, type checks, linting, unit tests, a build and the Playwright suite against a local stack.
+
+<details>
+<summary><b>Database commands</b></summary>
 
 ```bash
 pnpm --filter @canvasflow/db db:generate   # a migration from schema changes
@@ -169,15 +233,22 @@ pnpm --filter @canvasflow/db db:migrate    # apply migrations
 pnpm --filter @canvasflow/db db:studio     # browse the data
 ```
 
-Scheduled jobs in `.github/workflows`:
+</details>
 
-- `prune-verification-tokens.yml` removes expired and spent rows (verification
-  links, reset links, sign-in failures) every night.
-- `purge-deleted-accounts.yml` erases accounts whose 7-day grace period is over,
-  every night.
+<details>
+<summary><b>Scheduled jobs</b></summary>
+
+They live in `.github/workflows`:
+
+- `prune-verification-tokens.yml` removes expired and spent rows (verification links, reset links, sign-in failures) every night.
+- `purge-deleted-accounts.yml` erases accounts whose 7-day grace period is over, every night.
+- `purge-deleted-boards.yml` erases boards whose 30 days in the Recycle bin are over.
 - `weekly-digest.yml` sends the weekly digest email on Mondays.
 
-### End-to-end checks
+</details>
+
+<details>
+<summary><b>End-to-end checks</b></summary>
 
 These run against the local servers and the database in your `.env`, and clean
 up after themselves.
@@ -196,7 +267,10 @@ E2E_EMAIL=you@example.com E2E_PASSWORD=your-password pnpm --filter @canvasflow/e
 pnpm --filter @canvasflow/e2e test:e2e --project=recovery
 ```
 
-### Scaling lab
+</details>
+
+<details>
+<summary><b>Scaling lab</b></summary>
 
 `infra/scaling/docker-compose.yml` runs the sync server the way a second
 replica would: Postgres, Redis, two sync-server instances built from
@@ -240,6 +314,8 @@ The load clients run inside the compose network (the `loadgen` service
 reuses the sync-server image), so the traffic never crosses Docker's port
 forwarding. Results are written to `scripts/metrics/scaling/results/`.
 
+</details>
+
 ## Deployment
 
 | Part                     | Hosted on                                          |
@@ -267,9 +343,6 @@ configurations are `fly.api-gateway.toml` and `fly.sync-server.toml`.
 - Sign-in and password recovery never reveal whether an address has an account.
 - Session, verification and reset tokens are stored only as SHA-256 digests.
 
-More in [docs/auth-architecture.md](docs/auth-architecture.md) and
-[docs/edge-protection.md](docs/edge-protection.md).
-
 ## Documentation
 
 - [docs/auth-architecture.md](docs/auth-architecture.md): how sign-in,
@@ -281,6 +354,10 @@ More in [docs/auth-architecture.md](docs/auth-architecture.md) and
 - [docs/account-deletion.md](docs/account-deletion.md): how deleting an account
   works, and how support restores one inside its 7 days
 
+## Author
+
+Built by **Sahil Barak**: [Portfolio](https://sahilbarak.com) · [LinkedIn](https://www.linkedin.com/in/sahil-barak/) · [GitHub](https://github.com/Moxsahil) · [X](https://x.com/Mox_sahil01)
+
 ## License
 
-UNLICENSED. Proprietary; all rights reserved.
+Proprietary. All rights reserved.
