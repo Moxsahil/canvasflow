@@ -2078,5 +2078,20 @@
   "welcome.board.saves": "Todo lo que dibujas se guarda al momento.",
   "welcome.board.share": "Comparte el tablero para dibujar juntos en directo.",
   "hints.canvasPanning": "{{scroll}} o {{spaceDrag}} para moverte por el tablero, o usa la herramienta mano",
-  "hints.arrowBranch": "Empieza sobre una flecha para ramificarla"
+  "hints.arrowBranch": "Empieza sobre una flecha para ramificarla",
+  "menu.versionHistory": "Historial de versiones",
+  "history.close": "Cerrar el historial de versiones",
+  "history.current": "Versión actual",
+  "history.live": "Lo que todos ven ahora",
+  "history.back": "Volver a la pizarra",
+  "history.viewing": "La pizarra como estaba: {{when}}",
+  "history.blank": "No había nada en la pizarra",
+  "history.older": "Mostrar versiones anteriores",
+  "history.unavailable": "Ahora no se puede cargar el historial de versiones. Tu pizarra está a salvo.",
+  "history.gone": "Esta versión ya no se conserva.",
+  "history.empty.title": "Aún no hay versiones anteriores",
+  "history.empty.body": "Se guardan solas a medida que cambia la pizarra.",
+  "history.keepsDays": "{{plan}} conserva los últimos {{days}} días.",
+  "history.keepsAll": "{{plan}} conserva las versiones para siempre.",
+  "history.thinned": "Después de una semana, solo queda la última versión de cada día."
 }

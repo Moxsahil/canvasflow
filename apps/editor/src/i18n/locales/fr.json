@@ -2078,5 +2078,20 @@
   "welcome.board.saves": "Tout ce que vous dessinez est enregistré au fur et à mesure.",
   "welcome.board.share": "Partagez le tableau pour dessiner ensemble en direct.",
   "hints.canvasPanning": "{{scroll}} ou {{spaceDrag}} pour vous déplacer sur le tableau, ou utilisez l’outil main",
-  "hints.arrowBranch": "Commencez sur une flèche pour la ramifier"
+  "hints.arrowBranch": "Commencez sur une flèche pour la ramifier",
+  "menu.versionHistory": "Historique des versions",
+  "history.close": "Fermer l’historique des versions",
+  "history.current": "Version actuelle",
+  "history.live": "Ce que tout le monde voit maintenant",
+  "history.back": "Retour au tableau",
+  "history.viewing": "Le tableau tel qu’il était : {{when}}",
+  "history.blank": "Il n’y avait rien sur le tableau",
+  "history.older": "Afficher les versions plus anciennes",
+  "history.unavailable": "L’historique des versions ne peut pas être chargé pour le moment. Votre tableau est en sécurité.",
+  "history.gone": "Cette version n’est plus conservée.",
+  "history.empty.title": "Pas encore de versions antérieures",
+  "history.empty.body": "Elles s’enregistrent d’elles-mêmes à mesure que le tableau change.",
+  "history.keepsDays": "{{plan}} conserve les {{days}} derniers jours.",
+  "history.keepsAll": "{{plan}} conserve les versions sans limite de durée.",
+  "history.thinned": "Après une semaine, seule la dernière version de chaque jour est gardée."
 }

@@ -74,6 +74,7 @@ type MenuBackedCommandId = Extract<
   | 'renameBoard'
   | 'liveCollaboration'
   | 'copyLink'
+  | 'versionHistory'
   | 'resetCanvas'
   | 'findOnCanvas'
   | 'help'
@@ -189,6 +190,8 @@ export interface CommandContext {
    * browser, which has no settings to open and nobody to sign out.
    */
   hasAccount: boolean;
+  /** May look at the board's earlier versions: its owner or an editor, with an account. */
+  canSeeHistory: boolean;
   /** One text and one shape with no words of its own, and nothing else, are selected. */
   canBindText: boolean;
   /** Something selected that can be changed has words written inside it. */
@@ -701,6 +704,12 @@ export const COMMANDS: readonly CommandMeta[] = [
   ),
   fromMenu('liveCollaboration', 'Board', ['share', 'invite', 'multiplayer', 'collaborate']),
   fromMenu('copyLink', 'Board', ['url', 'share', 'clipboard'], (context) => context.canShareLinks),
+  fromMenu(
+    'versionHistory',
+    'Board',
+    ['earlier', 'previous', 'old versions', 'past', 'restore', 'timeline'],
+    (context) => context.canSeeHistory,
+  ),
   // Last in its category, as it is in the sidebar: it is the one entry here
   // that discards work.
   //

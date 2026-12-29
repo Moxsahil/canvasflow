@@ -24,7 +24,7 @@ export default defineConfig({
       // Password recovery, account security, the legal pages and account
       // deletion run in their own projects, below.
       testIgnore:
-        /(password-reset|account-security|legal|account-deletion(-request|-ui)?|account-purge|account-restore|username|workspace-invites|workspace-members|shared-boards|notification-settings|mention-emails|join-and-access-emails|weekly-digest|pen-mode|local-board|slides-panel|slides-together|flow-mode|flow-explain|arrow-branch|recycle-bin|slide-templates)\.spec\.ts/,
+        /(password-reset|account-security|legal|account-deletion(-request|-ui)?|account-purge|account-restore|username|workspace-invites|workspace-members|shared-boards|notification-settings|mention-emails|join-and-access-emails|weekly-digest|pen-mode|local-board|slides-panel|slides-together|flow-mode|flow-explain|arrow-branch|recycle-bin|slide-templates|version-history)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         // Every test in this project starts already signed in, from the file
@@ -174,6 +174,13 @@ export default defineConfig({
     {
       name: 'slide-templates',
       testMatch: /slide-templates\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    // Version history, with a throwaway account for the same reason. Run on
+    // its own with `--project=history`.
+    {
+      name: 'history',
+      testMatch: /version-history\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     // Deleting an account: the data layer, the daily purge and support's

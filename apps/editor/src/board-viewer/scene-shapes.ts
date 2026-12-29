@@ -9,8 +9,8 @@ import {
 } from '@canvasflow/canvas-engine';
 
 /**
- * An embedded board's shapes, read back from the plain copies the gateway
- * sends.
+ * A board's shapes, read back from the plain copies the gateway sends: an
+ * embedded board's, or an earlier version's.
  *
  * They go through a document of their own, the way the editor reads every
  * shape it is sent, so a value the editor would refuse or repair is refused

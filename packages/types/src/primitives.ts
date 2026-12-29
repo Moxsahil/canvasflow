@@ -14,7 +14,6 @@ export type ShapeId = Brand<string, 'ShapeId'>;
 export type CommentId = Brand<string, 'CommentId'>;
 export type MembershipId = Brand<string, 'MembershipId'>;
 export type AuditEventId = Brand<string, 'AuditEventId'>;
-export type BoardVersionId = Brand<string, 'BoardVersionId'>;
 
 /** ISO 8601 timestamp string */
 export type ISODateString = Brand<string, 'ISODateString'>;

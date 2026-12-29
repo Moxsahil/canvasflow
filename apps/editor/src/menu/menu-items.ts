@@ -3,6 +3,7 @@ import {
   Command,
   ExternalLink,
   FolderOpen,
+  History,
   ImageDown,
   Keyboard,
   LayoutGrid,
@@ -28,6 +29,7 @@ export type MenuItemId =
   | 'exportImage'
   | 'liveCollaboration'
   | 'copyLink'
+  | 'versionHistory'
   | 'resetCanvas'
   | 'commandPalette'
   | 'findOnCanvas'
@@ -74,6 +76,7 @@ export const MENU_ITEMS: Readonly<Record<MenuItemId, MenuItemMeta>> = {
   },
   liveCollaboration: { id: 'liveCollaboration', labelKey: 'menu.liveCollaboration', icon: Users },
   copyLink: { id: 'copyLink', labelKey: 'menu.copyLink', icon: Link2 },
+  versionHistory: { id: 'versionHistory', labelKey: 'menu.versionHistory', icon: History },
   resetCanvas: { id: 'resetCanvas', labelKey: 'menu.resetCanvas', icon: Trash2, destructive: true },
   commandPalette: {
     id: 'commandPalette',
@@ -108,7 +111,7 @@ export const MENU_ITEMS: Readonly<Record<MenuItemId, MenuItemMeta>> = {
 
 /** Every action on the open board, in the groups the phone's drawer lists them in. */
 export const BOARD_MENU_GROUPS: readonly (readonly MenuItemId[])[] = [
-  ['renameBoard', 'open', 'saveTo', 'exportImage'],
+  ['renameBoard', 'open', 'saveTo', 'exportImage', 'versionHistory'],
   ['liveCollaboration', 'copyLink'],
   ['commandPalette', 'findOnCanvas', 'help'],
   ['resetCanvas'],
@@ -127,7 +130,7 @@ export const SIDEBAR_BOARD_ACTIONS: readonly MenuItemId[] = [
 
 /** The rest of them, behind the More row under those, with Reset last and apart. */
 export const SIDEBAR_MORE_GROUPS: readonly (readonly MenuItemId[])[] = [
-  ['renameBoard', 'open', 'saveTo'],
+  ['renameBoard', 'open', 'saveTo', 'versionHistory'],
   ['findOnCanvas', 'help'],
   ['resetCanvas'],
 ];

@@ -1,0 +1,176 @@
+import { useEffect } from 'react';
+import { ArrowLeft, History } from 'lucide-react';
+import type { BoardVersion } from '@canvasflow/types';
+import type { Shape } from '@canvasflow/canvas-engine';
+import { Button } from '@/components/ui/button';
+import { Component as Loader } from '@/components/ui/loader-1';
+import { cn } from '@/lib/utils';
+import { BoardViewer, VIEWER_BAR, VIEWER_ICON_BUTTON } from '../board-viewer/BoardViewer';
+import { useScenePictures } from '../board-viewer/useScenePictures';
+import { useBoardFonts } from '../fonts/useBoardFonts';
+import { useT } from '../i18n';
+import type { ResolvedTheme } from '../theme/theme';
+import { isTypingTarget } from '../tools/shortcuts';
+import { useVersionPictureCaches, useVersionScene } from './useBoardVersions';
+import { versionMoment } from './version-list';
+import './version-history.css';
+
+/** Room the bar takes along the top, which the drawing is fitted under. */
+const BAR_ROOM = 48;
+
+/** With Ctrl or ⌘: select all, save, open and duplicate. */
+const KEPT_FROM_BROWSER: ReadonlySet<string> = new Set(['a', 's', 'o', 'd']);
+
+/**
+ * An earlier version laid over the live board, to look at and not change. The
+ * board goes on underneath, untouched, and is there again on Back to board.
+ */
+export function VersionPreview({
+  boardId,
+  version,
+  token,
+  theme,
+  background,
+  insetRight,
+  onBack,
+  onShowList,
+}: {
+  boardId: string;
+  version: BoardVersion;
+  token: string | null;
+  theme: ResolvedTheme;
+  background: string;
+  /** What the list covers on the right. */
+  insetRight: number;
+  onBack: () => void;
+  /** Back to the list, where the preview has the screen to itself. */
+  onShowList?: () => void;
+}) {
+  const t = useT();
+  const { scene, retry } = useVersionScene(boardId, version);
+  // Kept from one version to the next, which mostly show the same pictures.
+  const caches = useVersionPictureCaches(boardId, token);
+  const when = versionMoment(version.savedAt);
+
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      // A menu or a window that took the key for itself has the first say.
+      if (event.defaultPrevented || isTypingTarget(event.target)) return;
+      if (event.key === 'Escape') onBack();
+      // The editor's own shortcuts are off, and the browser's are not what was
+      // meant: selecting the page's words, or saving it as a file.
+      if ((event.ctrlKey || event.metaKey) && KEPT_FROM_BROWSER.has(event.key.toLowerCase())) {
+        event.preventDefault();
+      }
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [onBack]);
+
+  return (
+    <section
+      aria-label={t('history.viewing', { when })}
+      className="cf-version-preview"
+      style={{ background }}
+      data-testid="version-preview"
+      data-version-id={version.id}
+    >
+      {scene.status === 'ready' ? (
+        <VersionBoard
+          key={version.id}
+          shapes={scene.shapes}
+          caches={caches}
+          theme={theme}
+          label={t('history.viewing', { when })}
+          insetRight={insetRight}
+        />
+      ) : (
+        <div
+          className="absolute inset-0 flex flex-col items-center justify-center gap-2 px-6 text-center"
+          style={{ right: insetRight }}
+        >
+          {scene.status === 'loading' ? (
+            <div role="status" aria-label={t('common.loading')} className="text-[#9f9fa9]">
+              <Loader className="size-20" />
+            </div>
+          ) : (
+            <>
+              <p role="alert" className="text-sm font-medium text-sidebar-foreground">
+                {scene.error}
+              </p>
+              <Button variant="outline" size="sm" onClick={retry}>
+                {t('common.tryAgain')}
+              </Button>
+            </>
+          )}
+        </div>
+      )}
+
+      <div className="cf-version-bar" style={{ right: insetRight }}>
+        {/* One width whatever it says, so going from version to version does not
+            resize it or move Back to board from under the pointer. */}
+        <div className={cn(VIEWER_BAR, 'pointer-events-auto static w-[23rem] max-w-full text-xs')}>
+          <Button
+            variant="ghost"
+            className="h-(--default-button-size) shrink-0 gap-1.5 px-2 text-xs font-medium text-sidebar-foreground"
+            onClick={onBack}
+            data-testid="version-back"
+          >
+            <ArrowLeft aria-hidden="true" />
+            {t('history.back')}
+          </Button>
+          <span aria-hidden="true" className="h-4 w-px shrink-0 bg-(--dock-separator-color)" />
+          <p role="status" className="min-w-0 flex-1 truncate px-2 text-center tabular-nums">
+            <span className="font-medium">{version.label ?? when}</span>
+            <span className="text-muted-foreground"> · {version.author.name}</span>
+          </p>
+          {onShowList && (
+            <Button
+              variant="ghost"
+              size="icon"
+              className={cn(VIEWER_ICON_BUTTON, 'shrink-0')}
+              onClick={onShowList}
+              aria-label={t('menu.versionHistory')}
+              title={t('menu.versionHistory')}
+              data-testid="version-show-list"
+            >
+              <History />
+            </Button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function VersionBoard({
+  shapes,
+  caches,
+  theme,
+  label,
+  insetRight,
+}: {
+  shapes: Shape[];
+  caches: ReturnType<typeof useVersionPictureCaches>;
+  theme: ResolvedTheme;
+  label: string;
+  insetRight: number;
+}) {
+  const t = useT();
+  const { pictures, revision } = useScenePictures(shapes, caches.images, caches.previews);
+  const fontRevision = useBoardFonts(shapes);
+  return (
+    <BoardViewer
+      shapes={shapes}
+      images={pictures}
+      imageRevision={revision}
+      fontRevision={fontRevision}
+      theme={theme}
+      label={label}
+      emptyLabel={t('history.blank')}
+      insetRight={insetRight}
+      insetTop={BAR_ROOM}
+      keys
+    />
+  );
+}

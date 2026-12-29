@@ -2078,5 +2078,20 @@
   "welcome.board.saves": "Alles, was du zeichnest, wird sofort gespeichert.",
   "welcome.board.share": "Teile das Board, um gemeinsam live zu zeichnen.",
   "hints.canvasPanning": "{{scroll}} oder {{spaceDrag}}, um dich auf dem Board zu bewegen, oder nutze das Hand-Werkzeug",
-  "hints.arrowBranch": "Beginne auf einem Pfeil, um ihn zu verzweigen"
+  "hints.arrowBranch": "Beginne auf einem Pfeil, um ihn zu verzweigen",
+  "menu.versionHistory": "Versionsverlauf",
+  "history.close": "Versionsverlauf schließen",
+  "history.current": "Aktuelle Version",
+  "history.live": "Das sehen gerade alle",
+  "history.back": "Zurück zum Board",
+  "history.viewing": "Das Board, wie es war: {{when}}",
+  "history.blank": "Auf dem Board war nichts",
+  "history.older": "Ältere Versionen anzeigen",
+  "history.unavailable": "Der Versionsverlauf kann gerade nicht geladen werden. Dein Board ist sicher.",
+  "history.gone": "Diese Version wird nicht mehr aufbewahrt.",
+  "history.empty.title": "Noch keine früheren Versionen",
+  "history.empty.body": "Sie werden automatisch gespeichert, wenn sich das Board ändert.",
+  "history.keepsDays": "{{plan}} bewahrt die letzten {{days}} Tage auf.",
+  "history.keepsAll": "{{plan}} bewahrt Versionen dauerhaft auf.",
+  "history.thinned": "Nach einer Woche bleibt nur die letzte Version jedes Tages."
 }

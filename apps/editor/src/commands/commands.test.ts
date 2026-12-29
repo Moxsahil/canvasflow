@@ -20,6 +20,7 @@ const editing: CommandContext = {
   slideCount: 2,
   canShareLinks: true,
   hasAccount: true,
+  canSeeHistory: true,
   canBindText: true,
   canUnbindText: true,
   canWrapText: true,
@@ -68,6 +69,13 @@ describe('availability', () => {
     const other = available({ ...editing, canShareLinks: false });
     expect(other).not.toContain('copyLink');
     expect(other).not.toContain('copyLinkToSelection');
+  });
+
+  it('offers the board’s history only to those who may see it', () => {
+    expect(available(editing)).toContain('versionHistory');
+    // Looking changes nothing, so an owner in view mode may still look.
+    expect(available({ ...editing, readOnly: true })).toContain('versionHistory');
+    expect(available({ ...editing, canSeeHistory: false })).not.toContain('versionHistory');
   });
 
   it('offers settings and signing out only where there is an account', () => {

@@ -2389,5 +2389,20 @@
   "welcome.board.saves": "Everything you draw is saved as you go.",
   "welcome.board.share": "Share the board to draw together live.",
   "hints.canvasPanning": "{{scroll}} or {{spaceDrag}} to move around the board, or use the hand tool",
-  "hints.arrowBranch": "Start on an arrow to branch it"
+  "hints.arrowBranch": "Start on an arrow to branch it",
+  "menu.versionHistory": "Version history",
+  "history.close": "Close version history",
+  "history.current": "Current version",
+  "history.live": "What everyone sees now",
+  "history.back": "Back to board",
+  "history.viewing": "The board as it was: {{when}}",
+  "history.blank": "Nothing was on the board",
+  "history.older": "Show older versions",
+  "history.unavailable": "Version history can’t be loaded right now. Your board is safe.",
+  "history.gone": "This version is no longer kept.",
+  "history.empty.title": "No earlier versions yet",
+  "history.empty.body": "They are saved by themselves as the board changes.",
+  "history.keepsDays": "{{plan}} keeps the last {{days}} days.",
+  "history.keepsAll": "{{plan}} keeps versions for good.",
+  "history.thinned": "After a week, only the last version of each day stays."
 }

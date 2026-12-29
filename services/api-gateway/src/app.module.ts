@@ -15,6 +15,7 @@ import { AccountDeletionModule } from './modules/account-deletion/account-deleti
 import { LibraryModule } from './modules/library/library.module.js';
 import { SlideTemplatesModule } from './modules/slide-templates/slide-templates.module.js';
 import { BoardExportModule } from './modules/board-export/board-export.module.js';
+import { BoardVersionsModule } from './modules/board-versions/board-versions.module.js';
 import { UsernamesModule } from './modules/usernames/usernames.module.js';
 import { WorkspacesModule } from './modules/workspaces/workspaces.module.js';
 import { NotificationsModule } from './modules/notifications/notifications.module.js';
@@ -56,6 +57,7 @@ import { ThrottlerModule } from '@nestjs/throttler';
     LibraryModule,
     SlideTemplatesModule,
     BoardExportModule,
+    BoardVersionsModule,
     UsersModule,
     UsernamesModule,
     WorkspacesModule,

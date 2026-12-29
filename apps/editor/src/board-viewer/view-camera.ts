@@ -2,7 +2,7 @@ import { fitRectToViewport, type Rect } from '@canvasflow/canvas-engine';
 import { MAX_ZOOM, MIN_ZOOM, type Camera } from '../machine/tool-machine.types';
 
 /**
- * Where the embed page looks. The same camera the editor has — a point on the
+ * Where a read-only board looks. The same camera the editor has — a point on the
  * board at the top-left corner and a zoom — so a point on screen is
  * `(world - camera) * zoom`.
  */

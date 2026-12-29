@@ -1,4 +1,5 @@
-import type { BoardId, WorkspaceId, UserId, BoardVersionId, ISODateString } from './primitives.js';
+import type { WorkspacePlan } from './plans.js';
+import type { BoardId, WorkspaceId, UserId, ISODateString } from './primitives.js';
 
 export type BoardVisibility = 'private' | 'workspace' | 'public-link';
 
@@ -24,12 +25,29 @@ export interface Board {
   deletedAt: ISODateString | null;
 }
 
+/** One version in a board's history, as the list shows it. */
 export interface BoardVersion {
-  id: BoardVersionId;
-  boardId: BoardId;
-  authorId: UserId;
+  id: string;
+  /** A name somebody gave it; null for one saved by itself. */
   label: string | null;
-  createdAt: ISODateString;
-  snapshotUrl: string;
-  sizeBytes: number;
+  /** When the board looked like this, as an ISO date. */
+  savedAt: string;
+  /** Whose change was the last in it. */
+  author: { id: string; name: string };
+}
+
+/** `GET /boards/:id/versions`: newest first. */
+export interface BoardVersionPage {
+  versions: BoardVersion[];
+  /** Ask again with `?before=` this for older ones; null at the end. */
+  nextBefore: string | null;
+  plan: WorkspacePlan;
+  /** How far back the plan lets a board's history go, in days; null for all of it. */
+  historyDays: number | null;
+}
+
+/** `GET /boards/:id/versions/:versionId`: the version and what was drawn. */
+export interface BoardVersionDrawing extends BoardVersion {
+  /** Plain shapes, as the board's document stores them. */
+  shapes: Record<string, unknown>[];
 }

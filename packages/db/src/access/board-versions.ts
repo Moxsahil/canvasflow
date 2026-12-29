@@ -1,12 +1,14 @@
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
-import { gzip } from 'node:zlib';
-import { desc, eq, sql } from 'drizzle-orm';
-import { PLAN_ALLOWANCES, WORKSPACE_PLANS } from '@canvasflow/types';
+import { gunzip, gzip } from 'node:zlib';
+import { and, desc, eq, gte, isNull, lt, or, sql } from 'drizzle-orm';
+import { PLAN_ALLOWANCES, WORKSPACE_PLANS, type BoardVersion } from '@canvasflow/types';
 import type { Database } from '../client.js';
 import { boardVersions } from '../schema/boards.js';
+import { users } from '../schema/users.js';
 
 const compress = promisify(gzip);
+const decompress = promisify(gunzip);
 
 /**
  * A board's version history: what is kept of how it looked before.
@@ -89,6 +91,117 @@ export async function hasBoardVersion(db: Database, boardId: string): Promise<bo
     .where(eq(boardVersions.boardId, boardId))
     .limit(1);
   return rows.length > 0;
+}
+
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+export interface VersionReach {
+  boardId: string;
+  /** The plan's `historyDays`: null for all of it. */
+  historyDays: number | null;
+  now?: Date;
+}
+
+/**
+ * The board's versions that its plan lets it see, by the rule the prune keeps
+ * them by: a version's age counts from when the next one replaced it. What a
+ * smaller plan is still keeping, in the month after a move down, is left out.
+ */
+function reachable(db: Database, { boardId, historyDays, now = new Date() }: VersionReach) {
+  const versions = db
+    .select({
+      id: boardVersions.id,
+      label: boardVersions.label,
+      authorId: boardVersions.authorId,
+      createdAt: boardVersions.createdAt,
+      updatedAt: boardVersions.updatedAt,
+      replacedAt: sql<Date | null>`lead(${boardVersions.createdAt}) over (
+        order by ${boardVersions.createdAt}
+      )`
+        .mapWith(boardVersions.createdAt)
+        .as('replaced_at'),
+    })
+    .from(boardVersions)
+    .where(eq(boardVersions.boardId, boardId))
+    .as('versions');
+  const within =
+    historyDays === null
+      ? undefined
+      : or(
+          isNull(versions.replacedAt),
+          gte(versions.replacedAt, new Date(now.getTime() - historyDays * DAY_MS)),
+        );
+  return { versions, within };
+}
+
+/** How many versions one page of the list holds. */
+export const BOARD_VERSION_PAGE = 200;
+
+/** A page of a board's history, newest first, without the drawings themselves. */
+export async function listBoardVersions(
+  db: Database,
+  input: VersionReach & { before?: Date; limit?: number },
+): Promise<{ versions: BoardVersion[]; nextBefore: Date | null }> {
+  const { before, limit = BOARD_VERSION_PAGE } = input;
+  const { versions, within } = reachable(db, input);
+  // One more than asked for says whether there is another page.
+  const rows = await db
+    .select({
+      id: versions.id,
+      label: versions.label,
+      createdAt: versions.createdAt,
+      updatedAt: versions.updatedAt,
+      authorId: versions.authorId,
+      authorName: users.name,
+    })
+    .from(versions)
+    .innerJoin(users, eq(users.id, versions.authorId))
+    .where(and(within, before ? lt(versions.createdAt, before) : undefined))
+    .orderBy(desc(versions.createdAt))
+    .limit(limit + 1);
+  const page = rows.slice(0, limit);
+  return {
+    versions: page.map((row) => ({
+      id: row.id,
+      label: row.label,
+      savedAt: row.updatedAt.toISOString(),
+      author: { id: row.authorId, name: row.authorName },
+    })),
+    nextBefore: rows.length > limit ? page.at(-1)!.createdAt : null,
+  };
+}
+
+/**
+ * One version with its drawing, or null when the board has no such version
+ * within its plan's reach.
+ */
+export async function readBoardVersion(
+  db: Database,
+  input: VersionReach & { versionId: string },
+): Promise<{ version: BoardVersion; drawing: unknown } | null> {
+  const { versions, within } = reachable(db, input);
+  const [row] = await db
+    .select({
+      label: versions.label,
+      updatedAt: versions.updatedAt,
+      authorId: versions.authorId,
+      authorName: users.name,
+      drawing: boardVersions.drawing,
+    })
+    .from(versions)
+    .innerJoin(boardVersions, eq(boardVersions.id, versions.id))
+    .innerJoin(users, eq(users.id, versions.authorId))
+    .where(and(eq(versions.id, input.versionId), within));
+  if (!row) return null;
+  return {
+    version: {
+      id: input.versionId,
+      label: row.label,
+      savedAt: row.updatedAt.toISOString(),
+      author: { id: row.authorId, name: row.authorName },
+    },
+    drawing: JSON.parse((await decompress(row.drawing)).toString('utf8')) as unknown,
+  };
 }
 
 /**
