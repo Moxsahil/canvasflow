@@ -120,6 +120,45 @@ describe('persistence', () => {
     await waitFor(() => persisted(second, s.boardId).length > 1, { what: 'second save' });
   });
 
+  it('saves a change that only takes something away, and only once', async () => {
+    const s = await seed();
+    const first = await server({ debounce: 100, maxDebounce: 500 });
+    const a = await join(first, s);
+    a.doc.getArray('shapes').push(['keep', 'erase', 'erase too']);
+    await waitFor(() => persisted(first, s.boardId).length > 0, { what: 'first save' });
+
+    a.doc.getArray('shapes').delete(1, 1);
+    await waitFor(() => persisted(first, s.boardId).length > 1, { what: 'save of the erasure' });
+    expect((await storedDoc(s.boardId)).doc.getArray('shapes').toJSON()).toEqual([
+      'keep',
+      'erase too',
+    ]);
+    a.destroy();
+    await first.stop();
+
+    // The same on a board just loaded, where the erasure is the first change.
+    const second = await server({ debounce: 100, maxDebounce: 500 });
+    const b = await join(second, s);
+    b.doc.getArray('shapes').delete(1, 1);
+    await waitFor(() => persisted(second, s.boardId).length > 0, { what: 'save after loading' });
+    expect((await storedDoc(s.boardId)).doc.getArray('shapes').toJSON()).toEqual(['keep']);
+    b.destroy();
+    await waitFor(() => !second.server.hocuspocus.documents.has(s.boardId), {
+      what: 'room unloaded',
+    });
+    expect(persisted(second, s.boardId)).toHaveLength(1);
+
+    // Opened and closed with nothing changed, a board with erasures behind it
+    // is not written again.
+    const c = await join(second, s);
+    expect(c.doc.getArray('shapes').toJSON()).toEqual(['keep']);
+    c.destroy();
+    await waitFor(() => !second.server.hocuspocus.documents.has(s.boardId), {
+      what: 'room unloaded again',
+    });
+    expect(persisted(second, s.boardId)).toHaveLength(1);
+  });
+
   it('a graceful shutdown saves edits still waiting on the production debounce', async () => {
     const s = await seed();
     // Production timings (10 s / 30 s): the edit below is nowhere near due.
