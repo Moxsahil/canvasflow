@@ -1,4 +1,4 @@
-import { existsSync, readdirSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { LEARN_MORE_GROUPS } from './menu-items';
@@ -27,7 +27,23 @@ describe('LEARN_MORE_GROUPS', () => {
     const paths = LEARN_MORE_GROUPS.flat().flatMap((item) => (item.path ? [item.path] : []));
 
     expect(paths.length).toBeGreaterThan(0);
-    expect(paths.filter((path) => !routes.has(path))).toEqual([]);
+    expect(paths.filter((path) => !routes.has(path.split('#')[0]!))).toEqual([]);
+  });
+
+  it('points the usage policy at a section the terms still have', () => {
+    const item = LEARN_MORE_GROUPS.flat().find(({ id }) => id === 'usagePolicy');
+    const [page, section] = item!.path!.split('#');
+    const terms = readFileSync(
+      join(__dirname, '../../../web/src/app/(legal)/terms/page.tsx'),
+      'utf8',
+    );
+
+    expect(page).toBe('/terms');
+    expect(terms).toContain(`id: '${section}'`);
+  });
+
+  it('leaves no row without somewhere to go', () => {
+    expect(LEARN_MORE_GROUPS.flat().filter((item) => !item.path && !item.action)).toEqual([]);
   });
 
   it('never gives a row both a page and an action', () => {

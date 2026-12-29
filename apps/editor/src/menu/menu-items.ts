@@ -34,6 +34,7 @@ export type MenuItemId =
   | 'help'
   | 'preferences'
   | 'settings'
+  | 'privacyChoices'
   | 'signOut'
   | 'signIn'
   | 'signUp'
@@ -91,6 +92,12 @@ export const MENU_ITEMS: Readonly<Record<MenuItemId, MenuItemMeta>> = {
   help: { id: 'help', labelKey: 'menu.help', icon: CircleQuestionMark, shortcut: 'shift+?' },
   preferences: { id: 'preferences', labelKey: 'menu.preferences', icon: Settings2 },
   settings: { id: 'settings', labelKey: 'menu.settings', icon: Settings },
+  // Settings again, opened at Data & Privacy.
+  privacyChoices: {
+    id: 'privacyChoices',
+    labelKey: 'menu.learnMore.privacyChoices',
+    icon: Settings2,
+  },
   signOut: { id: 'signOut', labelKey: 'menu.signOut', icon: LogOut, destructive: true },
   // The board kept in this browser has no account behind it: these are its
   // ways to one, and back to an account's own boards for someone signed in.
@@ -133,8 +140,9 @@ export interface LearnMoreItem {
   readonly labelKey: TranslationKey;
   readonly icon?: LucideIcon;
   /**
-   * A page of the web app, opened in a new tab — the icon of every such row
-   * says so. A page row with no path is one not written yet, and reads "Soon".
+   * A page of the web app, or a section of one after a `#`, opened in a new
+   * tab — the icon of every such row says so. A page row with no path is one
+   * not written yet, and reads "Soon".
    */
   readonly path?: string;
   /** Runs one of the menu's own actions instead of opening a page. */
@@ -149,7 +157,14 @@ export interface LearnMoreItem {
 export const LEARN_MORE_GROUPS: readonly (readonly LearnMoreItem[])[] = [
   [{ id: 'about', labelKey: 'menu.learnMore.about', icon: ExternalLink, path: '/' }],
   [
-    { id: 'usagePolicy', labelKey: 'menu.learnMore.usagePolicy', icon: ExternalLink },
+    // A section of the terms rather than a page of its own, so the rules are
+    // written down once.
+    {
+      id: 'usagePolicy',
+      labelKey: 'menu.learnMore.usagePolicy',
+      icon: ExternalLink,
+      path: '/terms#acceptable-use',
+    },
     {
       id: 'privacyPolicy',
       labelKey: 'menu.learnMore.privacyPolicy',
@@ -162,7 +177,12 @@ export const LEARN_MORE_GROUPS: readonly (readonly LearnMoreItem[])[] = [
       icon: ExternalLink,
       path: '/terms',
     },
-    { id: 'privacyChoices', labelKey: 'menu.learnMore.privacyChoices' },
+    {
+      id: 'privacyChoices',
+      labelKey: 'menu.learnMore.privacyChoices',
+      icon: Settings2,
+      action: 'privacyChoices',
+    },
   ],
   // The shortcuts dialog is what Help opens: the one action it has.
   [

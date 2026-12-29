@@ -297,6 +297,8 @@ function AccountRow({ id, actions }: { id: MenuItemId; actions?: MenuActions }) 
 function LearnMoreRow({ item, actions }: { item: LearnMoreItem; actions?: MenuActions }) {
   const t = useT();
   const { labelKey, icon: Icon, path, action: actionId } = item;
+  // Not for this person at all, as account settings are on the local board.
+  if (actionId && actions?.[actionId] === false) return null;
 
   let run: (() => void) | null | undefined;
   if (actionId) {
