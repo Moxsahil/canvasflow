@@ -41,11 +41,6 @@ import {
 } from './persistence/board-updates-store.js';
 import { saveVersion } from './persistence/board-versions-store.js';
 
-function vectorsEqual(a: Uint8Array | undefined, b: Uint8Array): boolean {
-  if (!a || a.length !== b.length) return false;
-  return a.every((byte, i) => byte === b[i]);
-}
-
 export interface SyncServerOptions {
   /** Defaults to a JSON logger built from env. Tests pass their own to read what was rejected. */
   log?: Logger;
@@ -73,13 +68,17 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
    * What this process last wrote for each room, so an unchanged document is not
    * re-encoded and re-written on every debounce tick.
    *
+   * A Yjs snapshot, not a state vector: a vector counts only what was added, so
+   * it reads the same after a change that did nothing but erase, and the
+   * erased shapes came back the next time the board was loaded.
+   *
    * Deliberately per-process. With several instances holding a room, whichever
    * one wins the store lock may not be the one that wrote last, so its entry can
    * be missing or stale and it writes anyway. That costs a redundant snapshot,
    * never a wrong one — the alternative, tracking this in Redis, buys a small
    * saving for a new piece of shared state that could itself go wrong.
    */
-  const lastPersistedVector = new Map<string, Uint8Array>();
+  const lastPersisted = new Map<string, Y.Snapshot>();
 
   const allowedOrigins = getAllowedOrigins(env);
   const log = options.log ?? createLogger(env, { service: 'sync-server' });
@@ -279,7 +278,7 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
         // Seed the skip guard: the document currently matches what is in
         // Postgres, so the first onStoreDocument has nothing to write unless
         // a client actually edits something.
-        lastPersistedVector.set(documentName, Y.encodeStateVector(data.document));
+        lastPersisted.set(documentName, Y.snapshot(data.document));
 
         log.info('fetch: loaded prior state', {
           boardId: documentName,
@@ -318,13 +317,13 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
     },
 
     /**
-     * A room is gone from memory, so its cached state vector is stale — the
+     * A room is gone from memory, so its cached snapshot is stale — the
      * next load re-seeds it from Postgres. Dropping it here is what keeps
-     * lastPersistedVector bounded by live rooms rather than by every board
+     * lastPersisted bounded by live rooms rather than by every board
      * this process has ever served.
      */
     async afterUnloadDocument(data) {
-      lastPersistedVector.delete(data.documentName);
+      lastPersisted.delete(data.documentName);
     },
 
     async onChange(data) {
@@ -364,9 +363,10 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
       if (!ctx.userId) return;
 
       // Nothing new since the last save? Then the round trip would write
-      // bytes Postgres already has. See lastPersistedVector.
-      const vector = Y.encodeStateVector(data.document);
-      if (vectorsEqual(lastPersistedVector.get(data.documentName), vector)) {
+      // bytes Postgres already has. See lastPersisted.
+      const current = Y.snapshot(data.document);
+      const last = lastPersisted.get(data.documentName);
+      if (last && Y.equalSnapshots(last, current)) {
         log.debug('skipped unchanged document', {
           requestId: ctx.requestId,
           boardId: ctx.boardId,
@@ -378,7 +378,7 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
 
       try {
         await saveSnapshot(db, ctx.boardId, ctx.userId, update);
-        lastPersistedVector.set(data.documentName, vector);
+        lastPersisted.set(data.documentName, current);
         log.info('persisted document state', {
           requestId: ctx.requestId,
           boardId: ctx.boardId,

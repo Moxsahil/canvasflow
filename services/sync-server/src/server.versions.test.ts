@@ -98,10 +98,7 @@ describe('board versions', () => {
     const { doc } = await join(srv, s);
     await change(srv, () => draw(doc, 'a'));
     await change(srv, () => draw(doc, 'b'));
-    await change(srv, () => {
-      doc.getArray('shapes').delete(0, 2);
-      doc.getMap('comments').set('t', 'all gone');
-    });
+    await change(srv, () => doc.getArray('shapes').delete(0, 2));
     expect((await versionsOf(s.boardId)).map(shapeIds)).toEqual([['a'], ['a', 'b'], []]);
   });
 
