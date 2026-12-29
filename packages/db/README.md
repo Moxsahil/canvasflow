@@ -4,14 +4,14 @@ Drizzle ORM schema, migrations, and client for CanvasFlow.
 
 ## Tables
 
-| Table          | Purpose                                                  |
-| -------------- | -------------------------------------------------------- |
-| users          | Account identity, profile, preferences                   |
-| workspaces     | Tenant container (one org = one workspace)               |
-| memberships    | Join table: workspaces ↔ users with role                 |
-| boards         | Whiteboards. Soft-deletable (deletedAt)                  |
-| board_versions | Named snapshots in time, point to R2-stored Yjs binaries |
-| audit_log      | Append-only event log of every write action              |
+| Table          | Purpose                                      |
+| -------------- | -------------------------------------------- |
+| users          | Account identity, profile, preferences       |
+| workspaces     | Tenant container (one org = one workspace)   |
+| memberships    | Join table: workspaces ↔ users with role     |
+| boards         | Whiteboards. Soft-deletable (deletedAt)      |
+| board_versions | Earlier drawings of a board, as gzipped JSON |
+| audit_log      | Append-only event log of every write action  |
 
 ## Usage
 

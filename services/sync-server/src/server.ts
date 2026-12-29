@@ -39,6 +39,7 @@ import {
   EmptyUpdateError,
   UpdateTooLargeError,
 } from './persistence/board-updates-store.js';
+import { saveVersion } from './persistence/board-versions-store.js';
 
 function vectorsEqual(a: Uint8Array | undefined, b: Uint8Array): boolean {
   if (!a || a.length !== b.length) return false;
@@ -51,6 +52,8 @@ export interface SyncServerOptions {
   /** Store debounce in ms. Production uses the defaults; tests shorten them. */
   debounce?: number;
   maxDebounce?: number;
+  /** How long one version follows the board before the next is started, in ms. */
+  versionWindow?: number;
 }
 
 export interface SyncServer {
@@ -412,6 +415,25 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
           return;
         }
         log.error('failed to persist document state', {
+          requestId: ctx.requestId,
+          boardId: ctx.boardId,
+          error: err instanceof Error ? err.message : String(err),
+        });
+        return;
+      }
+
+      // The board itself is safe by now. Its history comes second and on its
+      // own, so a failure here costs a version and never a save.
+      try {
+        const outcome = await saveVersion(db, {
+          boardId: ctx.boardId,
+          authorId: ctx.userId,
+          state: update,
+          ...(options.versionWindow === undefined ? {} : { windowMs: options.versionWindow }),
+        });
+        log.debug('board version', { boardId: ctx.boardId, outcome });
+      } catch (err) {
+        log.error('failed to save a board version', {
           requestId: ctx.requestId,
           boardId: ctx.boardId,
           error: err instanceof Error ? err.message : String(err),

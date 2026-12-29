@@ -73,3 +73,8 @@ jobs:
 
       - name: Prune password-reset requests and links
         run: pnpm --filter @canvasflow/db prune:password-resets
+
+      # Not dead rows but old ones: versions of a board from further back than
+      # its workspace's plan keeps. See access/board-versions for the rules.
+      - name: Prune old board versions
+        run: pnpm --filter @canvasflow/db prune:board-versions

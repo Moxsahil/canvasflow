@@ -1,3 +1,4 @@
+import { PLAN_ALLOWANCES } from '@canvasflow/types';
 import { LegalDocument, type LegalSection } from '@/components/legal/legal-document';
 import { CONTACT, MINIMUM_AGE, OPERATOR } from '@/lib/legal';
 import { pageMetadata } from '@/lib/seo';
@@ -23,6 +24,8 @@ const supportEmail = <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>
  * can be restored for 30 days or deleted for good by hand
  * (packages/db/src/access/board-trash.ts), and a daily job erases it, pictures
  * and all, once its 30 days are up (.github/workflows/purge-deleted-boards.yml).
+ * Versions of a board are saved beside it and pruned daily by plan
+ * (packages/db/src/access/board-versions.ts).
  * Nothing yet removes guest rows, the audit log, notification records or answered
  * invitations — the retention section says exactly that. Daily counts of who
  * changed which board go after 35 days, when the weekly digest runs. An AI
@@ -307,6 +310,14 @@ const SECTIONS: LegalSection[] = [
             <strong>Boards you delete:</strong> moved to the Recycle bin, where you can restore them
             for 30 days or delete them for good straight away. After 30 days, we delete them for
             good, with their pictures.
+          </li>
+          <li>
+            <strong>Earlier versions of your boards:</strong> as you draw, we save copies of the
+            drawing, so something you’ve since erased can remain in one. Depending on the
+            workspace’s plan, we keep them for {PLAN_ALLOWANCES.free.historyDays} days,{' '}
+            {PLAN_ALLOWANCES.pro.historyDays} days, or as long as the board exists, and for 30 days
+            longer after a move to a smaller plan. The latest version from before that stays until a
+            newer one takes its place. They’re deleted with the board.
           </li>
           <li>
             <strong>Your library and slide templates:</strong> until you delete them or close your

@@ -1,24 +1,7 @@
-import { pgTable, uuid, timestamp, bigint, customType, index } from 'drizzle-orm/pg-core';
+import { pgTable, uuid, timestamp, bigint, index } from 'drizzle-orm/pg-core';
+import { bytea } from './bytea.js';
 import { boards } from './boards.js';
 import { users } from './users.js';
-
-/**
- * Custom bytea column type for Yjs binary updates.
- * Yjs.encodeStateAsUpdate returns Uint8Array; we store it in Postgres bytea.
- */
-const bytea = customType<{ data: Uint8Array; default: false }>({
-  dataType() {
-    return 'bytea';
-  },
-  toDriver(value: Uint8Array): Buffer {
-    return Buffer.from(value);
-  },
-  fromDriver(value: unknown): Uint8Array {
-    if (value instanceof Uint8Array) return value;
-    if (Buffer.isBuffer(value)) return new Uint8Array(value);
-    throw new Error('Unexpected bytea value type');
-  },
-});
 
 /**
  * The persisted state of each board, as a short window of whole snapshots.

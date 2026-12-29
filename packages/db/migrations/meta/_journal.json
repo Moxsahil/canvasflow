@@ -281,6 +281,13 @@
       "when": 1798458297653,
       "tag": "0039_slide_templates",
       "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1798527467893,
+      "tag": "0040_board_versions_drawing",
+      "breakpoints": true
     }
   ]
 }

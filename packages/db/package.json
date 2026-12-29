@@ -36,6 +36,7 @@
     "verify:sharing": "tsx scripts/verify-sharing.mts",
     "prune:sign-in-failures": "tsx scripts/prune-sign-in-failures.ts",
     "prune:password-resets": "tsx scripts/prune-password-resets.ts",
+    "prune:board-versions": "tsx scripts/prune-board-versions.ts",
     "purge:deleted-accounts": "tsx scripts/purge-deleted-accounts.ts",
     "purge:deleted-boards": "tsx scripts/purge-deleted-boards.ts",
     "restore:account": "tsx scripts/restore-deleted-account.ts",
