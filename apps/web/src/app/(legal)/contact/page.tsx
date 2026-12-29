@@ -1,5 +1,5 @@
 import { LegalDocument, type LegalSection } from '@/components/legal/legal-document';
-import { CONTACT, OPERATOR } from '@/lib/legal';
+import { COMPLAINTS, CONTACT, OPERATOR } from '@/lib/legal';
 import { pageMetadata } from '@/lib/seo';
 
 export const metadata = pageMetadata('/contact', {
@@ -8,7 +8,7 @@ export const metadata = pageMetadata('/contact', {
 });
 
 /** Move this whenever the text below changes: the page tells readers it did. */
-const LAST_UPDATED = '2026-10-22';
+const LAST_UPDATED = '2026-12-29';
 
 const supportEmail = <a href={`mailto:${CONTACT.support}`}>{CONTACT.support}</a>;
 const legalEmail = <a href={`mailto:${CONTACT.legal}`}>{CONTACT.legal}</a>;
@@ -61,7 +61,11 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           For questions about our <a href="/terms">Terms of Service</a>, or to report something on
-          CanvasFlow that breaks them, email {legalEmail}.
+          CanvasFlow that breaks them, email {legalEmail}.{' '}
+        </p>
+        <p>
+          To report copied work, see <a href="/terms#copyright">Copyright</a> in our terms for what
+          to include.
         </p>
       </>
     ),
@@ -73,8 +77,8 @@ const SECTIONS: LegalSection[] = [
       <>
         <p>
           Complaints about content, conduct or payments on CanvasFlow go to our Grievance Officer,{' '}
-          {OPERATOR.name}, at {legalEmail}. We’ll acknowledge your complaint within 24 hours and
-          resolve it within 15 days.
+          {OPERATOR.name}, at {legalEmail}. We’ll acknowledge your complaint within{' '}
+          {COMPLAINTS.acknowledgeHours} hours and resolve it within {COMPLAINTS.resolveDays} days.
         </p>
       </>
     ),

@@ -31,6 +31,14 @@ export const OPERATOR = {
 export const MINIMUM_AGE = 18;
 
 /**
+ * How soon the Grievance Officer answers a complaint about content, conduct or
+ * payments, as the terms, contact and refund pages promise it. India's IT
+ * Rules, 2021 set both, and the February 2026 amendment cut the second from 15
+ * days. Privacy complaints have their own limit, in the privacy policy.
+ */
+export const COMPLAINTS = { acknowledgeHours: 24, resolveDays: 7 } as const;
+
+/**
  * Split by what the reader is after, so each sentence on a page can send them
  * to the address that fits it.
  */
