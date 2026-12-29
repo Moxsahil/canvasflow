@@ -36,7 +36,7 @@ Sketch on an infinite canvas, turn a description into a diagram, and edit the sa
 <table>
 <tr>
 <td width="50%" valign="top">
-<a href="https://canvasflowapp.com/features/live-collaboration"><img src="apps/web/public/assets/features/live-collaboration/overview-960.webp" alt="A board edited by several people, with named cursors" /></a>
+<a href="https://canvasflowapp.com/features/live-collaboration"><img src="apps/web/public/assets/features/live-collaboration/follow-960.webp" alt="A shared board while following another person" /></a>
 <h4>Edit together, live</h4>
 <p>Everyone’s cursor and edits on one board, merged without conflicts. Keeps working offline and catches up after.</p>
 </td>
