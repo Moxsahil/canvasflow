@@ -360,4 +360,6 @@ Built by **Sahil Barak**: [Portfolio](https://sahilbarak.com) · [LinkedIn](http
 
 ## License
 
-Proprietary. All rights reserved.
+Copyright © 2026 Sahil Barak. All rights reserved.
+
+CanvasFlow is proprietary software. The source is public to read, but copying, modifying, distributing or hosting it needs written permission. See [LICENSE](LICENSE) for the full terms, or write to [legal@canvasflowapp.com](mailto:legal@canvasflowapp.com) about commercial licensing.
