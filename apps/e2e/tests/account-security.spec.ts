@@ -154,6 +154,40 @@ test('the pane shows the account as it really is, on every device', async ({ bro
   await page.context().close();
 });
 
+test('Learn more opens the usage policy and the privacy choices', async ({ browser }) => {
+  const page = await signedInDevice(browser);
+  await openSidebar(page);
+  const openLearnMore = async () => {
+    await page.getByTestId('menu-account').click();
+    await page.getByTestId('menu-item-learnMore').click();
+    await expect(page.getByTestId('menu-learn-about')).toBeVisible();
+  };
+
+  // The acceptable-use part of the terms, in a tab of its own.
+  await openLearnMore();
+  const opened = page.context().waitForEvent('page');
+  await page.getByTestId('menu-learn-usagePolicy').click();
+  const terms = await opened;
+  await terms.waitForURL(urlOn(WEB, /\/terms/));
+  expect(new URL(terms.url()).hash).toBe('#acceptable-use');
+  await expect(terms.locator('#acceptable-use')).toBeInViewport({ timeout: 15_000 });
+  await terms.close();
+
+  // Settings, already at Data & Privacy.
+  await openLearnMore();
+  await page.getByTestId('menu-learn-privacyChoices').click();
+  await expect(page.getByTestId('settings-tab-privacy')).toHaveAttribute('aria-selected', 'true');
+
+  // Only that once: Settings itself still opens at its first tab.
+  await page.keyboard.press('Escape');
+  await expect(page.getByTestId('settings-dialog')).toBeHidden();
+  await page.getByTestId('menu-account').click();
+  await page.getByTestId('menu-item-settings').click();
+  await expect(page.getByTestId('settings-tab-profile')).toHaveAttribute('aria-selected', 'true');
+
+  await page.context().close();
+});
+
 test('changing the password signs out the other device and keeps this one', async ({ browser }) => {
   const other = await signedInDevice(browser);
   const page = await signedInDevice(browser);

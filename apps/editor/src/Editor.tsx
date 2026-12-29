@@ -1262,6 +1262,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
   );
   const hideShare = useCallback(() => setShareOpen(false), []);
   const showSettings = useCallback(() => setSettingsOpen(true), []);
+  const showPrivacyChoices = useCallback(() => {
+    setSettingsSection('privacy');
+    setSettingsOpen(true);
+  }, []);
   const hideSettings = useCallback(() => {
     setSettingsOpen(false);
     setResumeDeletion(false);
@@ -8506,6 +8510,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
             // The local board has no account to set up or leave; it offers
             // one, or the account's own boards to someone signed in.
             settings: local ? false : showSettings,
+            privacyChoices: local ? false : showPrivacyChoices,
             signOut: local ? false : showSignOut,
             ...(local &&
               (signedIn
