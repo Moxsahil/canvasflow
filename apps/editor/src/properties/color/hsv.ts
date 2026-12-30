@@ -95,8 +95,9 @@ export function rgbToHex({ r, g, b }: Rgb): string {
   return `#${part(r)}${part(g)}${part(b)}`;
 }
 
+/** Reads past the transparency of `#aabbccdd`, which the wheel has no place for. */
 export function hexToHsv(hex: string): Hsv | null {
-  const rgb = parseHex(hex);
+  const rgb = parseHex(/^#[0-9a-f]{8}$/i.test(hex) ? hex.slice(0, 7) : hex);
   return rgb ? rgbToHsv(rgb) : null;
 }
 

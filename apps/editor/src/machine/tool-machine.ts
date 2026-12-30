@@ -22,6 +22,7 @@ import {
   type NoteShape,
   type Shape,
 } from '@canvasflow/canvas-engine';
+import { withRandomColor } from './random-colors';
 import { sketchPreview, sketchShape, sketchStroke } from './sketch-shape';
 import {
   DEFAULT_ITEM_STYLE,
@@ -30,6 +31,7 @@ import {
   MIN_ZOOM,
   newShapeScale,
   type HandleIndex,
+  type ItemStyle,
   type Point,
   type ToolMachineContext,
   type ToolMachineEvent,
@@ -345,6 +347,13 @@ function tappedSize(shape: Shape): readonly [number, number] | null {
   return shape.kind in TAPPED_SIZE ? TAPPED_SIZE[shape.kind as keyof typeof TAPPED_SIZE] : null;
 }
 
+/** The style the shape being started takes, and the colours dealt so far. */
+function styleForNewShape(context: ToolMachineContext): { style: ItemStyle; recent: string[] } {
+  return context.randomColors
+    ? withRandomColor(context.itemStyle, context.activeTool, context.recentColors)
+    : { style: context.itemStyle, recent: context.recentColors };
+}
+
 export const toolMachine = setup({
   types: {
     context: {} as ToolMachineContext,
@@ -383,7 +392,7 @@ export const toolMachine = setup({
       if (event.type !== 'POINTER_DOWN') return {};
       const p = event.point;
       const tool = context.activeTool;
-      const style = context.itemStyle;
+      const { style, recent } = styleForNewShape(context);
       const scale = newShapeScale(context.camera, context.dynamicSize);
       let newElement: Shape | null = null;
       switch (tool) {
@@ -489,7 +498,7 @@ export const toolMachine = setup({
         default:
           break;
       }
-      return { newElement };
+      return { newElement, recentColors: recent };
     }),
     startFreehand: assign(({ context, event }) => {
       if (event.type !== 'POINTER_DOWN') return {};
@@ -509,13 +518,16 @@ export const toolMachine = setup({
     startSketch: assign(({ context, event }) => {
       if (event.type !== 'POINTER_DOWN') return {};
       const points = [[event.point.x, event.point.y] as readonly [number, number]];
+      const { style, recent } = styleForNewShape(context);
       return {
+        recentColors: recent,
+        sketchStyle: style,
         sketchPoints: points,
         newElement: sketchPreview(
           points,
           null,
           genId(),
-          context.itemStyle,
+          style,
           newShapeScale(context.camera, context.dynamicSize),
         ),
       };
@@ -532,7 +544,7 @@ export const toolMachine = setup({
           points,
           recogniseStroke(points, context.camera.zoom),
           context.newElement.id,
-          context.itemStyle,
+          context.sketchStyle ?? context.itemStyle,
           newShapeScale(context.camera, context.dynamicSize),
         ),
       };
@@ -547,10 +559,12 @@ export const toolMachine = setup({
       const id = genId();
       const verdict = recogniseStroke(points, context.camera.zoom);
       const scale = newShapeScale(context.camera, context.dynamicSize);
+      const style = context.sketchStyle ?? context.itemStyle;
       return {
+        sketchStyle: null,
         newElement: verdict
-          ? sketchShape(verdict, id, context.itemStyle, scale)
-          : sketchStroke(points, id, context.itemStyle, scale),
+          ? sketchShape(verdict, id, style, scale)
+          : sketchStroke(points, id, style, scale),
       };
     }),
     markForErase: assign(({ context, event }) => {
@@ -719,6 +733,10 @@ export const toolMachine = setup({
     setDynamicSize: assign(({ event }) => {
       if (event.type !== 'SET_DYNAMIC_SIZE') return {};
       return { dynamicSize: event.enabled };
+    }),
+    setRandomColors: assign(({ event }) => {
+      if (event.type !== 'SET_RANDOM_COLORS') return {};
+      return { randomColors: event.enabled };
     }),
     setTapToPlace: assign(({ event }) => {
       if (event.type !== 'SET_TAP_TO_PLACE') return {};
@@ -932,6 +950,9 @@ export const toolMachine = setup({
     isSpacePressed: false,
     toolLocked: false,
     dynamicSize: false,
+    randomColors: false,
+    recentColors: [],
+    sketchStyle: null,
     tapToPlace: false,
     selectedIds: [],
     marquee: null,
@@ -947,6 +968,7 @@ export const toolMachine = setup({
     SET_ITEM_STYLE: { actions: 'setItemStyle' },
     SET_TOOL_LOCK: { actions: 'setToolLock' },
     SET_DYNAMIC_SIZE: { actions: 'setDynamicSize' },
+    SET_RANDOM_COLORS: { actions: 'setRandomColors' },
     SET_TAP_TO_PLACE: { actions: 'setTapToPlace' },
     ESCAPE: { target: '.idle', actions: ['clearDraw', 'clearTextEditing', 'deselectAll'] },
     EDIT_TEXT_SHAPE: { target: '.editingText', actions: 'startEditingExistingText' },
