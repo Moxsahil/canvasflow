@@ -50,4 +50,8 @@ export interface BoardVersionPage {
 export interface BoardVersionDrawing extends BoardVersion {
   /** Plain shapes, as the board's document stores them. */
   shapes: Record<string, unknown>[];
+  /** Each box's load test settings; absent from a version that kept none. */
+  flowSettings?: Record<string, unknown>;
+  /** The board's saved load test scenarios, likewise. */
+  flowScenarios?: Record<string, unknown>;
 }

@@ -1,4 +1,4 @@
-import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { eq } from 'drizzle-orm';
 import {
   BOARD_VERSION_PAGE,
@@ -15,6 +15,7 @@ import {
   type Gateway,
   type TestAccount,
 } from '../../testing/gateway.js';
+import { SyncInternalService } from '../../infra/sync/sync-internal.service.js';
 import { addMember, createBoard, createTeam, shareBoard } from '../../testing/seed.js';
 
 /**
@@ -202,5 +203,43 @@ describe('who may look', () => {
     expect(await answers(owner)).toEqual([200, 200]);
     await set({ deletedAt: new Date() });
     expect(await answers(owner)).toEqual([404, 404]);
+  });
+});
+
+describe('keeping the board as it is now', () => {
+  const ask = () => vi.spyOn(gateway.get(SyncInternalService), 'ask');
+  const keep = (account: TestAccount) =>
+    account.client.request('POST', `/boards/${boardId}/versions`);
+  afterEach(() => vi.restoreAllMocks());
+
+  it('has the sync-server keep it, for whoever may edit the board', async () => {
+    const asked = ask().mockResolvedValue({ ok: true });
+    const editor = await signUpAndIn(gateway, 'Editor');
+    await shareBoard(gateway, boardId, editor, 'editor', owner);
+    expect((await keep(owner)).status).toBe(204);
+    expect((await keep(editor)).status).toBe(204);
+    expect(asked.mock.calls.map(([path, , body]) => [path, body])).toEqual([
+      ['/internal/keep-version', { boardId, userId: owner.id }],
+      ['/internal/keep-version', { boardId, userId: editor.id }],
+    ]);
+  });
+
+  it('says so when it could not be kept', async () => {
+    ask().mockResolvedValue(null);
+    expect((await keep(owner)).status).toBe(503);
+  });
+
+  it('is refused to viewers, outsiders, and everyone on an archived board', async () => {
+    const asked = ask().mockResolvedValue({ ok: true });
+    const [viewer, outsider] = [
+      await signUpAndIn(gateway, 'Viewer'),
+      await signUpAndIn(gateway, 'Outsider'),
+    ];
+    await shareBoard(gateway, boardId, viewer, 'viewer', owner);
+    expect((await keep(viewer)).status).toBe(403);
+    expect((await keep(outsider)).status).toBe(404);
+    await gateway.db.update(boards).set({ archivedAt: new Date() }).where(eq(boards.id, boardId));
+    expect((await keep(owner)).status).toBe(403);
+    expect(asked).not.toHaveBeenCalled();
   });
 });

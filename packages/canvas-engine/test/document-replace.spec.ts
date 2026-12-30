@@ -67,3 +67,27 @@ describe('BoardDocument.replaceShapes', () => {
     expect(doc.getShapes().map((s) => s.id)).toEqual(['c']);
   });
 });
+
+describe('BoardDocument.restoreShapes', () => {
+  it('puts shapes back exactly as they were stored, stacking and editors included', () => {
+    const doc = new BoardDocument(undefined, 'asha');
+    doc.addShape(rect('a', 0));
+    doc.addShape(rect('b', 10));
+    doc.bringToFront('a');
+    doc.updateShape('b', { locked: true });
+    const stored = doc.yDoc.getArray('shapes').toJSON() as Record<string, unknown>[];
+
+    doc.setUserId('ravi');
+    doc.replaceShapes([rect('c', 20)]);
+    doc.breakUndoGroup();
+    doc.restoreShapes([...stored, { id: 'z', kind: 'from-a-newer-client' }]);
+
+    expect(doc.yDoc.getArray('shapes').toJSON()).toEqual([
+      ...stored,
+      { id: 'z', kind: 'from-a-newer-client' },
+    ]);
+    expect(doc.getShapes().map((s) => s.id)).toEqual(['b', 'a']);
+    doc.undo();
+    expect(doc.getShapes().map((s) => s.id)).toEqual(['c']);
+  });
+});

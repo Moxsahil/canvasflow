@@ -17,7 +17,9 @@ const decompress = promisify(gunzip);
  * ten minutes old or the drawing has rested for two, and the save after that
  * starts another, leaving it as it was. So a board always has its latest
  * drawing as a version, and what somebody finished and left alone is still
- * there after the next person changes it, minutes later or weeks.
+ * there after the next person changes it, minutes later or weeks. One that is
+ * sealed is finished whatever its age: how the board was just before an older
+ * version was brought back.
  */
 export const BOARD_VERSION_WINDOW_MS = 10 * 60 * 1000;
 
@@ -41,6 +43,8 @@ export interface RecordVersionInput {
   /** When the board looked like this. */
   at?: Date;
   windowMs?: number;
+  /** Finish the version with this drawing, so that no later save writes over it. */
+  seal?: boolean;
 }
 
 export type RecordVersionOutcome = 'started' | 'updated' | 'unchanged';
@@ -50,13 +54,20 @@ export async function recordBoardVersion(
   db: Database,
   input: RecordVersionInput,
 ): Promise<RecordVersionOutcome> {
-  const { boardId, authorId, at = new Date(), windowMs = BOARD_VERSION_WINDOW_MS } = input;
+  const {
+    boardId,
+    authorId,
+    at = new Date(),
+    windowMs = BOARD_VERSION_WINDOW_MS,
+    seal = false,
+  } = input;
   const contentHash = createHash('sha256').update(input.drawing).digest('hex');
 
   const [newest] = await db
     .select({
       id: boardVersions.id,
       label: boardVersions.label,
+      sealed: boardVersions.sealed,
       contentHash: boardVersions.contentHash,
       createdAt: boardVersions.createdAt,
       updatedAt: boardVersions.updatedAt,
@@ -65,19 +76,42 @@ export async function recordBoardVersion(
     .where(eq(boardVersions.boardId, boardId))
     .orderBy(desc(boardVersions.createdAt))
     .limit(1);
-  if (newest?.contentHash === contentHash) return 'unchanged';
+  if (newest?.contentHash === contentHash) {
+    if (!seal || newest.sealed) return 'unchanged';
+    // Only while it still holds this drawing, which a save may have written
+    // over since it was read; then this one is kept below.
+    const kept = await db
+      .update(boardVersions)
+      .set({ sealed: true })
+      .where(and(eq(boardVersions.id, newest.id), eq(boardVersions.contentHash, contentHash)))
+      .returning({ id: boardVersions.id });
+    if (kept.length > 0) return 'unchanged';
+  }
 
   const drawing = new Uint8Array(await compress(input.drawing));
-  const content = { authorId, drawing, contentHash, sizeBytes: drawing.length, updatedAt: at };
+  const content = {
+    authorId,
+    drawing,
+    contentHash,
+    sizeBytes: drawing.length,
+    sealed: seal,
+    updatedAt: at,
+  };
 
   // One somebody named is theirs, and is never written over.
   const stillOpen =
     newest?.label === null &&
+    !newest.sealed &&
     at.getTime() - newest.createdAt.getTime() < windowMs &&
     at.getTime() - newest.updatedAt.getTime() < BOARD_VERSION_PAUSE_MS;
   if (newest && stillOpen) {
-    await db.update(boardVersions).set(content).where(eq(boardVersions.id, newest.id));
-    return 'updated';
+    // Asked again as it is written, for one sealed since it was read.
+    const written = await db
+      .update(boardVersions)
+      .set(content)
+      .where(and(eq(boardVersions.id, newest.id), eq(boardVersions.sealed, false)))
+      .returning({ id: boardVersions.id });
+    if (written.length > 0) return 'updated';
   }
   await db.insert(boardVersions).values({ boardId, ...content, createdAt: at });
   return 'started';

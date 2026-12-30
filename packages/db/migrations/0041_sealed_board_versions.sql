@@ -1,0 +1,1 @@
+ALTER TABLE "board_versions" ADD COLUMN "sealed" boolean DEFAULT false NOT NULL;

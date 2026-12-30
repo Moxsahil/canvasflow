@@ -2032,5 +2032,13 @@
   "history.empty.body": "보드가 바뀌면 자동으로 저장됩니다.",
   "history.keepsDays": "{{plan}}에서는 최근 {{days}}일을 보관합니다.",
   "history.keepsAll": "{{plan}}에서는 버전을 계속 보관합니다.",
-  "history.thinned": "일주일이 지나면 하루의 마지막 버전만 남습니다."
+  "history.thinned": "일주일이 지나면 하루의 마지막 버전만 남습니다.",
+  "history.restore": "복원",
+  "history.restoreThis": "이 버전 복원",
+  "history.restoreTitle": "이 버전을 복원할까요?",
+  "history.restoreBody": "보드가 모든 사람에게 {{when}} 버전으로 돌아갑니다. 댓글은 그대로 유지됩니다. 현재 상태는 먼저 버전 기록에 저장됩니다.",
+  "history.restoring": "복원 중…",
+  "history.restored": "버전을 복원했습니다: {{when}}",
+  "history.restoreFailed": "버전을 복원하지 못했으며 보드는 바뀌지 않았습니다. 잠시 후 다시 시도하세요.",
+  "ps.banner.versionRestored": "버전을 복원했습니다"
 }

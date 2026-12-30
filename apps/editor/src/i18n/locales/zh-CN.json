@@ -2032,5 +2032,13 @@
   "history.empty.body": "白板有变化时会自动保存。",
   "history.keepsDays": "{{plan}} 保留最近 {{days}} 天。",
   "history.keepsAll": "{{plan}} 会一直保留版本。",
-  "history.thinned": "一周之后，每天只保留最后一个版本。"
+  "history.thinned": "一周之后，每天只保留最后一个版本。",
+  "history.restore": "恢复",
+  "history.restoreThis": "恢复此版本",
+  "history.restoreTitle": "恢复此版本？",
+  "history.restoreBody": "白板将对所有人恢复到 {{when}} 的版本。评论保持不变。当前状态会先保存到版本历史记录中。",
+  "history.restoring": "正在恢复…",
+  "history.restored": "已恢复版本：{{when}}",
+  "history.restoreFailed": "无法恢复该版本，白板没有任何变化。请稍后再试。",
+  "ps.banner.versionRestored": "已恢复版本"
 }

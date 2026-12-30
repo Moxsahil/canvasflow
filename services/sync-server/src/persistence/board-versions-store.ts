@@ -53,12 +53,20 @@ const EMPTY_DRAWING = JSON.stringify({ format: 1, shapes: [] });
  * A board's first version is the save before this one, when there is one.
  * Boards drawn before there was a history would otherwise start theirs with
  * the first change made to them, which may be the very one to go back from.
+ *
+ * With `seal`, no later save writes over what this one kept.
  */
 export async function saveVersion(
   db: Database,
-  input: { boardId: string; authorId: string; state: Uint8Array; windowMs?: number },
+  input: {
+    boardId: string;
+    authorId: string;
+    state: Uint8Array;
+    windowMs?: number;
+    seal?: boolean;
+  },
 ): Promise<RecordVersionOutcome | 'nothing-drawn'> {
-  const { boardId, authorId, state, windowMs } = input;
+  const { boardId, authorId, state, windowMs, seal } = input;
   const drawing = drawingOf(state);
 
   let begun = await hasBoardVersion(db, boardId);
@@ -94,5 +102,6 @@ export async function saveVersion(
     authorId,
     drawing: drawing ?? EMPTY_DRAWING,
     ...(windowMs === undefined ? {} : { windowMs }),
+    ...(seal ? { seal } : {}),
   });
 }

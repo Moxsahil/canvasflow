@@ -2093,5 +2093,13 @@
   "history.empty.body": "Si salvano da sole man mano che la lavagna cambia.",
   "history.keepsDays": "{{plan}} conserva gli ultimi {{days}} giorni.",
   "history.keepsAll": "{{plan}} conserva le versioni per sempre.",
-  "history.thinned": "Dopo una settimana resta solo l’ultima versione di ogni giorno."
+  "history.thinned": "Dopo una settimana resta solo l’ultima versione di ogni giorno.",
+  "history.restore": "Ripristina",
+  "history.restoreThis": "Ripristina questa versione",
+  "history.restoreTitle": "Ripristinare questa versione?",
+  "history.restoreBody": "La lavagna torna alla versione {{when}} per tutti. I commenti restano come sono. Prima, lo stato attuale viene salvato nella cronologia delle versioni.",
+  "history.restoring": "Ripristino…",
+  "history.restored": "Versione ripristinata: {{when}}",
+  "history.restoreFailed": "Non è stato possibile ripristinare la versione, quindi sulla lavagna non è cambiato nulla. Riprova tra un momento.",
+  "ps.banner.versionRestored": "Versione ripristinata"
 }

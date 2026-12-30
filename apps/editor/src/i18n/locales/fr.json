@@ -2093,5 +2093,13 @@
   "history.empty.body": "Elles s’enregistrent d’elles-mêmes à mesure que le tableau change.",
   "history.keepsDays": "{{plan}} conserve les {{days}} derniers jours.",
   "history.keepsAll": "{{plan}} conserve les versions sans limite de durée.",
-  "history.thinned": "Après une semaine, seule la dernière version de chaque jour est gardée."
+  "history.thinned": "Après une semaine, seule la dernière version de chaque jour est gardée.",
+  "history.restore": "Restaurer",
+  "history.restoreThis": "Restaurer cette version",
+  "history.restoreTitle": "Restaurer cette version ?",
+  "history.restoreBody": "Le tableau revient à la version {{when}} pour tout le monde. Les commentaires restent tels quels. L’état actuel est d’abord enregistré dans l’historique des versions.",
+  "history.restoring": "Restauration…",
+  "history.restored": "Version restaurée : {{when}}",
+  "history.restoreFailed": "La version n’a pas pu être restaurée, rien n’a donc changé sur le tableau. Réessayez dans un instant.",
+  "ps.banner.versionRestored": "Version restaurée"
 }

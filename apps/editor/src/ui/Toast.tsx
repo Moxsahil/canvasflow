@@ -57,12 +57,14 @@ export function hideToast(id?: number): void {
  * Showing another while one is up replaces it and starts the time again,
  * rather than stacking.
  */
-export function showToast(text: string, tone?: 'warn', action?: ToastAction): void {
+/** Puts a toast up, and says which it is for `hideToast`. */
+export function showToast(text: string, tone?: 'warn', action?: ToastAction): number {
   lastId += 1;
   const id = lastId;
   if (timer) clearTimeout(timer);
   timer = setTimeout(() => hideToast(id), action ? TOAST_ACTION_DURATION_MS : TOAST_DURATION_MS);
   publish({ id, text, ...(tone ? { tone } : {}), ...(action ? { action } : {}) });
+  return id;
 }
 
 /** The toast on screen, for the editor to draw, and the way to put one up. */
@@ -114,7 +116,7 @@ export function Toast({ toast }: { toast: ToastMessage | null }) {
       ref={regionRef}
       role="status"
       aria-live="polite"
-      className="pointer-events-none absolute right-4 z-(--zIndex-popup) flex justify-end"
+      className="cf-toast pointer-events-none absolute right-4 z-(--zIndex-popup) flex justify-end"
       style={{ bottom }}
     >
       <MotionConfig reducedMotion="user">
