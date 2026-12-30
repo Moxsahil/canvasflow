@@ -36,6 +36,8 @@
 .cf-version-foot {
   position: absolute;
   inset: auto 1rem calc(1rem + env(safe-area-inset-bottom));
+  display: flex;
+  gap: 0.625rem;
   z-index: var(--zIndex-layerUI);
 }
 

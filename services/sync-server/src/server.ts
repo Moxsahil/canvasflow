@@ -3,7 +3,13 @@ import type { Server as HttpServer } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { Server, type Hocuspocus } from '@hocuspocus/server';
 import express from 'express';
-import { createClient, canEdit, isSessionLive, workspaceMemberIds } from '@canvasflow/db';
+import {
+  createClient,
+  canEdit,
+  isSessionLive,
+  parseVersionName,
+  workspaceMemberIds,
+} from '@canvasflow/db';
 import type { Env } from './config/env.js';
 import { createLogger, type Logger } from './logging/logger.js';
 import { verifyEditorToken } from './auth/verify-token.js';
@@ -636,7 +642,8 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
    * "Keep this board as it is at this moment, as a version of its own."
    *
    * Called by the API gateway when somebody is about to bring back an earlier
-   * version, and it is what they can go back to afterwards. Read from the open
+   * version, and it is what they can go back to afterwards; or with a `label`,
+   * when somebody saves the board under a name. Read from the open
    * document, which is ahead of the last save by up to half a minute; from the
    * last save when nobody has the board open here. The gateway checks who is
    * asking, and brings nothing back unless this answers that it is done.
@@ -650,12 +657,17 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
       return;
     }
 
-    const body = req.body as { boardId?: unknown; userId?: unknown };
+    const body = req.body as { boardId?: unknown; userId?: unknown; label?: unknown };
     const boardId =
       typeof body.boardId === 'string' && UUID.test(body.boardId) ? body.boardId : null;
     const userId = typeof body.userId === 'string' && UUID.test(body.userId) ? body.userId : null;
     if (!boardId || !userId) {
       res.status(400).json({ error: 'boardId and userId are required' });
+      return;
+    }
+    const label = body.label === undefined ? null : parseVersionName(body.label);
+    if (label && !label.ok) {
+      res.status(400).json({ error: label.error });
       return;
     }
 
@@ -671,6 +683,7 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
         authorId: lastEditor.get(boardId) ?? userId,
         state,
         seal: true,
+        ...(label ? { label: label.name } : {}),
         ...(options.versionWindow === undefined ? {} : { windowMs: options.versionWindow }),
       });
       log.info('board version kept', { boardId, userId, outcome });

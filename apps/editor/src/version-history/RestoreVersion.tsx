@@ -4,11 +4,7 @@ import type { BoardVersion, BoardVersionDrawing } from '@canvasflow/types';
 import { rich, useT } from '../i18n';
 import { ConfirmDialog } from '../ui/ConfirmDialog';
 import type { SurfaceTheme } from '../ui/surface-palette';
-import { WorkspaceApiError } from '../workspace/workspace-api';
-import { keepCurrent } from './version-api';
-
-/** Refusals that say something a person can act on; any other is told in our own words. */
-const TELLING: ReadonlySet<number> = new Set([401, 429]);
+import { keepCurrent, tellingMessage } from './version-api';
 
 /**
  * The question before an earlier version is brought back. Saying yes first
@@ -29,7 +25,7 @@ export function RestoreVersionDialog({
   open: boolean;
   boardId: string;
   version: BoardVersion;
-  /** The version, named by when it was. */
+  /** When the version was. */
   when: string;
   drawing: BoardVersionDrawing;
   /** Changes made while cut off have not been kept anywhere to go back to. */
@@ -65,18 +61,18 @@ export function RestoreVersionDialog({
     } catch (cause) {
       if (asked.current !== mine) return;
       setBusy(false);
-      setError(
-        cause instanceof WorkspaceApiError && TELLING.has(cause.status)
-          ? cause.message
-          : t('history.restoreFailed'),
-      );
+      setError(tellingMessage(cause) ?? t('history.restoreFailed'));
     }
   }, [boardId, connected, drawing, onRestore, t, version]);
 
   return (
     <ConfirmDialog
       open={open}
-      title={t('history.restoreTitle')}
+      title={
+        version.label
+          ? t('history.restoreNamed', { name: version.label })
+          : t('history.restoreTitle')
+      }
       confirmLabel={busy ? t('history.restoring') : t('history.restore')}
       icon={<History aria-hidden="true" />}
       busy={busy}
@@ -84,7 +80,7 @@ export function RestoreVersionDialog({
       onConfirm={() => void confirm()}
       onClose={close}
     >
-      {rich(t('history.restoreBody'), { when: <strong>{version.label ?? when}</strong> })}
+      {rich(t('history.restoreBody'), { when: <strong>{when}</strong> })}
       {error && (
         <span role="alert" className="mt-2 block text-red-600 dark:text-red-400">
           {error}

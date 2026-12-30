@@ -19,7 +19,8 @@ import { openSidebar } from './support/sidebar';
 /**
  * Version history, end to end: the list by day, an earlier version laid over
  * the board to look at, the board untouched by keys pressed meanwhile, and the
- * same on a phone's screen; then bringing one back, and taking that back.
+ * same on a phone's screen; bringing one back, and taking that back; and
+ * keeping one under a name, on both.
  *
  * Needs the local web app, editor, gateway and sync-server running. One
  * throwaway account on Resend's test inbox, signed in afresh for each test and
@@ -165,9 +166,9 @@ async function savedVersions(boardId: string) {
     .from(boardVersions)
     .where(eq(boardVersions.boardId, boardId))
     .orderBy(asc(boardVersions.createdAt));
-  return rows.map(({ drawing, sealed }) => {
+  return rows.map(({ id, label, drawing, sealed }) => {
     const { shapes } = JSON.parse(gunzipSync(drawing).toString()) as { shapes: { id: string }[] };
-    return { sealed, ids: shapes.map((shape) => shape.id) };
+    return { id, label, sealed, ids: shapes.map((shape) => shape.id) };
   });
 }
 
@@ -351,4 +352,120 @@ test('brings a version back from a phone', async ({ page }) => {
   await expect(banner).toContainText('Version restored');
   await banner.getByRole('button', { name: 'Undo' }).click();
   await expect(page.getByTestId('version-preview')).toHaveCount(0);
+});
+
+test('keeps the board under a name, and names, renames and unnames a version', async ({ page }) => {
+  const boardId = await openBoard(page);
+  await db!.delete(boardVersions).where(eq(boardVersions.boardId, boardId));
+  const older = await addVersion(boardId, 26, [box('a', 0, 'First idea')]);
+  const labels = async () =>
+    Object.fromEntries((await savedVersions(boardId)).map(({ id, label }) => [id, label]));
+
+  await openSidebar(page);
+  await page.getByTestId('menu-board-more').click();
+  await page.getByTestId('menu-item-versionHistory').click();
+  const panel = page.getByTestId('version-history');
+  const rows = panel.getByTestId('version-row');
+  await expect(rows).toHaveCount(1);
+  const dialog = page.getByTestId('name-version');
+  const field = dialog.getByTestId('version-name');
+  const save = dialog.getByTestId('version-name-save');
+
+  // The board as it is now. A save that fails keeps the window and the name.
+  await panel.getByTestId('version-save').click();
+  await expect(field).toBeFocused();
+  await expect(save).toBeDisabled();
+  await field.fill('Before client review');
+  const versionsUrl = `**/boards/${boardId}/versions`;
+  await page.route(versionsUrl, (route) =>
+    route.request().method() === 'POST' ? route.fulfill({ status: 503 }) : route.fallback(),
+  );
+  await save.click();
+  await expect(dialog).toContainText('The version couldn’t be saved.');
+  await expect(field).toHaveValue('Before client review');
+  await page.unroute(versionsUrl);
+  await field.press('Enter');
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByTestId('toast')).toContainText('Version saved');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.first()).toContainText('Before client review');
+  await expect(rows.first()).toContainText('History Tester');
+  expect(Object.values(await labels()).sort()).toEqual(['Before client review', null]);
+
+  // An earlier one, while it is being looked at: Escape shuts the window only.
+  await rows.last().click();
+  await expect(versionOf(page, older)).toBeVisible();
+  const options = panel.getByTestId('version-options').last();
+  await rows.last().hover();
+  await options.click();
+  await expect(page.getByTestId('version-name-remove')).toHaveCount(0);
+  await page.getByTestId('version-name-row').click();
+  await expect(field).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(versionOf(page, older)).toBeVisible();
+
+  await rows.last().hover();
+  await options.click();
+  await page.getByTestId('version-name-row').click();
+  await field.fill('First idea');
+  await save.click();
+  await expect(rows.last()).toContainText('First idea');
+  await expect(versionOf(page, older)).toContainText('First idea');
+  expect((await labels())[older]).toBe('First idea');
+
+  await rows.last().hover();
+  await options.click();
+  await page.getByTestId('version-name-row').click();
+  await expect(field).toHaveValue('First idea');
+  await field.fill('  Kick-off  ');
+  await save.click();
+  await expect(rows.last()).toContainText('Kick-off');
+  expect((await labels())[older]).toBe('Kick-off');
+
+  // Asked about by its name.
+  await page.getByTestId('version-restore').click();
+  await expect(page.getByTestId('confirm-dialog')).toContainText('Restore “Kick-off”?');
+  await page.keyboard.press('Escape');
+
+  await rows.last().hover();
+  await options.click();
+  await page.getByTestId('version-name-remove').click();
+  await expect(rows.last()).not.toContainText('Kick-off');
+  await expect(versionOf(page, older)).toBeVisible();
+  expect((await labels())[older]).toBeNull();
+});
+
+test('names versions from a phone', async ({ page }) => {
+  const boardId = await openBoard(page);
+  await db!.delete(boardVersions).where(eq(boardVersions.boardId, boardId));
+  const id = await addVersion(boardId, 26, [box('phone', 0, 'On a phone')]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.cf-phone-menu-button').click();
+  await page.getByTestId('drawer-board-actions').click();
+  await page.getByText('Version history', { exact: true }).click();
+
+  const list = page.getByTestId('phone-version-history');
+  const sheet = page.getByTestId('phone-name-version');
+  await list.getByTestId('version-save').click();
+  await sheet.getByTestId('version-name').fill('From my phone');
+  await sheet.getByTestId('version-name-save').click();
+  await expect(sheet).toHaveCount(0);
+  await expect(page.getByTestId('phone-banner')).toContainText('Version saved');
+  await expect(list.getByTestId('version-row').first()).toContainText('From my phone');
+
+  await list.getByTestId('version-row').last().click();
+  await expect(versionOf(page, id)).toBeVisible();
+  await page.getByTestId('version-name-row').click();
+  await expect(sheet.getByTestId('version-name-remove')).toHaveCount(0);
+  await sheet.getByTestId('version-name').fill('Sketch');
+  await sheet.getByTestId('version-name-save').click();
+  await expect(sheet).toHaveCount(0);
+  await expect(versionOf(page, id)).toContainText('Sketch');
+
+  await page.getByTestId('version-name-row').click();
+  await sheet.getByTestId('version-name-remove').click();
+  await expect(sheet).toHaveCount(0);
+  await expect(versionOf(page, id)).not.toContainText('Sketch');
+  expect((await savedVersions(boardId)).find((version) => version.id === id)!.label).toBeNull();
 });

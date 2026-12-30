@@ -1,6 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import type { BoardVersion, BoardVersionPage } from '@canvasflow/types';
-import { byDay, dayHeading, versionMoment, withNewest, withOlder } from './version-list';
+import {
+  byDay,
+  dayHeading,
+  versionMoment,
+  withChanged,
+  withNewest,
+  withOlder,
+} from './version-list';
 
 const now = new Date(2026, 11, 29, 15, 0);
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour, 40).toISOString();
@@ -69,6 +76,14 @@ describe('the list as pages arrive', () => {
     const merged = withNewest(all, again);
     expect(ids(merged)).toEqual(['e', 'd', 'c', 'b', 'a']);
     expect(merged.nextBefore).toBeNull();
+  });
+
+  it('changes a version where it stands, on an older page too', () => {
+    const all = withOlder(first, older);
+    const named = { ...older.versions[0]!, label: 'Before client review' };
+    const changed = withChanged(all, named);
+    expect(ids(changed)).toEqual(ids(all));
+    expect(changed.versions[2]).toEqual(named);
   });
 
   it('drops a version the server no longer lists', () => {

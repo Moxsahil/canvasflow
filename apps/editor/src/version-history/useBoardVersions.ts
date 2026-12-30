@@ -6,7 +6,7 @@ import { t } from '../i18n';
 import { downloadImage } from '../images/image-client';
 import { fetchPreviewImage } from '../link-cards/preview-client';
 import { listVersions, openVersion } from './version-api';
-import { withNewest, withOlder } from './version-list';
+import { withChanged, withNewest, withOlder } from './version-list';
 
 /** How often an open history asks for new versions, while the page can be seen. */
 const REFRESH_MS = 60_000;
@@ -24,6 +24,8 @@ export interface BoardVersions {
   retry: () => void;
   /** Read the newest again now, for a version that has just been added. */
   refresh: () => void;
+  /** Show a version as it has just become: named, or without its name. */
+  change: (version: BoardVersion) => void;
 }
 
 const messageOf = (error: unknown) =>
@@ -95,7 +97,13 @@ export function useBoardVersions(boardId: string, open: boolean): BoardVersions 
 
   const refresh = useCallback(() => void readNewest(), [readNewest]);
 
-  return { list, older, loadOlder, retry, refresh };
+  const change = useCallback((version: BoardVersion) => {
+    setList((held) =>
+      held.status === 'ready' ? { status: 'ready', page: withChanged(held.page, version) } : held,
+    );
+  }, []);
+
+  return { list, older, loadOlder, retry, refresh, change };
 }
 
 export type VersionScene =

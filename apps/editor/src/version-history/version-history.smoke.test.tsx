@@ -1,3 +1,4 @@
+import type { ComponentProps } from 'react';
 import { renderToString } from 'react-dom/server';
 import { describe, expect, it, vi } from 'vitest';
 import type { BoardVersionPage } from '@canvasflow/types';
@@ -23,16 +24,19 @@ const render = (
   list: BoardVersions['list'],
   onUpgrade?: () => void,
   viewedId: string | null = null,
+  extra: Partial<ComponentProps<typeof VersionHistoryPanel>> = {},
 ) =>
   renderToString(
     <VersionHistoryPanel
-      versions={{ list, older: 'idle', loadOlder: noop, retry: noop, refresh: noop }}
+      versions={{ list, older: 'idle', loadOlder: noop, retry: noop, refresh: noop, change: noop }}
       viewedId={viewedId}
       onView={noop}
       onCurrent={noop}
       onUpgrade={onUpgrade}
       onClose={noop}
       dark={false}
+      container={null}
+      {...extra}
     />,
   );
 
@@ -65,6 +69,23 @@ describe('VersionHistoryPanel', () => {
       /aria-current="true"[^>]*data-testid="([^"]+)"/.exec(html)?.[1];
     expect(marked(render({ status: 'ready', page: page() }))).toBe('version-current');
     expect(marked(render({ status: 'ready', page: page() }, undefined, 'v1'))).toBe('version-row');
+  });
+
+  it('shows a name with when it was, and offers naming only to whoever may', () => {
+    const [version] = page().versions;
+    const named = page({ versions: [{ ...version!, label: 'Before client review' }] });
+    const looking = render({ status: 'ready', page: named });
+    expect(looking).toContain('Before client review');
+    expect(looking).toMatch(/\d:\d\d/);
+    expect(looking).not.toContain('version-options');
+    expect(looking).not.toContain('version-save');
+    const editing = render({ status: 'ready', page: named }, undefined, null, {
+      onSave: noop,
+      onName: noop,
+      onRemoveName: noop,
+    });
+    expect(editing).toContain('Options for Before client review');
+    expect(editing).toContain('Save this version');
   });
 
   it('says so when there is nothing yet, more to load, or an error', () => {

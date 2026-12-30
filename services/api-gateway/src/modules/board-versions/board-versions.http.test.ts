@@ -224,6 +224,22 @@ describe('keeping the board as it is now', () => {
     ]);
   });
 
+  it('passes on a name for it, tidied, and refuses one that is not a name', async () => {
+    const asked = ask().mockResolvedValue({ ok: true });
+    const save = (label: unknown) =>
+      owner.client.request('POST', `/boards/${boardId}/versions`, { body: { label } });
+    expect((await save('  Before  client review ')).status).toBe(204);
+    expect(asked.mock.calls[0]![2]).toEqual({
+      boardId,
+      userId: owner.id,
+      label: 'Before client review',
+    });
+    for (const bad of ['', '   ', 5, null, 'x'.repeat(81)]) {
+      expect((await save(bad)).status).toBe(400);
+    }
+    expect(asked).toHaveBeenCalledTimes(1);
+  });
+
   it('says so when it could not be kept', async () => {
     ask().mockResolvedValue(null);
     expect((await keep(owner)).status).toBe(503);
@@ -241,5 +257,71 @@ describe('keeping the board as it is now', () => {
     await gateway.db.update(boards).set({ archivedAt: new Date() }).where(eq(boards.id, boardId));
     expect((await keep(owner)).status).toBe(403);
     expect(asked).not.toHaveBeenCalled();
+  });
+});
+
+describe('naming a version', () => {
+  const name = (account: TestAccount, versionId: string, label: unknown, on = boardId) =>
+    account.client.request<{ data: BoardVersionDrawing }>(
+      'PATCH',
+      `/boards/${on}/versions/${versionId}`,
+      { body: { label } },
+    );
+  const labels = async () => (await list(owner)).body.data.versions.map((it) => it.label);
+
+  it('names it, names it again, and takes the name away, for any editor', async () => {
+    const editor = await signUpAndIn(gateway, 'Editor');
+    await shareBoard(gateway, boardId, editor, 'editor', owner);
+    await drawn([2, 1]);
+    const id = await idOf(2);
+    const before = (await list(owner)).body.data.versions[1]!;
+
+    const reply = await name(editor, id, '  Before  client review ');
+    expect(reply.status).toBe(200);
+    // Still by whoever drew it, and still from when they did.
+    expect(reply.body.data).toEqual({ ...before, label: 'Before client review' });
+    expect(await labels()).toEqual([null, 'Before client review']);
+    await name(owner, id, 'Approved');
+    expect(await labels()).toEqual([null, 'Approved']);
+    await name(editor, id, null);
+    expect(await labels()).toEqual([null, null]);
+  });
+
+  it('finishes a version the board was still being saved to', async () => {
+    const save = (it: string) =>
+      recordBoardVersion(gateway.db, { boardId, authorId: owner.id, drawing: drawing(it) });
+    await save('a');
+    expect(await save('b')).toBe('updated');
+    const id = (await list(owner)).body.data.versions[0]!.id;
+    await name(owner, id, 'Draft');
+    expect(await save('c')).toBe('started');
+    await name(owner, id, null);
+    expect((await open(owner, id)).body.data.shapes).toEqual([{ id: 'b' }]);
+  });
+
+  it('refuses what is not a name, and leaves the version alone', async () => {
+    await drawn([1]);
+    const id = await idOf(1);
+    for (const bad of ['', '  ', 5, undefined, 'x'.repeat(81)]) {
+      expect((await name(owner, id, bad)).status).toBe(400);
+    }
+    expect(await labels()).toEqual([null]);
+  });
+
+  it('is only for people who can edit the board, and versions it can reach', async () => {
+    const [viewer, outsider] = [
+      await signUpAndIn(gateway, 'Viewer'),
+      await signUpAndIn(gateway, 'Outsider'),
+    ];
+    await shareBoard(gateway, boardId, viewer, 'viewer', owner);
+    await drawn([50, 20, 1]);
+    const id = await idOf(1);
+    const other = await createBoard(owner, workspaceId, 'Other');
+    expect((await name(viewer, id, 'x')).status).toBe(403);
+    expect((await name(outsider, id, 'x')).status).toBe(404);
+    expect((await name(owner, id, 'x', other)).status).toBe(404);
+    expect((await name(owner, await idOf(50), 'x')).status).toBe(404);
+    await gateway.db.update(boards).set({ archivedAt: new Date() }).where(eq(boards.id, boardId));
+    expect((await name(owner, id, 'x')).status).toBe(403);
   });
 });

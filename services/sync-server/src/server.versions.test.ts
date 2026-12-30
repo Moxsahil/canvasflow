@@ -275,6 +275,41 @@ describe('keeping a version before an older one is brought back', () => {
     expect((await versionsOf(s.boardId)).map(shapeIds)).toEqual([['a'], ['older', 'next']]);
   });
 
+  it('keeps the board under a name, and never takes a name from another', async () => {
+    const s = await seed();
+    const srv = await server();
+    const { doc } = await join(srv, s);
+    const save = async (label: unknown) =>
+      (await keep(srv, { boardId: s.boardId, userId: s.owner.userId, label })).status;
+    const saved = async () =>
+      (
+        await sql<Version & { label: string | null }>(
+          'select * from board_versions where board_id = $1 order by created_at',
+          [s.boardId],
+        )
+      ).map((version) => [version.label, shapeIds(version)]);
+
+    // Even a board with nothing on it yet, when somebody asks.
+    expect(await save(' Before   anything ')).toBe(200);
+    expect(await saved()).toEqual([['Before anything', []]]);
+
+    draw(doc, 'a');
+    await arrived(srv, s, 1);
+    expect(await save(undefined)).toBe(200);
+    // The version that holds this drawing already, unnamed, takes the name.
+    expect(await save('Draft')).toBe(200);
+    expect(await save('Draft')).toBe(200);
+    expect(await save('For review')).toBe(200);
+    expect(await saved()).toEqual([
+      ['Before anything', []],
+      ['Draft', ['a']],
+      ['For review', ['a']],
+    ]);
+
+    for (const bad of ['  ', 7, null, 'x'.repeat(81)]) expect(await save(bad)).toBe(400);
+    expect(await saved()).toHaveLength(3);
+  });
+
   it('keeps the last save of a board nobody has open', async () => {
     const s = await seed();
     const saved = new Y.Doc();

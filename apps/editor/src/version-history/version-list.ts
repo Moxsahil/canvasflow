@@ -66,6 +66,14 @@ export function byDay(
   return days;
 }
 
+/** One version changed where it stands, wherever down the list that is. */
+export function withChanged(held: BoardVersionPage, changed: BoardVersion): BoardVersionPage {
+  return {
+    ...held,
+    versions: held.versions.map((version) => (version.id === changed.id ? changed : version)),
+  };
+}
+
 /** The page after the ones held, added to them. */
 export function withOlder(held: BoardVersionPage, older: BoardVersionPage): BoardVersionPage {
   const known = new Set(held.versions.map((version) => version.id));
