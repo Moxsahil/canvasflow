@@ -126,6 +126,8 @@ export function StyleHalo({
   canReorder,
   onStyleChange,
   layerActions,
+  getBoardColors,
+  onPickFromBoard,
   darkMode,
   bucket = false,
   hasText = false,
@@ -489,6 +491,8 @@ export function StyleHalo({
           title={t('style.textColour')}
           value={style.textColor ?? paintStroke(style.strokeColor)}
           swatches={TEXT_SWATCHES}
+          getBoardColors={getBoardColors}
+          onPickFromBoard={onPickFromBoard}
           position={menuPosition()}
           trigger={open.trigger}
           onChange={(next, transient) =>
@@ -520,6 +524,8 @@ export function StyleHalo({
                   ? NOTE_SWATCHES
                   : BACKGROUND_SWATCHES
           }
+          getBoardColors={getBoardColors}
+          onPickFromBoard={onPickFromBoard}
           paint={open.menu === 'stroke' ? paintStroke : undefined}
           position={menuPosition()}
           trigger={open.trigger}

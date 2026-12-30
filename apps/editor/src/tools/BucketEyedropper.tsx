@@ -21,7 +21,8 @@ interface BucketEyedropperProps {
 
 /**
  * The bucket's pipette, up for as long as Alt is held: a click anywhere on the
- * board takes the colour under it as the colour to pour.
+ * board takes the colour under it as the colour to pour. The colour picker
+ * brings up the same one, for a single pick.
  *
  * A layer over the board rather than a mode of the board's own pointer
  * handling, so a press here can never reach the canvas and pour by mistake.
