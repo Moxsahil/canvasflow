@@ -2058,5 +2058,14 @@
   "history.saveFailed": "无法保存该版本。请稍后再试。",
   "history.nameFailed": "无法保存名称。请稍后再试。",
   "history.restoreNamed": "恢复“{{name}}”？",
-  "history.restoredNamed": "已恢复“{{name}}”"
+  "history.restoredNamed": "已恢复“{{name}}”",
+  "history.copyThis": "创建副本…",
+  "history.copyTitle": "为此版本创建副本",
+  "history.copyHint": "用这份绘图及其图片新建一个白板。当前白板保持不变，评论也留在这里。",
+  "history.copyName": "{{name}} 的副本",
+  "history.copy": "创建副本",
+  "history.copying": "正在复制…",
+  "history.copied": "已创建“{{name}}”",
+  "history.copyFailed": "无法创建副本。请稍后再试。",
+  "history.copyFull": "您的套餐剩余存储空间不足，无法保存此版本的图片。"
 }

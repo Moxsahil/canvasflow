@@ -31,12 +31,13 @@
   z-index: var(--zIndex-layerUI);
 }
 
-/* On a phone, Restore is along the bottom, under the thumb. The zoom bar
+/* On a phone, what can be done with it is along the bottom, under the thumb. The zoom bar
    stands above it. */
 .cf-version-foot {
   position: absolute;
   inset: auto 1rem calc(1rem + env(safe-area-inset-bottom));
   display: flex;
+  justify-content: flex-end;
   gap: 0.625rem;
   z-index: var(--zIndex-layerUI);
 }

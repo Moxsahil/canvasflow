@@ -2119,5 +2119,14 @@
   "history.saveFailed": "Die Version konnte nicht gespeichert werden. Versuch es gleich noch einmal.",
   "history.nameFailed": "Der Name konnte nicht gespeichert werden. Versuch es gleich noch einmal.",
   "history.restoreNamed": "„{{name}}“ wiederherstellen?",
-  "history.restoredNamed": "„{{name}}“ wiederhergestellt"
+  "history.restoredNamed": "„{{name}}“ wiederhergestellt",
+  "history.copyThis": "Kopie erstellen…",
+  "history.copyTitle": "Kopie dieser Version erstellen",
+  "history.copyHint": "Ein neues Board mit dieser Zeichnung und ihren Bildern. Dieses Board bleibt, wie es ist, und seine Kommentare bleiben hier.",
+  "history.copyName": "Kopie von {{name}}",
+  "history.copy": "Kopie erstellen",
+  "history.copying": "Wird kopiert…",
+  "history.copied": "„{{name}}“ erstellt",
+  "history.copyFailed": "Die Kopie konnte nicht erstellt werden. Versuch es gleich noch einmal.",
+  "history.copyFull": "In deinem Tarif ist nicht genug Speicher für die Bilder dieser Version frei."
 }

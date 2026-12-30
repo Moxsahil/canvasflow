@@ -2119,5 +2119,14 @@
   "history.saveFailed": "वर्शन सेव नहीं हो सका। थोड़ी देर में फिर कोशिश करें।",
   "history.nameFailed": "नाम सेव नहीं हो सका। थोड़ी देर में फिर कोशिश करें।",
   "history.restoreNamed": "“{{name}}” वापस लाएँ?",
-  "history.restoredNamed": "“{{name}}” वापस लाया गया"
+  "history.restoredNamed": "“{{name}}” वापस लाया गया",
+  "history.copyThis": "कॉपी बनाएँ…",
+  "history.copyTitle": "इस वर्शन की कॉपी बनाएँ",
+  "history.copyHint": "इस ड्रॉइंग और इसकी तस्वीरों वाला एक नया बोर्ड। यह बोर्ड जैसा है वैसा ही रहता है, और इसके कमेंट यहीं रहते हैं।",
+  "history.copyName": "{{name}} की कॉपी",
+  "history.copy": "कॉपी बनाएँ",
+  "history.copying": "कॉपी हो रहा है…",
+  "history.copied": "“{{name}}” बन गया",
+  "history.copyFailed": "कॉपी नहीं बन सकी। थोड़ी देर में फिर कोशिश करें।",
+  "history.copyFull": "इस वर्शन की तस्वीरों के लिए आपके प्लान में काफ़ी स्टोरेज नहीं बचा है।"
 }

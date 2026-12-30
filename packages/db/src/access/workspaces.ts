@@ -572,6 +572,8 @@ export interface CreateBoardInput {
   userId: string;
   workspaceId: string;
   title?: string;
+  /** Its id, for a board whose files were stored before it was made. */
+  id?: string;
 }
 
 /**
@@ -586,7 +588,7 @@ export interface CreateBoardInput {
  * by a removal landing in between.
  */
 export async function createBoardInWorkspace(
-  db: Database,
+  db: Pick<Database, 'execute'>,
   input: CreateBoardInput,
 ): Promise<BoardSummary | null> {
   const title = input.title?.trim() || DEFAULT_BOARD_TITLE;
@@ -594,8 +596,8 @@ export async function createBoardInWorkspace(
   const result = await db.execute<
     { updatedAt: string; archivedAt: null } & Omit<BoardSummary, 'updatedAt' | 'archivedAt'>
   >(sql`
-    INSERT INTO boards (workspace_id, owner_id, title, visibility)
-    SELECT ${input.workspaceId}::uuid, ${input.userId}::uuid, ${title}, 'workspace'::board_visibility
+    INSERT INTO boards (id, workspace_id, owner_id, title, visibility)
+    SELECT ${input.id ?? globalThis.crypto.randomUUID()}::uuid, ${input.workspaceId}::uuid, ${input.userId}::uuid, ${title}, 'workspace'::board_visibility
     WHERE EXISTS (
       SELECT 1 FROM memberships
       INNER JOIN workspace ON workspace.id = memberships.workspace_id
@@ -701,7 +703,10 @@ export async function ensureBoardForUser(
  * The workspace new boards land in: the one they joined first, so repeated
  * creations stay together. Creates a personal one when they have none.
  */
-async function ensureDefaultWorkspace(db: Database, input: EnsureBoardInput): Promise<string> {
+export async function ensureDefaultWorkspace(
+  db: Database,
+  input: EnsureBoardInput,
+): Promise<string> {
   const [existing] = await db
     .select({ workspaceId: memberships.workspaceId })
     .from(memberships)

@@ -2119,5 +2119,14 @@
   "history.saveFailed": "Não foi possível salvar a versão. Tente de novo daqui a pouco.",
   "history.nameFailed": "Não foi possível salvar o nome. Tente de novo daqui a pouco.",
   "history.restoreNamed": "Restaurar “{{name}}”?",
-  "history.restoredNamed": "“{{name}}” restaurada"
+  "history.restoredNamed": "“{{name}}” restaurada",
+  "history.copyThis": "Fazer uma cópia…",
+  "history.copyTitle": "Fazer uma cópia desta versão",
+  "history.copyHint": "Um quadro novo com este desenho e suas imagens. Este quadro fica como está, e os comentários ficam aqui.",
+  "history.copyName": "Cópia de {{name}}",
+  "history.copy": "Fazer uma cópia",
+  "history.copying": "Copiando…",
+  "history.copied": "“{{name}}” criado",
+  "history.copyFailed": "Não foi possível fazer a cópia. Tente de novo daqui a pouco.",
+  "history.copyFull": "Não resta armazenamento suficiente no seu plano para as imagens desta versão."
 }

@@ -1,10 +1,12 @@
 import { Injectable, Logger, ServiceUnavailableException } from '@nestjs/common';
 import {
+  CopyObjectCommand,
   DeleteObjectsCommand,
   GetObjectCommand,
   ListObjectsV2Command,
   PutObjectCommand,
   S3Client,
+  S3ServiceException,
 } from '@aws-sdk/client-s3';
 import { getSignedUrl } from '@aws-sdk/s3-request-presigner';
 import type { ObjectStore } from '@canvasflow/db';
@@ -186,6 +188,29 @@ export class StorageService {
         ContentLength: options.body.length,
       }),
     );
+  }
+
+  /**
+   * Copy one object to another key, inside storage: the bytes never pass
+   * through here. False when there is nothing under `from`.
+   */
+  async copyObject(options: { from: string; to: string }): Promise<boolean> {
+    const { client, bucket } = this.require();
+    try {
+      await client.send(
+        new CopyObjectCommand({
+          Bucket: bucket,
+          Key: options.to,
+          CopySource: [bucket, ...options.from.split('/')].map(encodeURIComponent).join('/'),
+        }),
+      );
+      return true;
+    } catch (error) {
+      if (error instanceof S3ServiceException && error.$metadata.httpStatusCode === 404) {
+        return false;
+      }
+      throw error;
+    }
   }
 
   /**

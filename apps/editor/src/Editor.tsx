@@ -210,6 +210,7 @@ import { useBoardFonts } from './fonts/useBoardFonts';
 import { pointerCursorValue } from './canvas/pointer-cursor';
 import { bucketCursorValue } from './canvas/bucket-cursor';
 import { useCameraPersistence } from './canvas/useCameraPersistence';
+import { readCamera, storeCamera } from './canvas/camera-storage';
 import { bucketFillColor, canvasBackgroundFor, nextBucketColor } from './properties/palette';
 import { planBucketFill } from './tools/bucket-fill';
 import { BucketEyedropper } from './tools/BucketEyedropper';
@@ -416,10 +417,12 @@ import {
   SHARED_WITH_YOU,
   forgetSidebarLists,
   useBoardSwitcher,
+  type BoardSummary,
 } from './workspace';
 import { useBillingReadAhead } from './billing/billing-cache';
 import type { UpgradeVia } from './billing/upgrade-back';
 import {
+  CopyVersion,
   NameVersion,
   PhoneVersionHistory,
   VersionHistoryPanel,
@@ -6401,6 +6404,23 @@ export function Editor({ boardId, local = false }: EditorProps) {
   /** The version being named, or the board as it is while it is saved under a name. */
   const [namingVersion, setNamingVersion] = useState<NamingTarget | null>(null);
   const stopNaming = useCallback(() => setNamingVersion(null), []);
+  /** The version a new board is being made of. */
+  const [copyingVersion, setCopyingVersion] = useState<BoardVersion | null>(null);
+  const stopCopying = useCallback(() => setCopyingVersion(null), []);
+  const { listBoard, openBoard } = boardSwitcher;
+  const versionCopied = useCallback(
+    (board: BoardSummary, waiting: boolean) => {
+      listBoard(board);
+      // It opens where this one was being looked at: the drawing sits at the
+      // same place on it, which is rarely where an unvisited board opens.
+      const here = readCamera(boardId);
+      if (here) storeCamera(board.id, here);
+      // Stays up over the new board, which is the whole editor built again.
+      showToast(t('history.copied', { name: board.title }));
+      if (waiting) openBoard(board.id);
+    },
+    [boardId, listBoard, openBoard, showToast, t],
+  );
   const saveCurrentVersion = useCallback(() => setNamingVersion('current'), []);
   /** Show a version as it is now named, in the list and over the board. */
   const versionNamed = useCallback(
@@ -9814,7 +9834,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 // An archived board, or one a viewer has open, is only looked at.
                 onRestore={user?.readOnly === false ? restoreVersion : undefined}
                 onName={user?.readOnly === false ? setNamingVersion : undefined}
-                paused={namingVersion !== null}
+                onCopy={setCopyingVersion}
+                paused={namingVersion !== null || copyingVersion !== null}
                 connected={syncStatus === 'connected'}
                 phone={phone}
               />
@@ -9828,6 +9849,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onSave={user?.readOnly === false ? saveCurrentVersion : undefined}
                 onName={user?.readOnly === false ? setNamingVersion : undefined}
                 onRemoveName={removeVersionName}
+                onCopy={setCopyingVersion}
                 onUpgrade={managesBoardWorkspace ? upgradeFromHistory : undefined}
                 onClose={closeHistory}
                 dark={resolvedTheme === 'dark'}
@@ -9855,6 +9877,18 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 container={editorRoot}
                 onDone={versionNamed}
                 onClose={stopNaming}
+              />
+            )}
+            {historyShown && copyingVersion !== null && (
+              <CopyVersion
+                version={copyingVersion}
+                boardId={boardId}
+                boardTitle={boardTitle}
+                phone={phone}
+                theme={presenceTheme}
+                container={editorRoot}
+                onDone={versionCopied}
+                onClose={stopCopying}
               />
             )}
 

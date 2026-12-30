@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react';
-import { BookmarkPlus, BookmarkX, Ellipsis, History, Pencil, X } from 'lucide-react';
+import { BookmarkPlus, BookmarkX, Copy, Ellipsis, History, Pencil, X } from 'lucide-react';
 import { PLAN_NAMES, type BoardVersion, type BoardVersionPage } from '@canvasflow/types';
 import { presenceColorFor, presenceTagTextColor } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
@@ -40,6 +40,8 @@ export interface VersionHistoryProps {
   /** Likewise: asks for a name for a version. */
   onName?: (version: BoardVersion) => void;
   onRemoveName?: (version: BoardVersion) => void;
+  /** Asks for a name for a new board made of a version. */
+  onCopy: (version: BoardVersion) => void;
   /** Given to whoever can change the workspace's plan. */
   onUpgrade?: () => void;
   onClose: () => void;
@@ -79,6 +81,7 @@ export function VersionHistoryPanel({
   onSave,
   onName,
   onRemoveName,
+  onCopy,
   onUpgrade,
   onClose,
   dark,
@@ -168,9 +171,7 @@ export function VersionHistoryPanel({
                       testId="version-row"
                     >
                       {version.label ? (
-                        <span
-                          className={cn('flex min-w-0 flex-col gap-0.5 py-0.5', onName && 'pr-6')}
-                        >
+                        <span className="flex min-w-0 flex-col gap-0.5 py-0.5 pr-6">
                           <span className="truncate font-medium">{version.label}</span>
                           <span className="truncate text-neutral-500 tabular-nums dark:text-neutral-400">
                             {versionTime(version.savedAt)} · {version.author.name}
@@ -181,27 +182,21 @@ export function VersionHistoryPanel({
                           <span className="shrink-0 font-medium tabular-nums">
                             {versionTime(version.savedAt)}
                           </span>
-                          <span
-                            className={cn(
-                              'min-w-0 truncate text-neutral-500 dark:text-neutral-400',
-                              // Room for the row's menu, so the name does not
-                              // move as it comes up.
-                              onName && 'pr-6',
-                            )}
-                          >
+                          {/* Room for the row's menu, so the name does not move
+                              as it comes up. */}
+                          <span className="min-w-0 truncate pr-6 text-neutral-500 dark:text-neutral-400">
                             {version.author.name}
                           </span>
                         </>
                       )}
                     </VersionRow>
-                    {onName && (
-                      <VersionMenu
-                        version={version}
-                        onName={onName}
-                        onRemoveName={onRemoveName}
-                        container={container}
-                      />
-                    )}
+                    <VersionMenu
+                      version={version}
+                      onName={onName}
+                      onRemoveName={onRemoveName}
+                      onCopy={onCopy}
+                      container={container}
+                    />
                   </li>
                 ))}
               </ul>
@@ -235,16 +230,15 @@ export function VersionHistoryPanel({
   );
 }
 
-/** Naming, on a version's row: shown on hover and focus, and always on a touch screen. */
+/** What can be done with a version, on its row: shown on hover and focus, and always on a touch screen. */
 function VersionMenu({
   version,
   onName,
   onRemoveName,
+  onCopy,
   container,
-}: {
+}: Pick<VersionHistoryProps, 'onName' | 'onRemoveName' | 'onCopy'> & {
   version: BoardVersion;
-  onName: (version: BoardVersion) => void;
-  onRemoveName?: (version: BoardVersion) => void;
   container: HTMLElement | null;
 }) {
   const t = useT();
@@ -266,12 +260,21 @@ function VersionMenu({
         </button>
       </InlineDropdownMenuTrigger>
       <InlineDropdownMenuContent container={container} align="end" sideOffset={4}>
+        {onName && (
+          <InlineDropdownMenuItem
+            icon={<Pencil aria-hidden="true" />}
+            onSelect={() => onName(version)}
+            data-testid="version-name-row"
+          >
+            {version.label ? t('common.renameEllipsis') : t('history.nameThis')}
+          </InlineDropdownMenuItem>
+        )}
         <InlineDropdownMenuItem
-          icon={<Pencil aria-hidden="true" />}
-          onSelect={() => onName(version)}
-          data-testid="version-name-row"
+          icon={<Copy aria-hidden="true" />}
+          onSelect={() => onCopy(version)}
+          data-testid="version-copy"
         >
-          {version.label ? t('common.renameEllipsis') : t('history.nameThis')}
+          {t('history.copyThis')}
         </InlineDropdownMenuItem>
         {version.label && onRemoveName && (
           <InlineDropdownMenuItem
@@ -350,7 +353,7 @@ export function PhoneVersionHistory({
   onClose,
   theme,
   container,
-}: Omit<VersionHistoryProps, 'viewedId' | 'onCurrent' | 'onName' | 'onRemoveName'> & {
+}: Omit<VersionHistoryProps, 'viewedId' | 'onCurrent' | 'onName' | 'onRemoveName' | 'onCopy'> & {
   theme: SurfaceTheme;
   container: HTMLElement | null;
 }) {

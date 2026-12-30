@@ -47,6 +47,7 @@ function state(manageTarget: ManageTarget | null, lists: Record<string, Workspac
     openBoard: noop,
     createBoard: noop,
     addBoard: () => Promise.reject(new Error('not in this test')),
+    listBoard: () => {},
     createWorkspace: noop,
     renameBoard: done,
     renameTarget: null,
