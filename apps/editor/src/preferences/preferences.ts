@@ -16,6 +16,7 @@ export interface EditorPreferences {
   selectOnWrap: boolean;
   arrowBinding: boolean;
   dynamicSize: boolean;
+  randomColors: boolean;
   pasteAtCursor: boolean;
   penMode: boolean;
   focusMode: boolean;
@@ -47,6 +48,7 @@ export const DEFAULT_PREFERENCES: EditorPreferences = {
   selectOnWrap: true,
   arrowBinding: true,
   dynamicSize: false,
+  randomColors: false,
   pasteAtCursor: false,
   penMode: false,
   focusMode: false,
@@ -165,6 +167,11 @@ export const PREFERENCE_GROUPS: readonly PreferenceGroupMeta[] = [
         id: 'dynamicSize',
         labelKey: 'preferences.dynamicSize',
         hintKey: 'preferences.dynamicSize.hint',
+      },
+      {
+        id: 'randomColors',
+        labelKey: 'preferences.randomColors',
+        hintKey: 'preferences.randomColors.hint',
       },
       {
         id: 'pasteAtCursor',

@@ -219,6 +219,7 @@ import { useEdgeScroll } from './canvas/hooks/useEdgeScroll';
 import { AppSidebar, readSidebarState, SidebarCornerButton } from './menu';
 import { SidebarInset, SidebarProvider, SidebarTrigger } from '@/components/ui/sidebar';
 import { PhoneToolTray, Toolbar } from './toolbar/Toolbar';
+import { RandomColorsButton } from './toolbar/RandomColorsButton';
 import { ToolLockButton } from './toolbar/ToolLockButton';
 import { GlassDock, GlassDockItem } from '@/components/ui/glass-dock';
 import { MenuGlide } from '@/components/ui/menu-look';
@@ -8014,6 +8015,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
     preferences.set('toolLock', !preferences.values.toolLock);
   }, [preferences]);
 
+  const toggleRandomColors = useCallback(() => {
+    preferences.set('randomColors', !preferences.values.randomColors);
+  }, [preferences]);
+
   const toggleSnapping = useCallback(() => {
     preferences.set('snapToObjects', !preferences.values.snapToObjects);
   }, [preferences]);
@@ -8175,6 +8180,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
   useEffect(() => {
     actorRef.send({ type: 'SET_DYNAMIC_SIZE', enabled: preferences.values.dynamicSize });
   }, [actorRef, preferences.values.dynamicSize]);
+
+  useEffect(() => {
+    actorRef.send({ type: 'SET_RANDOM_COLORS', enabled: preferences.values.randomColors });
+  }, [actorRef, preferences.values.randomColors]);
 
   // A phone puts a shape down with a tap as well as a drag.
   useEffect(() => {
@@ -9510,14 +9519,21 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 {showPanningHint && !flowOn && <PanningHint theme={presenceTheme} />}
                 {showBranchHint && <BranchHint theme={presenceTheme} />}
                 {showWelcome && <WelcomeToolbarHint />}
-                {/* Above the bar, and not for viewers: it governs what happens
-                    after a tool draws, and a viewer's tools never do. */}
+                {/* Above the bar, and not for viewers: they govern what a tool
+                    draws and what happens after, and a viewer's never draw. */}
                 {!readOnly && (
-                  <ToolLockButton
-                    activeTool={activeTool}
-                    locked={preferences.values.toolLock}
-                    onToggle={toggleToolLock}
-                  />
+                  <div className="flex self-end empty:hidden">
+                    <RandomColorsButton
+                      activeTool={activeTool}
+                      on={preferences.values.randomColors}
+                      onToggle={toggleRandomColors}
+                    />
+                    <ToolLockButton
+                      activeTool={activeTool}
+                      locked={preferences.values.toolLock}
+                      onToggle={toggleToolLock}
+                    />
+                  </div>
                 )}
                 <GlassDock aria-label={t('toolbar.editingTools')}>
                   <Toolbar

@@ -194,6 +194,22 @@ export interface ToolMachineContext {
   dynamicSize: boolean;
 
   /**
+   * Whether every new shape is dealt a colour of its own instead of taking the
+   * one in `itemStyle`. Mirrored from the `randomColors` preference.
+   */
+  randomColors: boolean;
+
+  /** The colours dealt lately, oldest first, so the next is not one of them. */
+  recentColors: string[];
+
+  /**
+   * The style the stroke being sketched is drawn in, settled when it starts:
+   * the shape is made afresh on every move, and must not change colour as it
+   * is. Null when nothing is being sketched.
+   */
+  sketchStyle: ItemStyle | null;
+
+  /**
    * Whether a press with a shape tool that never became a drag puts down a
    * shape of the usual size, centred on the press. On for a phone, where a
    * drag the length of a shape is a lot to ask of a thumb; off elsewhere,
@@ -265,6 +281,7 @@ export type ToolMachineEvent =
   | { type: 'SET_ITEM_STYLE'; style: Partial<ItemStyle> }
   | { type: 'SET_TOOL_LOCK'; locked: boolean }
   | { type: 'SET_DYNAMIC_SIZE'; enabled: boolean }
+  | { type: 'SET_RANDOM_COLORS'; enabled: boolean }
   | { type: 'SET_TAP_TO_PLACE'; enabled: boolean }
   | { type: 'ERASE_MARK'; ids: readonly string[]; restore: boolean }
   | { type: 'INTERNAL_UPDATE_SHAPES'; shapes: Shape[] };
