@@ -36,6 +36,7 @@ const render = (
       onClose={noop}
       dark={false}
       container={null}
+      onCopy={noop}
       {...extra}
     />,
   );
@@ -77,7 +78,8 @@ describe('VersionHistoryPanel', () => {
     const looking = render({ status: 'ready', page: named });
     expect(looking).toContain('Before client review');
     expect(looking).toMatch(/\d:\d\d/);
-    expect(looking).not.toContain('version-options');
+    // An archived board's versions can still be copied from.
+    expect(looking).toContain('version-options');
     expect(looking).not.toContain('version-save');
     const editing = render({ status: 'ready', page: named }, undefined, null, {
       onSave: noop,

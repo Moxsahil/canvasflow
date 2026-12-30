@@ -2119,5 +2119,14 @@
   "history.saveFailed": "Non è stato possibile salvare la versione. Riprova tra un momento.",
   "history.nameFailed": "Non è stato possibile salvare il nome. Riprova tra un momento.",
   "history.restoreNamed": "Ripristinare “{{name}}”?",
-  "history.restoredNamed": "“{{name}}” ripristinata"
+  "history.restoredNamed": "“{{name}}” ripristinata",
+  "history.copyThis": "Crea una copia…",
+  "history.copyTitle": "Crea una copia di questa versione",
+  "history.copyHint": "Una nuova lavagna con questo disegno e le sue immagini. Questa lavagna resta com’è e i suoi commenti restano qui.",
+  "history.copyName": "Copia di {{name}}",
+  "history.copy": "Crea una copia",
+  "history.copying": "Copia in corso…",
+  "history.copied": "“{{name}}” creata",
+  "history.copyFailed": "Non è stato possibile creare la copia. Riprova tra un momento.",
+  "history.copyFull": "Nel tuo piano non resta spazio sufficiente per le immagini di questa versione."
 }

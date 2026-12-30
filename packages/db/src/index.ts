@@ -11,6 +11,7 @@ export * from './access/boards.js';
 export * from './access/board-trash.js';
 export * from './access/board-purge.js';
 export * from './access/board-versions.js';
+export * from './access/board-copies.js';
 export * from './access/workspaces.js';
 export * from './access/access-requests.js';
 export * from './access/share-links.js';

@@ -2058,5 +2058,14 @@
   "history.saveFailed": "バージョンを保存できませんでした。しばらくしてからもう一度お試しください。",
   "history.nameFailed": "名前を保存できませんでした。しばらくしてからもう一度お試しください。",
   "history.restoreNamed": "「{{name}}」を復元しますか？",
-  "history.restoredNamed": "「{{name}}」を復元しました"
+  "history.restoredNamed": "「{{name}}」を復元しました",
+  "history.copyThis": "コピーを作成…",
+  "history.copyTitle": "このバージョンのコピーを作成",
+  "history.copyHint": "この図と画像を含む新しいボードを作成します。このボードはそのままで、コメントもここに残ります。",
+  "history.copyName": "{{name}} のコピー",
+  "history.copy": "コピーを作成",
+  "history.copying": "コピー中…",
+  "history.copied": "「{{name}}」を作成しました",
+  "history.copyFailed": "コピーを作成できませんでした。しばらくしてからもう一度お試しください。",
+  "history.copyFull": "このバージョンの画像を保存するには、プランのストレージの空きが足りません。"
 }

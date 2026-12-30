@@ -2119,5 +2119,14 @@
   "history.saveFailed": "La version n’a pas pu être enregistrée. Réessayez dans un instant.",
   "history.nameFailed": "Le nom n’a pas pu être enregistré. Réessayez dans un instant.",
   "history.restoreNamed": "Restaurer « {{name}} » ?",
-  "history.restoredNamed": "« {{name}} » restaurée"
+  "history.restoredNamed": "« {{name}} » restaurée",
+  "history.copyThis": "Créer une copie…",
+  "history.copyTitle": "Créer une copie de cette version",
+  "history.copyHint": "Un nouveau tableau avec ce dessin et ses images. Ce tableau reste tel quel, et ses commentaires restent ici.",
+  "history.copyName": "Copie de {{name}}",
+  "history.copy": "Créer une copie",
+  "history.copying": "Copie en cours…",
+  "history.copied": "« {{name}} » créé",
+  "history.copyFailed": "La copie n’a pas pu être créée. Réessayez dans un instant.",
+  "history.copyFull": "Il ne reste pas assez de stockage dans votre forfait pour les images de cette version."
 }

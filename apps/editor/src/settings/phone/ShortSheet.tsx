@@ -18,6 +18,7 @@ const DISMISS_DRAG = 110;
 export function ShortSheet({
   title,
   sub,
+  wrapSub = false,
   theme,
   page,
   onBack,
@@ -28,6 +29,8 @@ export function ShortSheet({
 }: {
   title: string;
   sub?: string;
+  /** `sub` is a sentence to be read whole, not a name to be cut short. */
+  wrapSub?: boolean;
   theme: SurfaceTheme;
   /** Names the page on show, so moving to another slides it in. */
   page: string;
@@ -122,7 +125,11 @@ export function ShortSheet({
           )}
         >
           <h2 className="ms-h">{title}</h2>
-          {sub ? <div className="ms-sub">{sub}</div> : <div style={{ height: 10 }} />}
+          {sub ? (
+            <div className={cn('ms-sub', wrapSub && 'wrap')}>{sub}</div>
+          ) : (
+            <div style={{ height: 10 }} />
+          )}
           <SlotsContext.Provider value={slots}>{children}</SlotsContext.Provider>
         </div>
         <div className="st-cta" ref={setCta} />

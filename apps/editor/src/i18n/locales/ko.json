@@ -2058,5 +2058,14 @@
   "history.saveFailed": "버전을 저장하지 못했습니다. 잠시 후 다시 시도하세요.",
   "history.nameFailed": "이름을 저장하지 못했습니다. 잠시 후 다시 시도하세요.",
   "history.restoreNamed": "“{{name}}” 버전을 복원할까요?",
-  "history.restoredNamed": "“{{name}}” 버전을 복원했습니다"
+  "history.restoredNamed": "“{{name}}” 버전을 복원했습니다",
+  "history.copyThis": "사본 만들기…",
+  "history.copyTitle": "이 버전의 사본 만들기",
+  "history.copyHint": "이 그림과 이미지가 담긴 새 보드를 만듭니다. 이 보드는 그대로 유지되고 댓글도 여기에 남습니다.",
+  "history.copyName": "{{name}} 사본",
+  "history.copy": "사본 만들기",
+  "history.copying": "복사 중…",
+  "history.copied": "“{{name}}” 보드를 만들었습니다",
+  "history.copyFailed": "사본을 만들지 못했습니다. 잠시 후 다시 시도하세요.",
+  "history.copyFull": "이 버전의 이미지를 저장하기에는 요금제의 저장 공간이 부족합니다."
 }

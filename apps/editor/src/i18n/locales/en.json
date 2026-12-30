@@ -2430,5 +2430,14 @@
   "history.saveFailed": "The version couldn’t be saved. Try again in a moment.",
   "history.nameFailed": "The name couldn’t be saved. Try again in a moment.",
   "history.restoreNamed": "Restore “{{name}}”?",
-  "history.restoredNamed": "Restored “{{name}}”"
+  "history.restoredNamed": "Restored “{{name}}”",
+  "history.copyThis": "Make a copy…",
+  "history.copyTitle": "Make a copy of this version",
+  "history.copyHint": "A new board with this drawing and its pictures. This board stays as it is, and its comments stay here.",
+  "history.copyName": "Copy of {{name}}",
+  "history.copy": "Make a copy",
+  "history.copying": "Copying…",
+  "history.copied": "Made “{{name}}”",
+  "history.copyFailed": "The copy couldn’t be made. Try again in a moment.",
+  "history.copyFull": "There isn’t enough storage left in your plan for this version’s pictures."
 }

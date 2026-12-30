@@ -59,6 +59,7 @@ function state(
     openBoard: noop,
     createBoard: noop,
     addBoard: () => Promise.reject(new Error('not in this test')),
+    listBoard: () => {},
     createWorkspace: noop,
     renameBoard: done,
     renameTarget: null,

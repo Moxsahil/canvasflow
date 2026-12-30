@@ -2,8 +2,11 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } 
 import { eq } from 'drizzle-orm';
 import {
   BOARD_VERSION_PAGE,
+  boardImages,
   boards,
+  boardUpdates,
   boardVersions,
+  memberships,
   recordBoardVersion,
   users,
   workspaces,
@@ -15,6 +18,8 @@ import {
   type Gateway,
   type TestAccount,
 } from '../../testing/gateway.js';
+import * as Y from 'yjs';
+import { StorageService } from '../../infra/storage/storage.service.js';
 import { SyncInternalService } from '../../infra/sync/sync-internal.service.js';
 import { addMember, createBoard, createTeam, shareBoard } from '../../testing/seed.js';
 
@@ -323,5 +328,160 @@ describe('naming a version', () => {
     expect((await name(owner, await idOf(50), 'x')).status).toBe(404);
     await gateway.db.update(boards).set({ archivedAt: new Date() }).where(eq(boards.id, boardId));
     expect((await name(owner, id, 'x')).status).toBe(403);
+  });
+});
+
+describe('making a board of a version', () => {
+  interface Copied {
+    data: { id: string; title: string; workspaceId: string; ownerId: string };
+  }
+  const copy = (account: TestAccount, versionId: string, body: object = {}, on = boardId) =>
+    account.client.request<Copied>('POST', `/boards/${on}/versions/${versionId}/copy`, { body });
+  const boardCount = async () => (await gateway.db.select({ id: boards.id }).from(boards)).length;
+
+  let storage: StorageService;
+  const connectStorage = () => {
+    Object.defineProperty(storage, 'isConfigured', { get: () => true, configurable: true });
+    return {
+      copied: vi.spyOn(storage, 'copyObject').mockResolvedValue(true),
+      deleted: vi.spyOn(storage, 'deleteObjects').mockResolvedValue(),
+    };
+  };
+  beforeEach(() => {
+    storage = gateway.get(StorageService);
+  });
+  afterEach(() => {
+    vi.restoreAllMocks();
+    delete (storage as unknown as Record<string, unknown>).isConfigured;
+  });
+
+  /** A version showing these pictures, each on the board as it was, with a record of it. */
+  async function withPictures(fileIds: string[], sizeBytes = 100) {
+    const shapes = [...fileIds, ...fileIds].map((fileId, i) => ({
+      id: `${i}`,
+      kind: 'image',
+      fileId,
+    }));
+    await recordBoardVersion(gateway.db, {
+      boardId,
+      authorId: owner.id,
+      drawing: JSON.stringify({ format: 1, shapes }),
+      at: new Date(Date.now() - DAY),
+    });
+    await gateway.db.insert(boardImages).values(
+      fileIds.map((fileId) => ({
+        boardId,
+        fileId,
+        mimeType: 'image/png',
+        sizeBytes,
+        uploadedBy: owner.id,
+      })),
+    );
+    return idOf(1);
+  }
+
+  it('starts a board with the whole drawing, and leaves this one alone', async () => {
+    const shapes = [{ id: 'a', kind: 'rectangle', points: [{ x: 1 }], unknown: true }];
+    const kept = {
+      shapes,
+      flowSettings: { a: { rate: 5 } },
+      flowScenarios: { s: { name: 'Peak' } },
+    };
+    await recordBoardVersion(gateway.db, {
+      boardId,
+      authorId: owner.id,
+      drawing: JSON.stringify({ format: 1, ...kept }),
+      at: new Date(Date.now() - DAY),
+    });
+    const reply = await copy(owner, await idOf(1), { title: '  Copy of Board ' });
+    expect(reply.status).toBe(201);
+    expect(reply.body.data).toMatchObject({
+      title: 'Copy of Board',
+      workspaceId,
+      ownerId: owner.id,
+    });
+    const saved = await gateway.db
+      .select()
+      .from(boardUpdates)
+      .where(eq(boardUpdates.boardId, reply.body.data.id));
+    expect(saved).toHaveLength(1);
+    const doc = new Y.Doc();
+    Y.applyUpdate(doc, saved[0]!.update);
+    expect({
+      shapes: doc.getArray('shapes').toJSON(),
+      flowSettings: doc.getMap('flowSettings').toJSON(),
+      flowScenarios: doc.getMap('flowScenarios').toJSON(),
+    }).toEqual(kept);
+    expect((await list(owner)).body.data.versions).toHaveLength(1);
+  });
+
+  it('takes its pictures with it, each once, leaving out one that never arrived', async () => {
+    const id = await withPictures(['one', 'two']);
+    const { copied } = connectStorage();
+    copied.mockImplementation(({ from }) => Promise.resolve(!from.endsWith('/two')));
+    const reply = await copy(owner, id);
+    expect(reply.status).toBe(201);
+    const made = reply.body.data.id;
+    expect(copied.mock.calls.map(([call]) => call)).toEqual(
+      expect.arrayContaining([
+        { from: `boards/${boardId}/one`, to: `boards/${made}/one` },
+        { from: `boards/${boardId}/two`, to: `boards/${made}/two` },
+      ]),
+    );
+    expect(copied).toHaveBeenCalledTimes(2);
+    const rows = await gateway.db.select().from(boardImages).where(eq(boardImages.boardId, made));
+    expect(rows.map(({ fileId, sizeBytes }) => [fileId, sizeBytes])).toEqual([['one', 100]]);
+  });
+
+  it('makes nothing, and leaves nothing behind, when a picture cannot be copied', async () => {
+    const id = await withPictures(['one', 'two']);
+    const { copied, deleted } = connectStorage();
+    copied.mockImplementation(({ from }) =>
+      from.endsWith('/two') ? Promise.reject(new Error('down')) : Promise.resolve(true),
+    );
+    const before = await boardCount();
+    expect((await copy(owner, id)).status).toBe(503);
+    expect(await boardCount()).toBe(before);
+    expect(deleted.mock.calls[0]![0]).toHaveLength(2);
+    expect(deleted.mock.calls[0]![0].some((key) => key.includes(boardId))).toBe(false);
+  });
+
+  it('is refused when its pictures do not fit the plan of whoever asks', async () => {
+    const id = await withPictures(['huge'], 1024 ** 4);
+    const { copied } = connectStorage();
+    const before = await boardCount();
+    expect((await copy(owner, id)).status).toBe(409);
+    expect(copied).not.toHaveBeenCalled();
+    expect(await boardCount()).toBe(before);
+  });
+
+  it('goes to their own workspace for an editor from outside this one', async () => {
+    const editor = await signUpAndIn(gateway, 'Editor');
+    await shareBoard(gateway, boardId, editor, 'editor', owner);
+    await drawn([1]);
+    const reply = await copy(editor, await idOf(1));
+    expect(reply.status).toBe(201);
+    expect(reply.body.data).toMatchObject({ ownerId: editor.id, title: 'Untitled board' });
+    expect(reply.body.data.workspaceId).not.toBe(workspaceId);
+    const theirs = await gateway.db
+      .select()
+      .from(memberships)
+      .where(eq(memberships.userId, editor.id));
+    expect(theirs.map((row) => row.workspaceId)).toContain(reply.body.data.workspaceId);
+  });
+
+  it('is for whoever may see the history, archived or not, as far as it goes', async () => {
+    const [viewer, outsider] = [
+      await signUpAndIn(gateway, 'Viewer'),
+      await signUpAndIn(gateway, 'Outsider'),
+    ];
+    await shareBoard(gateway, boardId, viewer, 'viewer', owner);
+    await drawn([50, 20, 1]);
+    const id = await idOf(1);
+    expect((await copy(viewer, id)).status).toBe(403);
+    expect((await copy(outsider, id)).status).toBe(404);
+    expect((await copy(owner, await idOf(50))).status).toBe(404);
+    await gateway.db.update(boards).set({ archivedAt: new Date() }).where(eq(boards.id, boardId));
+    expect((await copy(owner, id)).status).toBe(201);
   });
 });

@@ -2119,5 +2119,14 @@
   "history.saveFailed": "No se pudo guardar la versión. Vuelve a intentarlo en un momento.",
   "history.nameFailed": "No se pudo guardar el nombre. Vuelve a intentarlo en un momento.",
   "history.restoreNamed": "¿Restaurar «{{name}}»?",
-  "history.restoredNamed": "«{{name}}» restaurada"
+  "history.restoredNamed": "«{{name}}» restaurada",
+  "history.copyThis": "Hacer una copia…",
+  "history.copyTitle": "Hacer una copia de esta versión",
+  "history.copyHint": "Un tablero nuevo con este dibujo y sus imágenes. Este tablero se queda como está y sus comentarios se quedan aquí.",
+  "history.copyName": "Copia de {{name}}",
+  "history.copy": "Hacer una copia",
+  "history.copying": "Copiando…",
+  "history.copied": "Se creó «{{name}}»",
+  "history.copyFailed": "No se pudo hacer la copia. Vuelve a intentarlo en un momento.",
+  "history.copyFull": "No queda suficiente almacenamiento en tu plan para las imágenes de esta versión."
 }

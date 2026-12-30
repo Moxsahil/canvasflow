@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, History, Pencil } from 'lucide-react';
+import { ArrowLeft, Copy, History, Pencil } from 'lucide-react';
 import type { BoardVersion, BoardVersionDrawing } from '@canvasflow/types';
 import type { Shape } from '@canvasflow/canvas-engine';
 import { Button } from '@/components/ui/button';
@@ -19,7 +19,7 @@ import './version-history.css';
 /** Room the bar takes along the top, which the drawing is fitted under. */
 const BAR_ROOM = 48;
 
-/** Room Restore takes along the bottom of a phone, with its margin. */
+/** Room the buttons take along the bottom of a phone, with their margin. */
 const FOOT_ROOM = 64;
 
 /** With Ctrl or ⌘: select all, save, open and duplicate. */
@@ -40,6 +40,7 @@ export function VersionPreview({
   onShowList,
   onRestore,
   onName,
+  onCopy,
   paused,
   connected,
   phone,
@@ -58,6 +59,8 @@ export function VersionPreview({
   onRestore?: (version: BoardVersion, drawing: BoardVersionDrawing) => void;
   /** Asks for a name for it, where there is no list beside it to do that from. */
   onName?: (version: BoardVersion) => void;
+  /** Asks for a name for a new board made of it. */
+  onCopy: (version: BoardVersion) => void;
   /** A window of its own is over it, and has the keys. */
   paused: boolean;
   connected: boolean;
@@ -106,7 +109,7 @@ export function VersionPreview({
           theme={theme}
           label={t('history.viewing', { when })}
           insetRight={insetRight}
-          insetBottom={onRestore && phone ? FOOT_ROOM : 0}
+          insetBottom={phone ? FOOT_ROOM : 0}
         />
       ) : (
         <div
@@ -180,7 +183,7 @@ export function VersionPreview({
         </div>
       </div>
 
-      {onRestore && phone && (
+      {phone && (
         <div className="cf-version-foot">
           {onName && (
             <Button
@@ -195,13 +198,26 @@ export function VersionPreview({
             </Button>
           )}
           <Button
-            className="h-12 min-w-0 flex-1 rounded-full text-base font-semibold"
-            disabled={!drawing}
-            onClick={() => setAsking(true)}
-            data-testid="version-restore"
+            variant="outline"
+            size="icon"
+            className="size-12 shrink-0 rounded-full [&_svg]:size-5"
+            onClick={() => onCopy(version)}
+            aria-label={t('history.copyTitle')}
+            data-testid="version-copy"
           >
-            {t('history.restoreThis')}
+            <Copy aria-hidden="true" />
           </Button>
+          {onRestore && (
+            <Button
+              className="h-12 min-w-0 flex-1 rounded-full text-base font-semibold"
+              disabled={!drawing}
+              onClick={() => setAsking(true)}
+              aria-label={t('history.restoreThis')}
+              data-testid="version-restore"
+            >
+              {t('history.restore')}
+            </Button>
+          )}
         </div>
       )}
       {onRestore && drawing && (

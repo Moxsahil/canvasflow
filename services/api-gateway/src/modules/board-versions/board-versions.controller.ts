@@ -5,6 +5,7 @@ import {
   ForbiddenException,
   Get,
   Header,
+  Headers,
   HttpCode,
   NotFoundException,
   Param,
@@ -24,6 +25,8 @@ import {
   readBoardVersion,
   resolveBoardAccess,
   workspacePlan,
+  type BoardAccess,
+  type BoardSummary,
 } from '@canvasflow/db';
 import {
   PLAN_ALLOWANCES,
@@ -32,12 +35,16 @@ import {
   type BoardVersionPage,
   type WorkspacePlan,
 } from '@canvasflow/types';
+import { isAllowedOrigin } from '../../common/allowed-origins.js';
+import { parseEnv } from '../../config/env.js';
 import { DatabaseService } from '../../infra/database/database.service.js';
 import { SYNC_PURPOSE, SyncInternalService } from '../../infra/sync/sync-internal.service.js';
 import { AccountThrottlerGuard } from '../auth/account-throttler.guard.js';
 import { CurrentUser } from '../auth/current-user.decorator.js';
 import { JwtAuthGuard, type AuthenticatedUser } from '../auth/jwt.guard.js';
 import { requireAccount } from '../auth/require-account.js';
+import { MAX_BOARD_TITLE } from '../boards/board-details.js';
+import { VersionCopyService } from './version-copy.service.js';
 
 const BOARD_ID = new ParseUUIDPipe({ version: '4' });
 
@@ -46,7 +53,8 @@ const KEEP_TIMEOUT_MS = 10_000;
 
 /**
  * A board's version history: the list of earlier versions, one of them,
- * keeping the board as it is now, and naming versions.
+ * keeping the board as it is now, naming versions, and making a new board of
+ * one.
  *
  * For people with an account who are the board's owner or an editor of it. An
  * old version can hold what somebody has since erased on purpose, so a viewer
@@ -59,9 +67,12 @@ const KEEP_TIMEOUT_MS = 10_000;
 @Controller('boards/:boardId/versions')
 @UseGuards(JwtAuthGuard, AccountThrottlerGuard)
 export class BoardVersionsController {
+  private readonly env = parseEnv();
+
   constructor(
     private readonly database: DatabaseService,
     private readonly sync: SyncInternalService,
+    private readonly copies: VersionCopyService,
   ) {}
 
   @Get()
@@ -167,9 +178,38 @@ export class BoardVersionsController {
     return { data: version };
   }
 
+  /**
+   * Make a new board of a version, leaving this one alone — so, like looking,
+   * it can be done on an archived board. Ten a minute: each may copy a board's
+   * worth of pictures.
+   */
+  @Post(':versionId/copy')
+  @HttpCode(201)
+  @Throttle({ default: { limit: 10, ttl: 60_000 } })
+  async copy(
+    @Param('boardId', BOARD_ID) boardId: string,
+    @Param('versionId', BOARD_ID) versionId: string,
+    @Body() body: unknown,
+    @CurrentUser() user: AuthenticatedUser,
+    @Headers('origin') origin: string | undefined,
+  ): Promise<{ data: BoardSummary }> {
+    if (!isAllowedOrigin(origin, this.env)) {
+      throw new ForbiddenException('Cross-origin requests are not allowed');
+    }
+    const { access, historyDays } = await this.enter(boardId, user);
+    const found = await readBoardVersion(this.database.db, { boardId, versionId, historyDays });
+    if (!found) throw new NotFoundException('This version is no longer available.');
+
+    // No title, or an unusable one, is an untitled board, as for a new one.
+    const raw = (body as { title?: unknown } | null | undefined)?.title;
+    const title = typeof raw === 'string' ? raw.trim().slice(0, MAX_BOARD_TITLE) : '';
+    const drawing = found.drawing as BoardVersionDrawing;
+    return { data: await this.copies.copy(access, user, drawing, title || undefined) };
+  }
+
   private async enterToChange(boardId: string, user: AuthenticatedUser) {
     const entered = await this.enter(boardId, user);
-    if (!entered.editable) {
+    if (!canEdit(entered.access)) {
       throw new ForbiddenException('This board is archived, so it can’t be changed.');
     }
     return entered;
@@ -178,7 +218,7 @@ export class BoardVersionsController {
   private async enter(
     boardId: string,
     user: AuthenticatedUser,
-  ): Promise<{ plan: WorkspacePlan; historyDays: number | null; editable: boolean }> {
+  ): Promise<{ plan: WorkspacePlan; historyDays: number | null; access: BoardAccess }> {
     const db = this.database.db;
     const access = await resolveBoardAccess(db, user.id, boardId);
     if (!access) throw new NotFoundException(`Board ${boardId} not found`);
@@ -187,7 +227,7 @@ export class BoardVersionsController {
     }
     await requireAccount(db, user, 'Create an account to see a board’s history.');
     const plan = await workspacePlan(db, access.workspaceId);
-    return { plan, historyDays: PLAN_ALLOWANCES[plan].historyDays, editable: canEdit(access) };
+    return { plan, historyDays: PLAN_ALLOWANCES[plan].historyDays, access };
   }
 }
 

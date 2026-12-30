@@ -1,6 +1,11 @@
 import type { BoardVersion, BoardVersionDrawing, BoardVersionPage } from '@canvasflow/types';
 import { t } from '../i18n';
-import { WorkspaceApiError, boardUrl, failure } from '../workspace/workspace-api';
+import {
+  WorkspaceApiError,
+  boardUrl,
+  failure,
+  type BoardSummary,
+} from '../workspace/workspace-api';
 
 /** A board's earlier versions, newest first: the first page, or the one after `before`. */
 export async function listVersions(
@@ -55,6 +60,22 @@ export async function nameVersion(
   });
   if (!res.ok) throw await failure(res, 'board');
   return ((await res.json()) as { data: BoardVersion }).data;
+}
+
+/** Make a new board of a version, with its pictures; this board is left as it is. */
+export async function copyVersion(
+  boardId: string,
+  versionId: string,
+  title: string,
+): Promise<BoardSummary> {
+  const res = await fetch(`${boardUrl(boardId)}/versions/${versionId}/copy`, {
+    method: 'POST',
+    credentials: 'include',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ title }),
+  });
+  if (!res.ok) throw await failure(res, 'board');
+  return ((await res.json()) as { data: BoardSummary }).data;
 }
 
 /** One version, with what was drawn on it. */

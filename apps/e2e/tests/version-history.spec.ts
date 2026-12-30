@@ -19,8 +19,8 @@ import { openSidebar } from './support/sidebar';
 /**
  * Version history, end to end: the list by day, an earlier version laid over
  * the board to look at, the board untouched by keys pressed meanwhile, and the
- * same on a phone's screen; bringing one back, and taking that back; and
- * keeping one under a name, on both.
+ * same on a phone's screen; bringing one back, and taking that back;
+ * keeping one under a name; and making a new board of one, on both.
  *
  * Needs the local web app, editor, gateway and sync-server running. One
  * throwaway account on Resend's test inbox, signed in afresh for each test and
@@ -468,4 +468,72 @@ test('names versions from a phone', async ({ page }) => {
   await expect(sheet).toHaveCount(0);
   await expect(versionOf(page, id)).not.toContainText('Sketch');
   expect((await savedVersions(boardId)).find((version) => version.id === id)!.label).toBeNull();
+});
+
+test('makes a new board of a version, and leaves this one as it is', async ({ page }) => {
+  const boardId = await openBoard(page);
+  await db!.delete(boardVersions).where(eq(boardVersions.boardId, boardId));
+  const id = await addVersion(boardId, 26, [box('a', 0, 'First idea'), box('b', 300, 'Second')]);
+
+  // Somewhere of its own to be looking, which the copy opens at as well.
+  const canvas = (await page.locator('.cf-board').boundingBox())!;
+  await page.mouse.move(canvas.x + 500, canvas.y + 300);
+  await page.mouse.wheel(-120, -160);
+  const camera = (id: string) =>
+    page.evaluate((key) => localStorage.getItem(key), `cf:camera:${id}`);
+  await expect.poll(() => camera(boardId)).not.toBeNull();
+  const lookedAt = await camera(boardId);
+
+  await openSidebar(page);
+  await page.getByTestId('menu-board-more').click();
+  await page.getByTestId('menu-item-versionHistory').click();
+  const row = page.getByTestId('version-history').getByTestId('version-row');
+  await row.hover();
+  await page.getByTestId('version-options').click();
+  await page.getByTestId('version-copy').click();
+  const dialog = page.getByTestId('copy-version');
+  const field = dialog.getByTestId('version-name');
+  await expect(field).toHaveValue(/^Copy of /);
+
+  // A copy that fails keeps the window, and what was typed.
+  const copyUrl = `**/versions/${id}/copy`;
+  await page.route(copyUrl, (route) => route.fulfill({ status: 503 }));
+  await field.fill('Second try');
+  await field.press('Enter');
+  await expect(dialog).toContainText('The copy couldn’t be made.');
+  await page.unroute(copyUrl);
+  await dialog.getByTestId('version-name-save').click();
+
+  await page.waitForURL(
+    (url) => /\/boards\//.test(url.pathname) && !url.pathname.includes(boardId),
+  );
+  await expect(page.getByTestId('toast')).toContainText('Made “Second try”');
+  await expect(page).toHaveTitle(/^Second try/);
+  expect(await camera(new URL(page.url()).pathname.split('/').pop()!)).toBe(lookedAt);
+  // Both boxes are there to select: they are on the board, not a picture of it.
+  await expect(async () => {
+    await page.keyboard.press('Control+a');
+    await page.keyboard.press('Delete');
+    await expect(page.getByRole('button', { name: /^undo/i })).toBeEnabled({ timeout: 1_500 });
+  }).toPass({ timeout: 30_000 });
+  expect(await savedVersions(boardId)).toHaveLength(1);
+});
+
+test('makes a new board of a version from a phone', async ({ page }) => {
+  const boardId = await openBoard(page);
+  await db!.delete(boardVersions).where(eq(boardVersions.boardId, boardId));
+  await addVersion(boardId, 26, [box('phone', 0, 'On a phone')]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.cf-phone-menu-button').click();
+  await page.getByTestId('drawer-board-actions').click();
+  await page.getByText('Version history', { exact: true }).click();
+  await page.getByTestId('phone-version-history').getByTestId('version-row').click();
+  await page.getByTestId('version-copy').click();
+  const sheet = page.getByTestId('phone-copy-version');
+  await sheet.getByTestId('version-name').fill('From my phone');
+  await sheet.getByTestId('version-name-save').click();
+  await page.waitForURL(
+    (url) => /\/boards\//.test(url.pathname) && !url.pathname.includes(boardId),
+  );
+  await expect(page).toHaveTitle(/^From my phone/);
 });

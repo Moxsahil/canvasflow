@@ -121,6 +121,8 @@ export interface BoardSwitcherState {
    * when the server refuses, rather than reporting it in the menu.
    */
   addBoard: (workspaceId: string, title?: string) => Promise<BoardSummary>;
+  /** List a board just made some other way: a copy of a version. */
+  listBoard: (board: BoardSummary) => void;
   createWorkspace: (name: string) => void;
   /**
    * Rename a board, re-tag it, or both. Resolves once the server has answered:
@@ -628,13 +630,11 @@ export function useBoardSwitcher({
   );
 
   /**
-   * Make a board in a workspace and list it, without opening it.
-   *
-   * Listed before it opens, newest first as the server orders them, so the new
-   * board's sidebar already knows it and its workspace.
+   * List a board that has just been made: before it opens, newest first as the
+   * server orders them, so its sidebar already knows it and its workspace.
    */
-  const addBoard = useCallback(async (id: string, title?: string): Promise<BoardSummary> => {
-    const board = await requestCreateBoard(id, title);
+  const listBoard = useCallback((board: BoardSummary) => {
+    const id = board.workspaceId;
     track('board_created');
     const entry = remembered.boards[id];
     rememberBoards(id, [board, ...(entry?.status === 'ready' ? entry.boards : [])]);
@@ -652,8 +652,17 @@ export function useBoardSwitcher({
       remembered.workspaces?.map((workspace) =>
         workspace.id === id ? { ...workspace, boardCount: workspace.boardCount + 1 } : workspace,
       ) ?? null;
-    return board;
   }, []);
+
+  /** Make a board in a workspace and list it, without opening it. */
+  const addBoard = useCallback(
+    async (id: string, title?: string): Promise<BoardSummary> => {
+      const board = await requestCreateBoard(id, title);
+      listBoard(board);
+      return board;
+    },
+    [listBoard],
+  );
 
   const createBoard = useCallback(
     (id: string) => {
@@ -1056,6 +1065,7 @@ export function useBoardSwitcher({
       openBoard,
       createBoard,
       addBoard,
+      listBoard,
       createWorkspace,
       renameBoard,
       renameTarget,
@@ -1107,6 +1117,7 @@ export function useBoardSwitcher({
       openBoard,
       createBoard,
       addBoard,
+      listBoard,
       createWorkspace,
       renameBoard,
       renameTarget,
