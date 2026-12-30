@@ -1,9 +1,16 @@
 import type { ReactNode } from 'react';
-import { History, X } from 'lucide-react';
+import { BookmarkPlus, BookmarkX, Ellipsis, History, Pencil, X } from 'lucide-react';
 import { PLAN_NAMES, type BoardVersion, type BoardVersionPage } from '@canvasflow/types';
 import { presenceColorFor, presenceTagTextColor } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import {
+  InlineDropdownMenu,
+  InlineDropdownMenuContent,
+  InlineDropdownMenuItem,
+  InlineDropdownMenuTrigger,
+} from '@/components/ui/inline-dropdown-menu';
+import {
+  MenuRowIcon,
   menuButtonRowClasses,
   menuChipClasses,
   menuSurfaceClasses,
@@ -18,7 +25,7 @@ import { SCROLLBAR } from '../settings/settings-ui';
 import { scrollbarStyle } from '../slides/scrollbar';
 import type { SurfaceTheme } from '../ui/surface-palette';
 import type { BoardVersions } from './useBoardVersions';
-import { byDay, versionTime } from './version-list';
+import { byDay, versionMoment, versionTime } from './version-list';
 import './version-history.css';
 
 export interface VersionHistoryProps {
@@ -28,6 +35,11 @@ export interface VersionHistoryProps {
   onView: (version: BoardVersion) => void;
   /** Back to the live board, as it is now. */
   onCurrent: () => void;
+  /** Given to whoever may change the board now: asks for a name to save it under as it is. */
+  onSave?: () => void;
+  /** Likewise: asks for a name for a version. */
+  onName?: (version: BoardVersion) => void;
+  onRemoveName?: (version: BoardVersion) => void;
   /** Given to whoever can change the workspace's plan. */
   onUpgrade?: () => void;
   onClose: () => void;
@@ -64,10 +76,18 @@ export function VersionHistoryPanel({
   viewedId,
   onView,
   onCurrent,
+  onSave,
+  onName,
+  onRemoveName,
   onUpgrade,
   onClose,
   dark,
-}: VersionHistoryProps & { dark: boolean }) {
+  container,
+}: VersionHistoryProps & {
+  dark: boolean;
+  /** Where the rows' menus are drawn. */
+  container: HTMLElement | null;
+}) {
   const t = useT();
   const keeps = useKeeps();
   const { list, older, loadOlder, retry } = versions;
@@ -98,6 +118,19 @@ export function VersionHistoryPanel({
         <VersionRow active={viewedId === null} onClick={onCurrent} testId="version-current">
           <span className="font-medium">{t('history.current')}</span>
         </VersionRow>
+        {onSave && (
+          <button
+            type="button"
+            onClick={onSave}
+            data-testid="version-save"
+            className={cn(menuButtonRowClasses, 'mt-0.5 min-h-8 justify-start gap-2')}
+          >
+            <MenuRowIcon>
+              <BookmarkPlus aria-hidden="true" />
+            </MenuRowIcon>
+            {t('history.save')}
+          </button>
+        )}
 
         {list.status === 'loading' && (
           <p role="status" className="px-2 py-3 text-neutral-500 dark:text-neutral-400">
@@ -128,19 +161,47 @@ export function VersionHistoryPanel({
               </h3>
               <ul className="flex flex-col gap-0.5">
                 {day.versions.map((version) => (
-                  <li key={version.id}>
+                  <li key={version.id} className="group relative">
                     <VersionRow
                       active={viewedId === version.id}
                       onClick={() => onView(version)}
                       testId="version-row"
                     >
-                      <span className="shrink-0 font-medium tabular-nums">
-                        {version.label ?? versionTime(version.savedAt)}
-                      </span>
-                      <span className="min-w-0 truncate text-neutral-500 dark:text-neutral-400">
-                        {version.author.name}
-                      </span>
+                      {version.label ? (
+                        <span
+                          className={cn('flex min-w-0 flex-col gap-0.5 py-0.5', onName && 'pr-6')}
+                        >
+                          <span className="truncate font-medium">{version.label}</span>
+                          <span className="truncate text-neutral-500 tabular-nums dark:text-neutral-400">
+                            {versionTime(version.savedAt)} · {version.author.name}
+                          </span>
+                        </span>
+                      ) : (
+                        <>
+                          <span className="shrink-0 font-medium tabular-nums">
+                            {versionTime(version.savedAt)}
+                          </span>
+                          <span
+                            className={cn(
+                              'min-w-0 truncate text-neutral-500 dark:text-neutral-400',
+                              // Room for the row's menu, so the name does not
+                              // move as it comes up.
+                              onName && 'pr-6',
+                            )}
+                          >
+                            {version.author.name}
+                          </span>
+                        </>
+                      )}
                     </VersionRow>
+                    {onName && (
+                      <VersionMenu
+                        version={version}
+                        onName={onName}
+                        onRemoveName={onRemoveName}
+                        container={container}
+                      />
+                    )}
                   </li>
                 ))}
               </ul>
@@ -171,6 +232,58 @@ export function VersionHistoryPanel({
         </div>
       )}
     </aside>
+  );
+}
+
+/** Naming, on a version's row: shown on hover and focus, and always on a touch screen. */
+function VersionMenu({
+  version,
+  onName,
+  onRemoveName,
+  container,
+}: {
+  version: BoardVersion;
+  onName: (version: BoardVersion) => void;
+  onRemoveName?: (version: BoardVersion) => void;
+  container: HTMLElement | null;
+}) {
+  const t = useT();
+  return (
+    <InlineDropdownMenu modal={false}>
+      <InlineDropdownMenuTrigger asChild>
+        <button
+          type="button"
+          aria-label={t('library.optionsFor', {
+            name: version.label ?? versionMoment(version.savedAt),
+          })}
+          className={cn(
+            menuChipClasses,
+            'absolute top-1/2 right-1 h-6 min-w-6 -translate-y-1/2 px-1 opacity-0 group-focus-within:opacity-100 group-hover:opacity-100 aria-expanded:opacity-100 pointer-coarse:opacity-100',
+          )}
+          data-testid="version-options"
+        >
+          <Ellipsis aria-hidden="true" />
+        </button>
+      </InlineDropdownMenuTrigger>
+      <InlineDropdownMenuContent container={container} align="end" sideOffset={4}>
+        <InlineDropdownMenuItem
+          icon={<Pencil aria-hidden="true" />}
+          onSelect={() => onName(version)}
+          data-testid="version-name-row"
+        >
+          {version.label ? t('common.renameEllipsis') : t('history.nameThis')}
+        </InlineDropdownMenuItem>
+        {version.label && onRemoveName && (
+          <InlineDropdownMenuItem
+            icon={<BookmarkX aria-hidden="true" />}
+            onSelect={() => onRemoveName(version)}
+            data-testid="version-name-remove"
+          >
+            {t('history.removeName')}
+          </InlineDropdownMenuItem>
+        )}
+      </InlineDropdownMenuContent>
+    </InlineDropdownMenu>
   );
 }
 
@@ -232,11 +345,12 @@ const isToday = (savedAt: string) => new Date(savedAt).toDateString() === new Da
 export function PhoneVersionHistory({
   versions,
   onView,
+  onSave,
   onUpgrade,
   onClose,
   theme,
   container,
-}: Omit<VersionHistoryProps, 'viewedId' | 'onCurrent'> & {
+}: Omit<VersionHistoryProps, 'viewedId' | 'onCurrent' | 'onName' | 'onRemoveName'> & {
   theme: SurfaceTheme;
   container: HTMLElement | null;
 }) {
@@ -264,6 +378,12 @@ export function PhoneVersionHistory({
               <small className="now">{t('history.live')}</small>
             </T>
           </Row>
+          {onSave && (
+            <Row onClick={onSave} testId="version-save">
+              <Tile name="plus" color="#30b0c7" />
+              <T>{t('history.save')}</T>
+            </Row>
+          )}
         </Group>
         {list.status === 'loading' && <Hint>{t('common.loading')}</Hint>}
         {list.status === 'error' && (
@@ -309,7 +429,11 @@ export function PhoneVersionHistory({
                     </span>
                     <T>
                       {version.label ?? versionTime(version.savedAt)}
-                      <small>{version.author.name}</small>
+                      <small>
+                        {version.label
+                          ? `${versionTime(version.savedAt)} · ${version.author.name}`
+                          : version.author.name}
+                      </small>
                     </T>
                   </Row>
                 ))}

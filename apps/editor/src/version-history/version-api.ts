@@ -1,4 +1,4 @@
-import type { BoardVersionDrawing, BoardVersionPage } from '@canvasflow/types';
+import type { BoardVersion, BoardVersionDrawing, BoardVersionPage } from '@canvasflow/types';
 import { t } from '../i18n';
 import { WorkspaceApiError, boardUrl, failure } from '../workspace/workspace-api';
 
@@ -16,13 +16,45 @@ export async function listVersions(
   return ((await res.json()) as { data: BoardVersionPage }).data;
 }
 
-/** Keep the board as it is now as a version nothing writes over; throws unless it was. */
-export async function keepCurrent(boardId: string): Promise<void> {
+/** Refusals that say something a person can act on; any other is told in our own words. */
+const TELLING: ReadonlySet<number> = new Set([401, 429]);
+
+/** What to say of a failure if it says something useful itself. */
+export function tellingMessage(cause: unknown): string | null {
+  return cause instanceof WorkspaceApiError && TELLING.has(cause.status) ? cause.message : null;
+}
+
+const labelled = (label: string | null) => ({
+  headers: { 'Content-Type': 'application/json' },
+  body: JSON.stringify({ label }),
+});
+
+/**
+ * Keep the board as it is now as a version nothing writes over, under a name
+ * if it is given one; throws unless it was.
+ */
+export async function keepCurrent(boardId: string, label?: string): Promise<void> {
   const res = await fetch(`${boardUrl(boardId)}/versions`, {
     method: 'POST',
     credentials: 'include',
+    ...(label !== undefined && labelled(label)),
   });
   if (!res.ok) throw await failure(res, 'board');
+}
+
+/** Name a version, or with null take its name away; it comes back as it then is. */
+export async function nameVersion(
+  boardId: string,
+  versionId: string,
+  label: string | null,
+): Promise<BoardVersion> {
+  const res = await fetch(`${boardUrl(boardId)}/versions/${versionId}`, {
+    method: 'PATCH',
+    credentials: 'include',
+    ...labelled(label),
+  });
+  if (!res.ok) throw await failure(res, 'board');
+  return ((await res.json()) as { data: BoardVersion }).data;
 }
 
 /** One version, with what was drawn on it. */

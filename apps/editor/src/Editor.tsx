@@ -420,9 +420,13 @@ import {
 import { useBillingReadAhead } from './billing/billing-cache';
 import type { UpgradeVia } from './billing/upgrade-back';
 import {
+  NameVersion,
   PhoneVersionHistory,
   VersionHistoryPanel,
   VersionPreview,
+  nameVersion,
+  tellingMessage,
+  type NamingTarget,
   useBoardVersions,
   useRestoredVersion,
 } from './version-history';
@@ -6343,6 +6347,16 @@ export function Editor({ boardId, local = false }: EditorProps) {
   // The AI panel keeps what is typed in it while an earlier version is looked at.
   const canDiagram = !readOnly || lookingBack;
 
+  // A phone's word at the top of the screen that something worked, with the
+  // obvious next step beside it.
+  const [phoneBanner, setPhoneBanner] = useState<PhoneBannerMessage | null>(null);
+  const bannerId = useRef(0);
+  const showPhoneBanner = useCallback((text: string, action?: PhoneBannerMessage['action']) => {
+    bannerId.current += 1;
+    setPhoneBanner({ id: bannerId.current, text, action });
+  }, []);
+  const clearPhoneBanner = useCallback(() => setPhoneBanner(null), []);
+
   // ── Version history ──────────────────────────────────────────────────────
   const versions = useBoardVersions(boardId, historyShown);
   const showHistory = useCallback(() => {
@@ -6383,7 +6397,34 @@ export function Editor({ boardId, local = false }: EditorProps) {
     },
     onRefused: (text) => showToast(text, 'warn'),
   });
-  const { refresh: refreshVersions } = versions;
+  const { refresh: refreshVersions, change: changeVersion } = versions;
+  /** The version being named, or the board as it is while it is saved under a name. */
+  const [namingVersion, setNamingVersion] = useState<NamingTarget | null>(null);
+  const stopNaming = useCallback(() => setNamingVersion(null), []);
+  const saveCurrentVersion = useCallback(() => setNamingVersion('current'), []);
+  /** Show a version as it is now named, in the list and over the board. */
+  const versionNamed = useCallback(
+    (version: BoardVersion | null) => {
+      setNamingVersion(null);
+      if (version) {
+        changeVersion(version);
+        setViewedVersion((viewed) => (viewed?.id === version.id ? version : viewed));
+        return;
+      }
+      refreshVersions();
+      if (phone) showPhoneBanner(t('history.saved'));
+      else showToast(t('history.saved'));
+    },
+    [changeVersion, refreshVersions, phone, showPhoneBanner, showToast, t],
+  );
+  const removeVersionName = useCallback(
+    (version: BoardVersion) => {
+      nameVersion(boardId, version.id, null).then(versionNamed, (cause: unknown) =>
+        showToast(tellingMessage(cause) ?? t('history.nameFailed'), 'warn'),
+      );
+    },
+    [boardId, versionNamed, showToast, t],
+  );
   const restoreVersion = useCallback(
     (version: BoardVersion, drawing: BoardVersionDrawing) => {
       holdRestored(version, drawing);
@@ -6909,16 +6950,6 @@ export function Editor({ boardId, local = false }: EditorProps) {
   if (pendingReplace) lastReplace.current = pendingReplace;
   const replaceShapeCount = useRef(shapes.length);
   if (pendingReplace) replaceShapeCount.current = shapes.length;
-
-  // A phone's word at the top of the screen that something worked, with the
-  // obvious next step beside it.
-  const [phoneBanner, setPhoneBanner] = useState<PhoneBannerMessage | null>(null);
-  const bannerId = useRef(0);
-  const showPhoneBanner = useCallback((text: string, action?: PhoneBannerMessage['action']) => {
-    bannerId.current += 1;
-    setPhoneBanner({ id: bannerId.current, text, action });
-  }, []);
-  const clearPhoneBanner = useCallback(() => setPhoneBanner(null), []);
 
   const confirmReset = useCallback(() => {
     const hadShapes = resetShapeCount.current > 0;
@@ -9782,6 +9813,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 onShowList={phone ? leaveVersion : undefined}
                 // An archived board, or one a viewer has open, is only looked at.
                 onRestore={user?.readOnly === false ? restoreVersion : undefined}
+                onName={user?.readOnly === false ? setNamingVersion : undefined}
+                paused={namingVersion !== null}
                 connected={syncStatus === 'connected'}
                 phone={phone}
               />
@@ -9792,19 +9825,36 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 viewedId={viewedVersion?.id ?? null}
                 onView={setViewedVersion}
                 onCurrent={leaveVersion}
+                onSave={user?.readOnly === false ? saveCurrentVersion : undefined}
+                onName={user?.readOnly === false ? setNamingVersion : undefined}
+                onRemoveName={removeVersionName}
                 onUpgrade={managesBoardWorkspace ? upgradeFromHistory : undefined}
                 onClose={closeHistory}
                 dark={resolvedTheme === 'dark'}
+                container={editorRoot}
               />
             )}
-            {historyShown && phone && !viewedVersion && (
+            {historyShown && phone && !viewedVersion && namingVersion === null && (
               <PhoneVersionHistory
                 versions={versions}
                 onView={setViewedVersion}
+                onSave={user?.readOnly === false ? saveCurrentVersion : undefined}
                 onUpgrade={managesBoardWorkspace ? upgradeFromHistory : undefined}
                 onClose={closeHistory}
                 theme={presenceTheme}
                 container={editorRoot}
+              />
+            )}
+            {historyShown && namingVersion !== null && (
+              <NameVersion
+                target={namingVersion}
+                boardId={boardId}
+                connected={syncStatus === 'connected'}
+                phone={phone}
+                theme={presenceTheme}
+                container={editorRoot}
+                onDone={versionNamed}
+                onClose={stopNaming}
               />
             )}
 

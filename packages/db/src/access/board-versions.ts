@@ -1,8 +1,13 @@
 import { createHash } from 'node:crypto';
 import { promisify } from 'node:util';
 import { gunzip, gzip } from 'node:zlib';
-import { and, desc, eq, gte, isNull, lt, or, sql } from 'drizzle-orm';
-import { PLAN_ALLOWANCES, WORKSPACE_PLANS, type BoardVersion } from '@canvasflow/types';
+import { and, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
+import {
+  BOARD_VERSION_NAME_MAX,
+  PLAN_ALLOWANCES,
+  WORKSPACE_PLANS,
+  type BoardVersion,
+} from '@canvasflow/types';
 import type { Database } from '../client.js';
 import { boardVersions } from '../schema/boards.js';
 import { users } from '../schema/users.js';
@@ -45,6 +50,8 @@ export interface RecordVersionInput {
   windowMs?: number;
   /** Finish the version with this drawing, so that no later save writes over it. */
   seal?: boolean;
+  /** A name for it, which finishes it as `seal` does. */
+  label?: string;
 }
 
 export type RecordVersionOutcome = 'started' | 'updated' | 'unchanged';
@@ -59,7 +66,8 @@ export async function recordBoardVersion(
     authorId,
     at = new Date(),
     windowMs = BOARD_VERSION_WINDOW_MS,
-    seal = false,
+    label = null,
+    seal = label !== null,
   } = input;
   const contentHash = createHash('sha256').update(input.drawing).digest('hex');
 
@@ -77,13 +85,20 @@ export async function recordBoardVersion(
     .orderBy(desc(boardVersions.createdAt))
     .limit(1);
   if (newest?.contentHash === contentHash) {
-    if (!seal || newest.sealed) return 'unchanged';
+    if (label === null ? !seal || newest.sealed : newest.label === label) return 'unchanged';
     // Only while it still holds this drawing, which a save may have written
-    // over since it was read; then this one is kept below.
+    // over since it was read; then this one is kept below. So is one that has
+    // another name already, which this does not take from it.
     const kept = await db
       .update(boardVersions)
-      .set({ sealed: true })
-      .where(and(eq(boardVersions.id, newest.id), eq(boardVersions.contentHash, contentHash)))
+      .set({ sealed: true, ...(label === null ? {} : { label }) })
+      .where(
+        and(
+          eq(boardVersions.id, newest.id),
+          eq(boardVersions.contentHash, contentHash),
+          label === null ? undefined : isNull(boardVersions.label),
+        ),
+      )
       .returning({ id: boardVersions.id });
     if (kept.length > 0) return 'unchanged';
   }
@@ -94,6 +109,7 @@ export async function recordBoardVersion(
     drawing,
     contentHash,
     sizeBytes: drawing.length,
+    label,
     sealed: seal,
     updatedAt: at,
   };
@@ -235,6 +251,53 @@ export async function readBoardVersion(
       author: { id: row.authorId, name: row.authorName },
     },
     drawing: JSON.parse((await decompress(row.drawing)).toString('utf8')) as unknown,
+  };
+}
+
+/** A version's name as kept: spaces tidied, and neither empty nor too long. */
+export function parseVersionName(
+  value: unknown,
+): { ok: true; name: string } | { ok: false; error: string } {
+  const name = typeof value === 'string' ? value.trim().replace(/\s+/g, ' ') : '';
+  if (name.length === 0) return { ok: false, error: 'A name is needed' };
+  if (name.length > BOARD_VERSION_NAME_MAX) {
+    return { ok: false, error: `Names are at most ${BOARD_VERSION_NAME_MAX} characters` };
+  }
+  return { ok: true, name };
+}
+
+/**
+ * Name a version, name it again, or take its name away with null. Returns it
+ * as it then is, or null when the board has no such version within its plan's
+ * reach.
+ *
+ * Naming one finishes it, so a save already on its way cannot write over what
+ * was named; it stays finished without the name.
+ */
+export async function nameBoardVersion(
+  db: Database,
+  input: VersionReach & { versionId: string; label: string | null },
+): Promise<BoardVersion | null> {
+  const { versions, within } = reachable(db, input);
+  const found = db
+    .select({ id: versions.id })
+    .from(versions)
+    .where(and(eq(versions.id, input.versionId), within));
+  const [row] = await db
+    .update(boardVersions)
+    .set({ label: input.label, sealed: true })
+    .where(inArray(boardVersions.id, found))
+    .returning({ authorId: boardVersions.authorId, updatedAt: boardVersions.updatedAt });
+  if (!row) return null;
+  const [author] = await db
+    .select({ name: users.name })
+    .from(users)
+    .where(eq(users.id, row.authorId));
+  return {
+    id: input.versionId,
+    label: input.label,
+    savedAt: row.updatedAt.toISOString(),
+    author: { id: row.authorId, name: author?.name ?? '' },
   };
 }
 

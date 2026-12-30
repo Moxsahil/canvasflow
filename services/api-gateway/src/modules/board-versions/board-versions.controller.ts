@@ -1,5 +1,6 @@
 import {
   BadRequestException,
+  Body,
   Controller,
   ForbiddenException,
   Get,
@@ -8,6 +9,7 @@ import {
   NotFoundException,
   Param,
   ParseUUIDPipe,
+  Patch,
   Post,
   Query,
   ServiceUnavailableException,
@@ -17,12 +19,15 @@ import { Throttle } from '@nestjs/throttler';
 import {
   canEdit,
   listBoardVersions,
+  nameBoardVersion,
+  parseVersionName,
   readBoardVersion,
   resolveBoardAccess,
   workspacePlan,
 } from '@canvasflow/db';
 import {
   PLAN_ALLOWANCES,
+  type BoardVersion,
   type BoardVersionDrawing,
   type BoardVersionPage,
   type WorkspacePlan,
@@ -40,8 +45,8 @@ const BOARD_ID = new ParseUUIDPipe({ version: '4' });
 const KEEP_TIMEOUT_MS = 10_000;
 
 /**
- * A board's version history: the list of earlier versions, one of them, and
- * keeping the board as it is now.
+ * A board's version history: the list of earlier versions, one of them,
+ * keeping the board as it is now, and naming versions.
  *
  * For people with an account who are the board's owner or an editor of it. An
  * old version can hold what somebody has since erased on purpose, so a viewer
@@ -114,25 +119,60 @@ export class BoardVersionsController {
    * unless this worked. Bringing it back is an edit like any other, made in
    * the editor, so this needs whoever asks to be able to edit now: an archived
    * board is looked at and no more.
+   *
+   * With a `label`, the board is kept under that name, which is how somebody
+   * saves a version themselves.
    */
   @Post()
   @HttpCode(204)
   @Throttle({ default: { limit: 20, ttl: 60_000 } })
   async keep(
     @Param('boardId', BOARD_ID) boardId: string,
+    @Body() body: unknown,
     @CurrentUser() user: AuthenticatedUser,
   ): Promise<void> {
-    const { editable } = await this.enter(boardId, user);
-    if (!editable) throw new ForbiddenException('This board is archived, so it can’t be changed.');
+    const given = labelIn(body);
+    const label = given === undefined ? null : readName(given);
+    await this.enterToChange(boardId, user);
     const kept = await this.sync.ask<{ ok: true }>(
       '/internal/keep-version',
       SYNC_PURPOSE.keepVersion,
-      { boardId, userId: user.id },
+      { boardId, userId: user.id, ...(label === null ? {} : { label }) },
       KEEP_TIMEOUT_MS,
     );
     if (!kept) {
       throw new ServiceUnavailableException('The board as it is now could not be saved.');
     }
+  }
+
+  /** Name a version, or with a null `label` take its name away. */
+  @Patch(':versionId')
+  @Throttle({ default: { limit: 60, ttl: 60_000 } })
+  async name(
+    @Param('boardId', BOARD_ID) boardId: string,
+    @Param('versionId', BOARD_ID) versionId: string,
+    @Body() body: unknown,
+    @CurrentUser() user: AuthenticatedUser,
+  ): Promise<{ data: BoardVersion }> {
+    const given = labelIn(body);
+    const label = given === null ? null : readName(given);
+    const { historyDays } = await this.enterToChange(boardId, user);
+    const version = await nameBoardVersion(this.database.db, {
+      boardId,
+      versionId,
+      historyDays,
+      label,
+    });
+    if (!version) throw new NotFoundException('This version is no longer available.');
+    return { data: version };
+  }
+
+  private async enterToChange(boardId: string, user: AuthenticatedUser) {
+    const entered = await this.enter(boardId, user);
+    if (!entered.editable) {
+      throw new ForbiddenException('This board is archived, so it can’t be changed.');
+    }
+    return entered;
   }
 
   private async enter(
@@ -149,6 +189,14 @@ export class BoardVersionsController {
     const plan = await workspacePlan(db, access.workspaceId);
     return { plan, historyDays: PLAN_ALLOWANCES[plan].historyDays, editable: canEdit(access) };
   }
+}
+
+const labelIn = (body: unknown) => (body as { label?: unknown } | null | undefined)?.label;
+
+function readName(value: unknown): string {
+  const parsed = parseVersionName(value);
+  if (!parsed.ok) throw new BadRequestException(parsed.error);
+  return parsed.name;
 }
 
 function readBefore(value: unknown): Date | null {

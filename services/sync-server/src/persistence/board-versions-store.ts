@@ -64,9 +64,10 @@ export async function saveVersion(
     state: Uint8Array;
     windowMs?: number;
     seal?: boolean;
+    label?: string;
   },
 ): Promise<RecordVersionOutcome | 'nothing-drawn'> {
-  const { boardId, authorId, state, windowMs, seal } = input;
+  const { boardId, authorId, state, windowMs, seal, label } = input;
   const drawing = drawingOf(state);
 
   let begun = await hasBoardVersion(db, boardId);
@@ -95,13 +96,15 @@ export async function saveVersion(
   }
 
   // A new board nobody has drawn on has no history to begin; one that was
-  // cleared has lost its drawing, which is a version like any other.
-  if (!drawing && !begun) return 'nothing-drawn';
+  // cleared has lost its drawing, which is a version like any other. One
+  // somebody asks to keep under a name is kept whatever is on it.
+  if (!drawing && !begun && label === undefined) return 'nothing-drawn';
   return recordBoardVersion(db, {
     boardId,
     authorId,
     drawing: drawing ?? EMPTY_DRAWING,
     ...(windowMs === undefined ? {} : { windowMs }),
     ...(seal ? { seal } : {}),
+    ...(label === undefined ? {} : { label }),
   });
 }

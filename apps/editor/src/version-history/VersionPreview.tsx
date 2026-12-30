@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
-import { ArrowLeft, History } from 'lucide-react';
+import { ArrowLeft, History, Pencil } from 'lucide-react';
 import type { BoardVersion, BoardVersionDrawing } from '@canvasflow/types';
 import type { Shape } from '@canvasflow/canvas-engine';
 import { Button } from '@/components/ui/button';
@@ -39,6 +39,8 @@ export function VersionPreview({
   onBack,
   onShowList,
   onRestore,
+  onName,
+  paused,
   connected,
   phone,
 }: {
@@ -54,6 +56,10 @@ export function VersionPreview({
   onShowList?: () => void;
   /** Given to whoever may change the board now: brings the version back to it. */
   onRestore?: (version: BoardVersion, drawing: BoardVersionDrawing) => void;
+  /** Asks for a name for it, where there is no list beside it to do that from. */
+  onName?: (version: BoardVersion) => void;
+  /** A window of its own is over it, and has the keys. */
+  paused: boolean;
   connected: boolean;
   /** The bar has no room for Restore, which goes along the bottom instead. */
   phone: boolean;
@@ -69,7 +75,7 @@ export function VersionPreview({
 
   useEffect(() => {
     // Escape is the question's while there is one.
-    if (asking) return;
+    if (asking || paused) return;
     const onKey = (event: KeyboardEvent) => {
       // A menu or a window that took the key for itself has the first say.
       if (event.defaultPrevented || isTypingTarget(event.target)) return;
@@ -82,7 +88,7 @@ export function VersionPreview({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onBack, asking]);
+  }, [onBack, asking, paused]);
 
   return (
     <section
@@ -176,8 +182,20 @@ export function VersionPreview({
 
       {onRestore && phone && (
         <div className="cf-version-foot">
+          {onName && (
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-12 shrink-0 rounded-full [&_svg]:size-5"
+              onClick={() => onName(version)}
+              aria-label={version.label ? t('history.renameTitle') : t('history.nameTitle')}
+              data-testid="version-name-row"
+            >
+              <Pencil aria-hidden="true" />
+            </Button>
+          )}
           <Button
-            className="h-12 w-full rounded-full text-base font-semibold"
+            className="h-12 min-w-0 flex-1 rounded-full text-base font-semibold"
             disabled={!drawing}
             onClick={() => setAsking(true)}
             data-testid="version-restore"

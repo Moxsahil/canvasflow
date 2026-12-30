@@ -25,6 +25,9 @@ export interface Board {
   deletedAt: ISODateString | null;
 }
 
+/** The longest a version's name can be. */
+export const BOARD_VERSION_NAME_MAX = 80;
+
 /** One version in a board's history, as the list shows it. */
 export interface BoardVersion {
   id: string;

@@ -70,7 +70,9 @@ export function useRestoredVersion({
     const { version, drawing } = waiting;
     restoreDrawing(doc, settings, scenarios, drawing);
     said.current.onRestored(
-      t('history.restored', { when: version.label ?? versionMoment(version.savedAt) }),
+      version.label
+        ? t('history.restoredNamed', { name: version.label })
+        : t('history.restored', { when: versionMoment(version.savedAt) }),
     );
   }, [waiting, readOnly, doc, settings, scenarios]);
 
