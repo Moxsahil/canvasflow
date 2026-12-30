@@ -31,6 +31,7 @@ export function GET() {
     '- It runs in the browser, with nothing to install.',
     '- Anyone can draw without an account at https://app.canvasflowapp.com/. An account is needed to share a board and work on it together.',
     `- The Free plan has unlimited boards and ${PLAN_ALLOWANCES.free.diagramsPerMonth} AI diagrams a month. Pro is ${formatPlanPrice(pro.yearly)} a month and Team is ${formatPlanPrice(team.yearly)} per member a month, billed yearly.`,
+    `- Every board keeps its version history: ${PLAN_ALLOWANCES.free.historyDays} days on Free, ${PLAN_ALLOWANCES.pro.historyDays} days on Pro, unlimited on Team.`,
     '',
     '## Features',
     '',

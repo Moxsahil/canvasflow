@@ -19,6 +19,11 @@ type Billing = 'monthly' | 'yearly';
 const perMember = (plan: WorkspacePlan) =>
   PLAN_PRICES[plan]?.per === 'member' ? ' per member' : '';
 
+const history = (plan: WorkspacePlan) => {
+  const days = PLAN_ALLOWANCES[plan].historyDays;
+  return days === null ? 'Unlimited version history' : `${days} days of version history`;
+};
+
 /** The three plans as cards, in the order the editor's upgrade page lists them. */
 const PLANS: { id: WorkspacePlan; sub: string; features: string[] }[] = [
   {
@@ -29,6 +34,7 @@ const PLANS: { id: WorkspacePlan; sub: string; features: string[] }[] = [
       'Live editing, comments and share links',
       `${PLAN_ALLOWANCES.free.diagramsPerMonth} AI diagrams a month`,
       `${PLAN_ALLOWANCES.free.storageGb} GB storage`,
+      history('free'),
     ],
   },
   {
@@ -38,6 +44,7 @@ const PLANS: { id: WorkspacePlan; sub: string; features: string[] }[] = [
       'Everything in Free plus:',
       `${PLAN_ALLOWANCES.pro.diagramsPerMonth} AI diagrams a month`,
       `${PLAN_ALLOWANCES.pro.storageGb} GB storage`,
+      history('pro'),
       'Expiring share links',
       'Embeds without the badge',
     ],
@@ -49,6 +56,7 @@ const PLANS: { id: WorkspacePlan; sub: string; features: string[] }[] = [
       'Everything in Pro plus:',
       `${PLAN_ALLOWANCES.team.diagramsPerMonth} AI diagrams a month${perMember('team')}`,
       `${PLAN_ALLOWANCES.team.storageGb} GB storage${perMember('team')}`,
+      history('team'),
       'Workspace invites and roles',
       'Guests on your boards',
     ],

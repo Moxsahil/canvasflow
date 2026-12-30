@@ -15,7 +15,7 @@ const team = PLAN_PRICES.team!;
 
 export const metadata = pageMetadata('/pricing', {
   title: 'Pricing: Free, Pro and Team Plans | CanvasFlow',
-  description: `Draw for free with unlimited boards. Pro is ${formatPlanPrice(pro.yearly)} a month and Team ${formatPlanPrice(team.yearly)} per member a month, billed yearly, for more AI diagrams and storage.`,
+  description: `Draw for free with unlimited boards. Pro is ${formatPlanPrice(pro.yearly)} a month and Team ${formatPlanPrice(team.yearly)} per member a month, billed yearly, for more AI diagrams, storage and history.`,
 });
 
 // Stored and regenerated on the home page's schedule, for the same reason: the
@@ -49,6 +49,15 @@ const QUESTIONS = [
     question: 'What happens when my storage is full?',
     answer:
       'Nothing is deleted, and you can keep drawing. New pictures can’t be added to your boards until you make room by deleting some pictures or boards, or upgrade.',
+  },
+  {
+    question: 'How does version history work?',
+    answer: `Your boards save earlier versions by themselves as they change. You can look at one, name it, bring it back, or copy it to a new board. You can go back ${PLAN_ALLOWANCES.free.historyDays} days on Free, ${PLAN_ALLOWANCES.pro.historyDays} days on Pro, and as far as a board’s history goes on Team. On Pro and Team, versions older than a week are thinned to the ones you’ve named and the last one of each day.`,
+  },
+  {
+    question: 'What happens to older versions if I move to a smaller plan?',
+    answer:
+      'You see only as far back as the new plan goes. We keep the older versions for 30 days, so if you upgrade again in that time, they come back.',
   },
   {
     question: 'Can I change my plan later?',
