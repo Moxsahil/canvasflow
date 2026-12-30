@@ -14,6 +14,7 @@ export const SYNC_PURPOSE = {
   boardAccess: 'canvasflow:internal:board-access:v1',
   accountChanged: 'canvasflow:internal:account-changed:v1',
   commentLookup: 'canvasflow:internal:comment-lookup:v1',
+  keepVersion: 'canvasflow:internal:keep-version:v1',
 } as const;
 
 /** The sync-server's internal port when both run on one machine. */
@@ -50,8 +51,13 @@ export class SyncInternalService {
    * sync-server configured, one that is not answering, or one that refused.
    * Never throws, like `tell`; a caller decides what no answer means.
    */
-  async ask<T>(path: string, purpose: string, body: unknown): Promise<T | null> {
-    const res = await this.post(path, purpose, body);
+  async ask<T>(
+    path: string,
+    purpose: string,
+    body: unknown,
+    timeoutMs = TIMEOUT_MS,
+  ): Promise<T | null> {
+    const res = await this.post(path, purpose, body, timeoutMs);
     if (!res?.ok) return null;
     try {
       return (await res.json()) as T;
@@ -69,7 +75,12 @@ export class SyncInternalService {
     return token;
   }
 
-  private async post(path: string, purpose: string, body: unknown): Promise<Response | null> {
+  private async post(
+    path: string,
+    purpose: string,
+    body: unknown,
+    timeoutMs = TIMEOUT_MS,
+  ): Promise<Response | null> {
     if (!this.baseUrl) return null;
     try {
       const res = await fetch(new URL(path, this.baseUrl), {
@@ -79,7 +90,7 @@ export class SyncInternalService {
           [INTERNAL_AUTH_HEADER]: this.token(purpose),
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) this.logger.warn(`sync-server answered ${res.status} to ${path}`);
       return res;

@@ -288,6 +288,13 @@
       "when": 1798527467893,
       "tag": "0040_board_versions_drawing",
       "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1798543073238,
+      "tag": "0041_sealed_board_versions",
+      "breakpoints": true
     }
   ]
 }

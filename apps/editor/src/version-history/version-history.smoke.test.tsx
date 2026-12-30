@@ -26,7 +26,7 @@ const render = (
 ) =>
   renderToString(
     <VersionHistoryPanel
-      versions={{ list, older: 'idle', loadOlder: noop, retry: noop }}
+      versions={{ list, older: 'idle', loadOlder: noop, retry: noop, refresh: noop }}
       viewedId={viewedId}
       onView={noop}
       onCurrent={noop}

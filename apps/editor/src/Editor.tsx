@@ -11,7 +11,12 @@ import {
 } from 'react';
 import { AnimatePresence } from 'framer-motion';
 import { useNavigate } from 'react-router-dom';
-import { can, DIAGRAM_LIMIT_REACHED, type BoardVersion } from '@canvasflow/types';
+import {
+  can,
+  DIAGRAM_LIMIT_REACHED,
+  type BoardVersion,
+  type BoardVersionDrawing,
+} from '@canvasflow/types';
 import { useActorRef, useSelector } from '@xstate/react';
 import {
   arrowsAffectedBy,
@@ -418,6 +423,7 @@ import {
   VersionHistoryPanel,
   VersionPreview,
   useBoardVersions,
+  useRestoredVersion,
 } from './version-history';
 import { takeAiPanelLink } from './diagrams/panel-link';
 import { announceAccountChanged } from './sync/account-events';
@@ -523,7 +529,7 @@ import {
 } from './slides';
 import { NoticeDialog, type Notice } from './ui/NoticeDialog';
 import { BoardLoading } from './ui/BoardLoading';
-import { Toast, useToast } from './ui/Toast';
+import { Toast, hideToast, useToast } from './ui/Toast';
 
 /**
  * The AI panel, desktop and phone, fetched the first time it opens. With the
@@ -6348,6 +6354,44 @@ export function Editor({ boardId, local = false }: EditorProps) {
     setHistoryOpen(false);
   }, []);
   const leaveVersion = useCallback(() => setViewedVersion(null), []);
+  const holdRestored = useRestoredVersion({
+    doc,
+    settings: flowSettings,
+    scenarios: flowScenarios,
+    readOnly,
+    onRestored: (text) => {
+      // As for a reset: whatever was selected or half-drawn may be gone.
+      actorRef.send({ type: 'ESCAPE' });
+      setRenamingFrameId(null);
+      if (phone) {
+        showPhoneBanner(t('ps.banner.versionRestored'), {
+          label: t('ps.banner.undo'),
+          run: handleUndo,
+        });
+        return;
+      }
+      const restored = doc.peekUndoItem();
+      const id = showToast(text, undefined, { label: t('common.undo'), run: handleUndo });
+      // Its Undo is for the restore alone, so it goes once that is no longer
+      // the edit an undo would take back.
+      const stop = doc.onUndoChange(() => {
+        if (doc.peekUndoItem() === restored) return;
+        stop();
+        hideToast(id);
+      });
+    },
+    onRefused: (text) => showToast(text, 'warn'),
+  });
+  const { refresh: refreshVersions } = versions;
+  const restoreVersion = useCallback(
+    (version: BoardVersion, drawing: BoardVersionDrawing) => {
+      holdRestored(version, drawing);
+      setViewedVersion(null);
+      if (phone) setHistoryOpen(false);
+      else refreshVersions();
+    },
+    [holdRestored, phone, refreshVersions],
+  );
 
   // Shapes shown coming in on the board as an effect is picked for them.
   const entrancePreview = useEntrancePreview(
@@ -9720,6 +9764,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 insetRight={phone ? 0 : slidesCover.right}
                 onBack={phone ? closeHistory : leaveVersion}
                 onShowList={phone ? leaveVersion : undefined}
+                // An archived board, or one a viewer has open, is only looked at.
+                onRestore={user?.readOnly === false ? restoreVersion : undefined}
+                connected={syncStatus === 'connected'}
+                phone={phone}
               />
             )}
             {historyShown && !phone && (

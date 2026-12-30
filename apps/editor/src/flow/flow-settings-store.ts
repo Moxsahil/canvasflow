@@ -50,6 +50,22 @@ export function readBoxSettings(value: unknown): BoxSettings | null {
   return Object.keys(read).length > 0 ? (read as BoxSettings) : null;
 }
 
+/**
+ * The origin load test settings and scenarios are written under. They are in
+ * the board's undo history only so that bringing back an earlier version, which
+ * puts them back with the shapes, is undone whole; a change to them on its own
+ * is not something Ctrl+Z takes back.
+ */
+export const FLOW_ORIGIN = 'flow';
+
+/** Make a stored map hold exactly these entries, leaving alone the ones it has. */
+export function putBack(map: Y.Map<unknown>, entries: Readonly<Record<string, unknown>>): void {
+  for (const key of [...map.keys()]) if (!Object.hasOwn(entries, key)) map.delete(key);
+  for (const [key, value] of Object.entries(entries)) {
+    if (JSON.stringify(map.get(key)) !== JSON.stringify(value)) map.set(key, value);
+  }
+}
+
 export class FlowSettingsStore {
   private readonly boxes: Y.Map<unknown>;
   private settings: ComponentOverrides = new Map();
@@ -87,17 +103,31 @@ export class FlowSettingsStore {
     return () => this.listeners.delete(listener);
   };
 
+  /** What a board edit may change in passing, and so has to be undone with it. */
+  get undoScope(): Y.Map<unknown> {
+    return this.boxes;
+  }
+
+  /** Every box's settings as an earlier version kept them, inside the edit that restores it. */
+  restore(kept: Readonly<Record<string, unknown>>): void {
+    if (this.canEdit()) putBack(this.boxes, kept);
+  }
+
+  private write(edit: () => void): void {
+    this.boxes.doc?.transact(edit, FLOW_ORIGIN);
+  }
+
   /** Change some of a box's settings, keeping the rest as they were. */
   set(shapeId: string, change: BoxSettings): void {
     if (!this.canEdit()) return;
     const before = readBoxSettings(this.boxes.get(shapeId)) ?? {};
     const next = readBoxSettings({ ...before, ...change });
-    if (next) this.boxes.set(shapeId, next);
+    if (next) this.write(() => this.boxes.set(shapeId, next));
   }
 
   /** Put a box back to what its kind does, guessed from its words again. */
   reset(shapeId: string): void {
     if (!this.canEdit() || !this.boxes.has(shapeId)) return;
-    this.boxes.delete(shapeId);
+    this.write(() => this.boxes.delete(shapeId));
   }
 }

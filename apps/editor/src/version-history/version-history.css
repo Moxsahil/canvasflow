@@ -31,13 +31,25 @@
   z-index: var(--zIndex-layerUI);
 }
 
-/* The style panel and corner notices stand clear of the list, as they do of
+/* On a phone, Restore is along the bottom, under the thumb. The zoom bar
+   stands above it. */
+.cf-version-foot {
+  position: absolute;
+  inset: auto 1rem calc(1rem + env(safe-area-inset-bottom));
+  z-index: var(--zIndex-layerUI);
+}
+
+/* The style panel, corner notices and toast stand clear of the list, as they do of
    the slides. */
 .cf-editor[data-history-open]:not([data-phone]) .cf-properties-container {
   right: calc(var(--cf-slides-width, 16rem) + 2rem);
 }
 
 .cf-editor[data-history-open]:not([data-phone]) .cf-bottom-notice {
+  right: calc(var(--cf-slides-width, 16rem) + 2rem);
+}
+
+.cf-editor[data-history-open]:not([data-phone]) .cf-toast {
   right: calc(var(--cf-slides-width, 16rem) + 2rem);
 }
 

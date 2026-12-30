@@ -2093,5 +2093,13 @@
   "history.empty.body": "Sie werden automatisch gespeichert, wenn sich das Board ändert.",
   "history.keepsDays": "{{plan}} bewahrt die letzten {{days}} Tage auf.",
   "history.keepsAll": "{{plan}} bewahrt Versionen dauerhaft auf.",
-  "history.thinned": "Nach einer Woche bleibt nur die letzte Version jedes Tages."
+  "history.thinned": "Nach einer Woche bleibt nur die letzte Version jedes Tages.",
+  "history.restore": "Wiederherstellen",
+  "history.restoreThis": "Diese Version wiederherstellen",
+  "history.restoreTitle": "Diese Version wiederherstellen?",
+  "history.restoreBody": "Das Board wird für alle auf den Stand {{when}} zurückgesetzt. Kommentare bleiben, wie sie sind. Der jetzige Stand wird vorher im Versionsverlauf gespeichert.",
+  "history.restoring": "Wird wiederhergestellt…",
+  "history.restored": "Version wiederhergestellt: {{when}}",
+  "history.restoreFailed": "Die Version konnte nicht wiederhergestellt werden, am Board hat sich nichts geändert. Versuch es gleich noch einmal.",
+  "ps.banner.versionRestored": "Version wiederhergestellt"
 }

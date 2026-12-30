@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { BoardVersion, BoardVersionPage } from '@canvasflow/types';
+import type { BoardVersion, BoardVersionDrawing, BoardVersionPage } from '@canvasflow/types';
 import { ImageCache, type Shape } from '@canvasflow/canvas-engine';
 import { sceneShapes } from '../board-viewer/scene-shapes';
 import { t } from '../i18n';
@@ -22,6 +22,8 @@ export interface BoardVersions {
   older: 'idle' | 'loading' | 'failed';
   loadOlder: () => void;
   retry: () => void;
+  /** Read the newest again now, for a version that has just been added. */
+  refresh: () => void;
 }
 
 const messageOf = (error: unknown) =>
@@ -91,13 +93,15 @@ export function useBoardVersions(boardId: string, open: boolean): BoardVersions 
     void readNewest();
   }, [readNewest]);
 
-  return { list, older, loadOlder, retry };
+  const refresh = useCallback(() => void readNewest(), [readNewest]);
+
+  return { list, older, loadOlder, retry, refresh };
 }
 
 export type VersionScene =
   | { status: 'loading' }
   | { status: 'error'; error: string }
-  | { status: 'ready'; shapes: Shape[] };
+  | { status: 'ready'; shapes: Shape[]; drawing: BoardVersionDrawing };
 
 /** What was drawn on `version`, fetched as it is chosen. */
 export function useVersionScene(
@@ -113,7 +117,7 @@ export function useVersionScene(
     openVersion(boardId, id).then(
       (drawing) => {
         if (current) {
-          setHeld({ id, scene: { status: 'ready', shapes: sceneShapes(drawing.shapes) } });
+          setHeld({ id, scene: { status: 'ready', shapes: sceneShapes(drawing.shapes), drawing } });
         }
       },
       (error: unknown) => {

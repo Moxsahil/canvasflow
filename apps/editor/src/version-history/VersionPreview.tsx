@@ -1,6 +1,6 @@
-import { useEffect } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { ArrowLeft, History } from 'lucide-react';
-import type { BoardVersion } from '@canvasflow/types';
+import type { BoardVersion, BoardVersionDrawing } from '@canvasflow/types';
 import type { Shape } from '@canvasflow/canvas-engine';
 import { Button } from '@/components/ui/button';
 import { Component as Loader } from '@/components/ui/loader-1';
@@ -11,12 +11,16 @@ import { useBoardFonts } from '../fonts/useBoardFonts';
 import { useT } from '../i18n';
 import type { ResolvedTheme } from '../theme/theme';
 import { isTypingTarget } from '../tools/shortcuts';
+import { RestoreVersionDialog } from './RestoreVersion';
 import { useVersionPictureCaches, useVersionScene } from './useBoardVersions';
 import { versionMoment } from './version-list';
 import './version-history.css';
 
 /** Room the bar takes along the top, which the drawing is fitted under. */
 const BAR_ROOM = 48;
+
+/** Room Restore takes along the bottom of a phone, with its margin. */
+const FOOT_ROOM = 64;
 
 /** With Ctrl or ⌘: select all, save, open and duplicate. */
 const KEPT_FROM_BROWSER: ReadonlySet<string> = new Set(['a', 's', 'o', 'd']);
@@ -34,6 +38,9 @@ export function VersionPreview({
   insetRight,
   onBack,
   onShowList,
+  onRestore,
+  connected,
+  phone,
 }: {
   boardId: string;
   version: BoardVersion;
@@ -45,14 +52,24 @@ export function VersionPreview({
   onBack: () => void;
   /** Back to the list, where the preview has the screen to itself. */
   onShowList?: () => void;
+  /** Given to whoever may change the board now: brings the version back to it. */
+  onRestore?: (version: BoardVersion, drawing: BoardVersionDrawing) => void;
+  connected: boolean;
+  /** The bar has no room for Restore, which goes along the bottom instead. */
+  phone: boolean;
 }) {
   const t = useT();
   const { scene, retry } = useVersionScene(boardId, version);
   // Kept from one version to the next, which mostly show the same pictures.
   const caches = useVersionPictureCaches(boardId, token);
   const when = versionMoment(version.savedAt);
+  const [asking, setAsking] = useState(false);
+  const stopAsking = useCallback(() => setAsking(false), []);
+  const drawing = scene.status === 'ready' ? scene.drawing : null;
 
   useEffect(() => {
+    // Escape is the question's while there is one.
+    if (asking) return;
     const onKey = (event: KeyboardEvent) => {
       // A menu or a window that took the key for itself has the first say.
       if (event.defaultPrevented || isTypingTarget(event.target)) return;
@@ -65,7 +82,7 @@ export function VersionPreview({
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onBack]);
+  }, [onBack, asking]);
 
   return (
     <section
@@ -83,6 +100,7 @@ export function VersionPreview({
           theme={theme}
           label={t('history.viewing', { when })}
           insetRight={insetRight}
+          insetBottom={onRestore && phone ? FOOT_ROOM : 0}
         />
       ) : (
         <div
@@ -109,7 +127,13 @@ export function VersionPreview({
       <div className="cf-version-bar" style={{ right: insetRight }}>
         {/* One width whatever it says, so going from version to version does not
             resize it or move Back to board from under the pointer. */}
-        <div className={cn(VIEWER_BAR, 'pointer-events-auto static w-[23rem] max-w-full text-xs')}>
+        <div
+          className={cn(
+            VIEWER_BAR,
+            'pointer-events-auto static max-w-full text-xs',
+            onRestore && !phone ? 'w-[28rem]' : 'w-[23rem]',
+          )}
+        >
           <Button
             variant="ghost"
             className="h-(--default-button-size) shrink-0 gap-1.5 px-2 text-xs font-medium text-sidebar-foreground"
@@ -137,8 +161,44 @@ export function VersionPreview({
               <History />
             </Button>
           )}
+          {onRestore && !phone && (
+            <Button
+              className="h-(--default-button-size) shrink-0 px-2.5 text-xs"
+              disabled={!drawing}
+              onClick={() => setAsking(true)}
+              data-testid="version-restore"
+            >
+              {t('history.restore')}
+            </Button>
+          )}
         </div>
       </div>
+
+      {onRestore && phone && (
+        <div className="cf-version-foot">
+          <Button
+            className="h-12 w-full rounded-full text-base font-semibold"
+            disabled={!drawing}
+            onClick={() => setAsking(true)}
+            data-testid="version-restore"
+          >
+            {t('history.restoreThis')}
+          </Button>
+        </div>
+      )}
+      {onRestore && drawing && (
+        <RestoreVersionDialog
+          open={asking}
+          boardId={boardId}
+          version={version}
+          when={when}
+          drawing={drawing}
+          connected={connected}
+          theme={theme}
+          onRestore={onRestore}
+          onClose={stopAsking}
+        />
+      )}
     </section>
   );
 }
@@ -149,12 +209,14 @@ function VersionBoard({
   theme,
   label,
   insetRight,
+  insetBottom,
 }: {
   shapes: Shape[];
   caches: ReturnType<typeof useVersionPictureCaches>;
   theme: ResolvedTheme;
   label: string;
   insetRight: number;
+  insetBottom: number;
 }) {
   const t = useT();
   const { pictures, revision } = useScenePictures(shapes, caches.images, caches.previews);
@@ -170,6 +232,7 @@ function VersionBoard({
       emptyLabel={t('history.blank')}
       insetRight={insetRight}
       insetTop={BAR_ROOM}
+      insetBottom={insetBottom}
       keys
     />
   );

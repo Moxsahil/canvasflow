@@ -53,6 +53,7 @@ export function BoardViewer({
   emptyLabel,
   insetRight = 0,
   insetTop = 0,
+  insetBottom = 0,
   keys = false,
   onPageScroll,
   onWheelZoom,
@@ -72,6 +73,8 @@ export function BoardViewer({
   insetRight?: number;
   /** Covered along the top, by a bar. */
   insetTop?: number;
+  /** Covered along the bottom; the zoom bar stands above it. */
+  insetBottom?: number;
   /** Takes Ctrl with plus, minus and 0 from the window. */
   keys?: boolean;
   /**
@@ -101,9 +104,13 @@ export function BoardViewer({
   const moved = useRef(false);
   const fit = useCallback(() => {
     if (!region || width === 0 || height === 0) return;
-    const view = fitCamera(region, Math.max(1, width - insetRight), Math.max(1, height - insetTop));
+    const view = fitCamera(
+      region,
+      Math.max(1, width - insetRight),
+      Math.max(1, height - insetTop - insetBottom),
+    );
     setCamera(panBy(view, 0, insetTop));
-  }, [region, width, height, insetRight, insetTop]);
+  }, [region, width, height, insetRight, insetTop, insetBottom]);
   useEffect(() => {
     if (!moved.current) fit();
   }, [fit]);
@@ -290,7 +297,7 @@ export function BoardViewer({
           role="toolbar"
           aria-label={t('zoom.viewControls')}
           className={VIEWER_BAR}
-          style={{ right: insetRight + 12 }}
+          style={{ right: insetRight + 12, bottom: insetBottom + 12 }}
         >
           <Button
             variant="ghost"

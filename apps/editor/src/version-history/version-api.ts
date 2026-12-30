@@ -16,6 +16,15 @@ export async function listVersions(
   return ((await res.json()) as { data: BoardVersionPage }).data;
 }
 
+/** Keep the board as it is now as a version nothing writes over; throws unless it was. */
+export async function keepCurrent(boardId: string): Promise<void> {
+  const res = await fetch(`${boardUrl(boardId)}/versions`, {
+    method: 'POST',
+    credentials: 'include',
+  });
+  if (!res.ok) throw await failure(res, 'board');
+}
+
 /** One version, with what was drawn on it. */
 export async function openVersion(
   boardId: string,

@@ -2093,5 +2093,13 @@
   "history.empty.body": "Elas são salvas sozinhas conforme o quadro muda.",
   "history.keepsDays": "{{plan}} guarda os últimos {{days}} dias.",
   "history.keepsAll": "{{plan}} guarda as versões para sempre.",
-  "history.thinned": "Depois de uma semana, fica só a última versão de cada dia."
+  "history.thinned": "Depois de uma semana, fica só a última versão de cada dia.",
+  "history.restore": "Restaurar",
+  "history.restoreThis": "Restaurar esta versão",
+  "history.restoreTitle": "Restaurar esta versão?",
+  "history.restoreBody": "O quadro volta à versão {{when}} para todos. Os comentários ficam como estão. Antes, o estado atual é salvo no histórico de versões.",
+  "history.restoring": "Restaurando…",
+  "history.restored": "Versão restaurada: {{when}}",
+  "history.restoreFailed": "Não foi possível restaurar a versão, então nada mudou no quadro. Tente de novo daqui a pouco.",
+  "ps.banner.versionRestored": "Versão restaurada"
 }

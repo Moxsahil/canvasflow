@@ -363,6 +363,23 @@ export class BoardDocument {
   }
 
   /**
+   * Put the board back to shapes it held before, as the document stored them:
+   * the way an earlier version comes back.
+   *
+   * Written as they are, unlike an opened file's: their own stacking keys and
+   * whoever last edited each, and any field this client does not know. One
+   * transact, like `replaceShapes`, so it is one undo step and everyone sees
+   * the board change once. Locked shapes come and go with the rest.
+   */
+  restoreShapes(stored: ReadonlyArray<Readonly<Record<string, unknown>>>): void {
+    if (this.readOnly) return;
+    this.yDoc.transact(() => {
+      if (this.yShapes.length > 0) this.yShapes.delete(0, this.yShapes.length);
+      this.yShapes.push(stored.map((fields) => new Y.Map(Object.entries(fields))));
+    }, 'local');
+  }
+
+  /**
    * Fix arrows' bindings in place — see `withPinnedBindings` — without it
    * counting as an edit.
    *

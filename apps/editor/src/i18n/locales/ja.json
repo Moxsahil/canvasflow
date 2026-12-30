@@ -2032,5 +2032,13 @@
   "history.empty.body": "ボードの変更に合わせて自動的に保存されます。",
   "history.keepsDays": "{{plan}} では過去 {{days}} 日分を保存します。",
   "history.keepsAll": "{{plan}} ではバージョンを無期限に保存します。",
-  "history.thinned": "1 週間を過ぎると、各日の最後のバージョンだけが残ります。"
+  "history.thinned": "1 週間を過ぎると、各日の最後のバージョンだけが残ります。",
+  "history.restore": "復元",
+  "history.restoreThis": "このバージョンを復元",
+  "history.restoreTitle": "このバージョンを復元しますか？",
+  "history.restoreBody": "ボードは全員に対して {{when}} のバージョンに戻ります。コメントはそのまま残ります。現在の状態は先にバージョン履歴に保存されます。",
+  "history.restoring": "復元中…",
+  "history.restored": "バージョンを復元しました: {{when}}",
+  "history.restoreFailed": "バージョンを復元できませんでした。ボードは何も変わっていません。しばらくしてからもう一度お試しください。",
+  "ps.banner.versionRestored": "バージョンを復元しました"
 }

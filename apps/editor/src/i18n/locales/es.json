@@ -2093,5 +2093,13 @@
   "history.empty.body": "Se guardan solas a medida que cambia la pizarra.",
   "history.keepsDays": "{{plan}} conserva los últimos {{days}} días.",
   "history.keepsAll": "{{plan}} conserva las versiones para siempre.",
-  "history.thinned": "Después de una semana, solo queda la última versión de cada día."
+  "history.thinned": "Después de una semana, solo queda la última versión de cada día.",
+  "history.restore": "Restaurar",
+  "history.restoreThis": "Restaurar esta versión",
+  "history.restoreTitle": "¿Restaurar esta versión?",
+  "history.restoreBody": "El tablero vuelve a la versión {{when}} para todos los que están en él. Los comentarios se quedan como están. Antes, el estado actual se guarda en el historial de versiones.",
+  "history.restoring": "Restaurando…",
+  "history.restored": "Versión restaurada: {{when}}",
+  "history.restoreFailed": "No se pudo restaurar la versión, así que nada cambió en el tablero. Vuelve a intentarlo en un momento.",
+  "ps.banner.versionRestored": "Versión restaurada"
 }

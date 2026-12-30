@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
-import { gzipSync } from 'node:zlib';
+import { gunzipSync, gzipSync } from 'node:zlib';
 import { expect, test, type Page } from '@playwright/test';
-import { eq, inArray, like } from 'drizzle-orm';
+import { asc, eq, inArray, like } from 'drizzle-orm';
 import {
   auditLog,
   boardVersions,
@@ -19,7 +19,7 @@ import { openSidebar } from './support/sidebar';
 /**
  * Version history, end to end: the list by day, an earlier version laid over
  * the board to look at, the board untouched by keys pressed meanwhile, and the
- * same on a phone's screen.
+ * same on a phone's screen; then bringing one back, and taking that back.
  *
  * Needs the local web app, editor, gateway and sync-server running. One
  * throwaway account on Resend's test inbox, signed in afresh for each test and
@@ -158,6 +158,19 @@ async function addVersion(boardId: string, hoursAgo: number, shapes: object[]): 
   return row!.id;
 }
 
+/** What each saved version of the board holds, oldest first. */
+async function savedVersions(boardId: string) {
+  const rows = await db!
+    .select()
+    .from(boardVersions)
+    .where(eq(boardVersions.boardId, boardId))
+    .orderBy(asc(boardVersions.createdAt));
+  return rows.map(({ drawing, sealed }) => {
+    const { shapes } = JSON.parse(gunzipSync(drawing).toString()) as { shapes: { id: string }[] };
+    return { sealed, ids: shapes.map((shape) => shape.id) };
+  });
+}
+
 const versionOf = (page: Page, id: string) =>
   page.locator(`[data-testid="version-preview"][data-version-id="${id}"]`);
 
@@ -254,4 +267,88 @@ test('gives a version the whole of a phone’s screen', async ({ page }) => {
   await page.getByTestId('version-back').click();
   await expect(page.getByTestId('version-preview')).toHaveCount(0);
   await expect(sheet).toHaveCount(0);
+});
+
+test('brings a version back for everyone, keeps what it replaced, and undoes it', async ({
+  page,
+}) => {
+  const boardId = await openBoard(page);
+  await db!.delete(boardVersions).where(eq(boardVersions.boardId, boardId));
+  const id = await addVersion(boardId, 26, [box('a', 0, 'First idea'), box('b', 300, 'Second')]);
+
+  // Something on the live board to be replaced, and not yet saved.
+  const canvas = page.locator('.cf-board');
+  const undo = page.getByRole('button', { name: /^undo/i });
+  await expect(async () => {
+    await page.keyboard.press('r');
+    const at = (await canvas.boundingBox())!;
+    await page.mouse.move(at.x + 300, at.y + 300);
+    await page.mouse.down();
+    await page.mouse.move(at.x + 480, at.y + 420, { steps: 6 });
+    await page.mouse.up();
+    await expect(undo).toBeEnabled({ timeout: 1_500 });
+  }).toPass({ timeout: 30_000 });
+
+  await openSidebar(page);
+  await page.getByTestId('menu-board-more').click();
+  await page.getByTestId('menu-item-versionHistory').click();
+  const panel = page.getByTestId('version-history');
+  const oldest = panel.getByTestId('version-row').last();
+  await oldest.click();
+  await expect(versionOf(page, id).getByRole('img')).toBeVisible();
+
+  // Escape answers the question, and leaves the version up behind it.
+  const dialog = page.getByTestId('confirm-dialog');
+  await page.getByTestId('version-restore').click();
+  await expect(dialog).toContainText('Comments stay as they are.');
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(versionOf(page, id)).toBeVisible();
+
+  // Nothing is brought back unless the board as it is could be kept.
+  const versionsUrl = `**/boards/${boardId}/versions`;
+  await page.route(versionsUrl, (route) =>
+    route.request().method() === 'POST' ? route.fulfill({ status: 503 }) : route.fallback(),
+  );
+  await page.getByTestId('version-restore').click();
+  await page.getByTestId('confirm-dialog-confirm').click();
+  await expect(dialog.getByRole('alert')).toContainText('nothing on the board changed');
+  await page.unroute(versionsUrl);
+
+  await page.getByTestId('confirm-dialog-confirm').click();
+  await expect(page.getByTestId('version-preview')).toHaveCount(0);
+  const toast = page.getByTestId('toast');
+  await expect(toast).toContainText('Restored the version from Yesterday');
+  // What was replaced was kept before anything changed.
+  const kept = (await savedVersions(boardId)).filter((version) => version.sealed);
+  expect(kept).toHaveLength(1);
+  expect(kept[0]!.ids.some((shape) => shape !== 'a' && shape !== 'b')).toBe(true);
+  await expect
+    .poll(async () => (await savedVersions(boardId)).at(-1)!.ids, { timeout: 40_000 })
+    .toEqual(['a', 'b']);
+
+  // One undo takes the whole of it back.
+  await undo.click();
+  await expect
+    .poll(async () => (await savedVersions(boardId)).at(-1)!.ids, { timeout: 40_000 })
+    .toEqual(kept[0]!.ids);
+});
+
+test('brings a version back from a phone', async ({ page }) => {
+  const boardId = await openBoard(page);
+  const id = await addVersion(boardId, 0, [box('phone', 0, 'On a phone')]);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.locator('.cf-phone-menu-button').click();
+  await page.getByTestId('drawer-board-actions').click();
+  await page.getByText('Version history', { exact: true }).click();
+  await page.getByTestId('phone-version-history').getByTestId('version-row').first().click();
+  await expect(versionOf(page, id).getByRole('img')).toBeVisible();
+  await page.getByTestId('version-restore').click();
+  const dialog = page.getByTestId('confirm-dialog');
+  await expect(dialog).toContainText('Restore this version?');
+  await dialog.getByRole('button', { name: 'Restore', exact: true }).click();
+  const banner = page.getByTestId('phone-banner');
+  await expect(banner).toContainText('Version restored');
+  await banner.getByRole('button', { name: 'Undo' }).click();
+  await expect(page.getByTestId('version-preview')).toHaveCount(0);
 });

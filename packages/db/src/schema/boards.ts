@@ -1,4 +1,13 @@
-import { pgTable, text, timestamp, uuid, pgEnum, bigint, index } from 'drizzle-orm/pg-core';
+import {
+  pgTable,
+  text,
+  timestamp,
+  uuid,
+  pgEnum,
+  bigint,
+  boolean,
+  index,
+} from 'drizzle-orm/pg-core';
 import { relations, sql } from 'drizzle-orm';
 import { bytea } from './bytea.js';
 import { users } from './users.js';
@@ -99,6 +108,8 @@ export const boardVersions = pgTable(
       .references(() => users.id),
     /** A name somebody gave it; null for one saved by itself. */
     label: text('label'),
+    /** Finished: the next save starts another version rather than writing over this one. */
+    sealed: boolean('sealed').notNull().default(false),
     /** The drawing as gzipped JSON: its shapes, never its comments. */
     drawing: bytea('drawing').notNull(),
     /** SHA-256 of the drawing, so a save that changed nothing drawn adds no version. */

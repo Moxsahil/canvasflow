@@ -1,6 +1,7 @@
 import type * as Y from 'yjs';
 import { FAULT_KINDS, type FaultKind } from '@canvasflow/canvas-engine';
 import type { ScenarioResult, ScenarioSetup, ScenarioVerdict } from './flow-scenarios';
+import { FLOW_ORIGIN, putBack } from './flow-settings-store';
 import { LOAD_TRAFFIC } from './useLoadTest';
 
 /**
@@ -118,6 +119,11 @@ export function readResult(value: unknown): ScenarioResult | null {
   };
 }
 
+/** A stored scenario without its name, to tell a rename from another setup. */
+function setupOf(value: unknown): string | null {
+  return isRecord(value) ? JSON.stringify({ ...value, name: null }) : null;
+}
+
 function newId(): string {
   return typeof crypto !== 'undefined' && 'randomUUID' in crypto
     ? crypto.randomUUID()
@@ -165,6 +171,27 @@ export class FlowScenariosStore {
     return () => this.listeners.delete(listener);
   };
 
+  /** What a board edit may change in passing, and so has to be undone with it. */
+  get undoScope(): Y.Map<unknown>[] {
+    return [this.scenarios, this.results];
+  }
+
+  /**
+   * The scenarios as an earlier version kept them, inside the edit that
+   * restores it. What one found stays with it only while it asks the same.
+   */
+  restore(kept: Readonly<Record<string, unknown>>): void {
+    if (!this.canEdit()) return;
+    for (const id of [...this.results.keys()]) {
+      if (setupOf(this.scenarios.get(id)) !== setupOf(kept[id])) this.results.delete(id);
+    }
+    putBack(this.scenarios, kept);
+  }
+
+  private write(edit: () => void): void {
+    this.scenarios.doc?.transact(edit, FLOW_ORIGIN);
+  }
+
   /** Whether another can be saved. */
   get full(): boolean {
     return this.list.length >= MOST_SCENARIOS;
@@ -175,7 +202,9 @@ export class FlowScenariosStore {
     const tidy = tidyName(name);
     if (!this.canEdit() || !tidy || this.full) return null;
     const id = newId();
-    this.scenarios.set(id, { name: tidy, createdAt: this.now(), ...storedSetup(setup) });
+    this.write(() =>
+      this.scenarios.set(id, { name: tidy, createdAt: this.now(), ...storedSetup(setup) }),
+    );
     return id;
   }
 
@@ -183,14 +212,14 @@ export class FlowScenariosStore {
     const tidy = tidyName(name);
     const was = this.scenarios.get(id);
     if (!this.canEdit() || !tidy || !isRecord(was)) return;
-    this.scenarios.set(id, { ...was, name: tidy });
+    this.write(() => this.scenarios.set(id, { ...was, name: tidy }));
   }
 
   /** Put another setup in its place; what it found before no longer holds. */
   update(id: string, setup: ScenarioSetup): void {
     const was = this.scenarios.get(id);
     if (!this.canEdit() || !isRecord(was)) return;
-    this.scenarios.doc?.transact(() => {
+    this.write(() => {
       this.scenarios.set(id, { name: was.name, createdAt: was.createdAt, ...storedSetup(setup) });
       this.results.delete(id);
     });
@@ -199,12 +228,12 @@ export class FlowScenariosStore {
   /** Keep what a run found, for the next to be set beside. */
   record(id: string, result: ScenarioResult): void {
     if (!this.canEdit() || !this.scenarios.has(id)) return;
-    this.results.set(id, { ...result });
+    this.write(() => this.results.set(id, { ...result }));
   }
 
   remove(id: string): void {
     if (!this.canEdit()) return;
-    this.scenarios.doc?.transact(() => {
+    this.write(() => {
       this.scenarios.delete(id);
       this.results.delete(id);
     });

@@ -20,6 +20,7 @@ import {
   ACCOUNT_CHANGED_PURPOSE,
   COMMENT_LOOKUP_PURPOSE,
   INTERNAL_AUTH_HEADER,
+  KEEP_VERSION_PURPOSE,
   WORKSPACE_CHANGED_PURPOSE,
   isInternalCaller,
 } from './security/internal-auth.js';
@@ -79,6 +80,9 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
    * saving for a new piece of shared state that could itself go wrong.
    */
   const lastPersisted = new Map<string, Y.Snapshot>();
+
+  /** Who changed each open board last, for a version kept between two saves. */
+  const lastEditor = new Map<string, string>();
 
   const allowedOrigins = getAllowedOrigins(env);
   const log = options.log ?? createLogger(env, { service: 'sync-server' });
@@ -324,6 +328,7 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
      */
     async afterUnloadDocument(data) {
       lastPersisted.delete(data.documentName);
+      lastEditor.delete(data.documentName);
     },
 
     async onChange(data) {
@@ -339,6 +344,7 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
         updateBytes: data.update.length,
       });
       activity.note(ctx.boardId, ctx.userId);
+      lastEditor.set(data.documentName, ctx.userId);
     },
 
     /**
@@ -624,6 +630,59 @@ export function createSyncServer(env: Env, options: SyncServerOptions = {}): Syn
     const document = hocuspocus.documents.get(boardId);
     const comment = document ? findComment(document, threadId, commentId) : null;
     res.json({ comment });
+  });
+
+  /**
+   * "Keep this board as it is at this moment, as a version of its own."
+   *
+   * Called by the API gateway when somebody is about to bring back an earlier
+   * version, and it is what they can go back to afterwards. Read from the open
+   * document, which is ahead of the last save by up to half a minute; from the
+   * last save when nobody has the board open here. The gateway checks who is
+   * asking, and brings nothing back unless this answers that it is done.
+   */
+  app.post('/internal/keep-version', express.json({ limit: '1kb' }), async (req, res) => {
+    if (
+      !isInternalCaller(req.headers[INTERNAL_AUTH_HEADER], env.AUTH_SECRET, KEEP_VERSION_PURPOSE)
+    ) {
+      log.warn('rejected internal call: bad or missing credential');
+      res.status(401).json({ error: 'Not authorized' });
+      return;
+    }
+
+    const body = req.body as { boardId?: unknown; userId?: unknown };
+    const boardId =
+      typeof body.boardId === 'string' && UUID.test(body.boardId) ? body.boardId : null;
+    const userId = typeof body.userId === 'string' && UUID.test(body.userId) ? body.userId : null;
+    if (!boardId || !userId) {
+      res.status(400).json({ error: 'boardId and userId are required' });
+      return;
+    }
+
+    try {
+      const document = hocuspocus.documents.get(boardId);
+      const state = document ? Y.encodeStateAsUpdate(document) : await loadSnapshot(db, boardId);
+      if (!state) {
+        res.status(404).json({ error: 'This board has never been saved' });
+        return;
+      }
+      const outcome = await saveVersion(db, {
+        boardId,
+        authorId: lastEditor.get(boardId) ?? userId,
+        state,
+        seal: true,
+        ...(options.versionWindow === undefined ? {} : { windowMs: options.versionWindow }),
+      });
+      log.info('board version kept', { boardId, userId, outcome });
+      res.json({ ok: true });
+    } catch (err) {
+      log.error('failed to keep a board version', {
+        boardId,
+        userId,
+        error: err instanceof Error ? err.message : String(err),
+      });
+      res.status(500).json({ error: 'The version could not be kept' });
+    }
   });
 
   let stopReauthorize: (() => void) | null = null;

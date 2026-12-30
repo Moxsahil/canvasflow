@@ -2404,5 +2404,13 @@
   "history.empty.body": "They are saved by themselves as the board changes.",
   "history.keepsDays": "{{plan}} keeps the last {{days}} days.",
   "history.keepsAll": "{{plan}} keeps versions for good.",
-  "history.thinned": "After a week, only the last version of each day stays."
+  "history.thinned": "After a week, only the last version of each day stays.",
+  "history.restore": "Restore",
+  "history.restoreThis": "Restore this version",
+  "history.restoreTitle": "Restore this version?",
+  "history.restoreBody": "The board goes back to the version from {{when}}, for everyone on it. Comments stay as they are. How it looks now is saved in version history first.",
+  "history.restoring": "Restoring…",
+  "history.restored": "Restored the version from {{when}}",
+  "history.restoreFailed": "The version couldn’t be restored, so nothing on the board changed. Try again in a moment.",
+  "ps.banner.versionRestored": "Version restored"
 }

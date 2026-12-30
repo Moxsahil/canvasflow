@@ -3,6 +3,7 @@ import { pruneBoardVersions } from '@canvasflow/db';
 import { afterEach, describe, expect, it } from 'vitest';
 import * as Y from 'yjs';
 import {
+  AUTH_SECRET,
   connect,
   mintToken,
   seed,
@@ -14,6 +15,11 @@ import {
   type RunningServer,
   type Seed,
 } from './testing/harness.js';
+import {
+  INTERNAL_AUTH_HEADER,
+  KEEP_VERSION_PURPOSE,
+  internalToken,
+} from './security/internal-auth.js';
 
 interface Version {
   author_id: string;
@@ -192,6 +198,105 @@ describe('board versions', () => {
     expect(srv.log.entries.some((e) => e.msg === 'persisted document state')).toBe(true);
     await sql(`drop trigger refuse on board_versions`);
     await sql(`drop function refuse_version`);
+  });
+});
+
+describe('keeping a version before an older one is brought back', () => {
+  const servers: RunningServer[] = [];
+  const clients: Client[] = [];
+  afterEach(async () => {
+    for (const c of clients.splice(0)) c.destroy();
+    for (const srv of servers.splice(0)) await srv.stop();
+  });
+
+  /** A server that saves only when told to stop, unless given a debounce. */
+  async function server(debounce = 60_000) {
+    const srv = await startServer({ debounce, maxDebounce: debounce * 2 });
+    servers.push(srv);
+    return srv;
+  }
+  async function join(srv: RunningServer, s: Seed, who = s.owner) {
+    const token = await mintToken({ ...who, boardId: s.boardId, workspaceId: s.workspaceId });
+    const client = connect(srv.url, s.boardId, token);
+    clients.push(client);
+    await client.ready;
+    return client;
+  }
+  const keep = (srv: RunningServer, body: object, token?: string) =>
+    fetch(`http://127.0.0.1:${srv.httpPort}/internal/keep-version`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        [INTERNAL_AUTH_HEADER]: token ?? internalToken(AUTH_SECRET, KEEP_VERSION_PURPOSE),
+      },
+      body: JSON.stringify(body),
+    });
+  /** The server has seen this many shapes. */
+  const arrived = (srv: RunningServer, s: Seed, count: number) =>
+    waitFor(
+      () => srv.server.hocuspocus.documents.get(s.boardId)?.getArray('shapes').length === count,
+      { what: 'shapes on the server' },
+    );
+
+  it('keeps what is on the open board before it is saved, under whoever drew it', async () => {
+    const s = await seed();
+    const srv = await server();
+    const member = await join(srv, s, s.member);
+    draw(member.doc, 'a');
+    await arrived(srv, s, 1);
+    const reply = await keep(srv, { boardId: s.boardId, userId: s.owner.userId });
+    expect(reply.status).toBe(200);
+    const versions = await versionsOf(s.boardId);
+    expect(versions.map(shapeIds)).toEqual([['a']]);
+    expect(versions[0]!.author_id).toBe(s.member.userId);
+  });
+
+  it('is not written over by the next save, moments later', async () => {
+    const s = await seed();
+    const srv = await server(50);
+    const { doc } = await join(srv, s);
+    const saves = (count: number) =>
+      waitFor(() => srv.log.entries.filter((e) => e.msg === 'board version').length >= count, {
+        what: 'version handled',
+      });
+    draw(doc, 'a');
+    await saves(1);
+    // The same drawing as the version still being written: that one is finished.
+    for (let i = 0; i < 2; i++) {
+      expect((await keep(srv, { boardId: s.boardId, userId: s.owner.userId })).status).toBe(200);
+    }
+    expect(await versionsOf(s.boardId)).toHaveLength(1);
+
+    doc.getArray('shapes').delete(0, 1);
+    draw(doc, 'older');
+    await saves(2);
+    draw(doc, 'next');
+    await saves(3);
+    expect((await versionsOf(s.boardId)).map(shapeIds)).toEqual([['a'], ['older', 'next']]);
+  });
+
+  it('keeps the last save of a board nobody has open', async () => {
+    const s = await seed();
+    const saved = new Y.Doc();
+    draw(saved, 'a');
+    const state = Buffer.from(Y.encodeStateAsUpdate(saved));
+    const srv = await server();
+    const body = { boardId: s.boardId, userId: s.owner.userId };
+    expect((await keep(srv, body)).status).toBe(404);
+    await sql(
+      `insert into board_updates (board_id, author_id, "update", size_bytes) values ($1, $2, $3, $4)`,
+      [s.boardId, s.owner.userId, state, state.length],
+    );
+    expect((await keep(srv, body)).status).toBe(200);
+    expect((await versionsOf(s.boardId)).map(shapeIds)).toEqual([['a']]);
+  });
+
+  it('answers only the gateway', async () => {
+    const s = await seed();
+    const srv = await server();
+    const body = { boardId: s.boardId, userId: s.owner.userId };
+    expect((await keep(srv, body, internalToken(AUTH_SECRET))).status).toBe(401);
+    expect((await keep(srv, { boardId: s.boardId })).status).toBe(400);
   });
 });
 
