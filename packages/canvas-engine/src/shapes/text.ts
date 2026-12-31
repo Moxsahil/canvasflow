@@ -1,6 +1,7 @@
 import { fontSizeOf, type TextShape } from './shape.js';
 import type { Rect } from '../math.js';
 import { measureTextWidth } from '../utils/text-measure.js';
+import { listLayout, listLeft, type ListLayout } from './list-text.js';
 import { resolveBaseStyle, type BaseStyleInput } from './style.js';
 
 /** The board's hand-drawn font, which new words are written in unless told otherwise. */
@@ -49,6 +50,26 @@ export function createText(
   };
 }
 
+/** Where a text's list is drawn, or null for a text with none. */
+export function textListLayout(s: TextShape): {
+  readonly list: ListLayout;
+  readonly left: number;
+  readonly top: number;
+  readonly lineHeight: number;
+  readonly fontSize: number;
+} | null {
+  const fontSize = fontSizeOf(s);
+  const list = listLayout(s.text, { fontSize, fontFamily: s.fontFamily });
+  if (!list) return null;
+  return {
+    list,
+    left: listLeft(list, s.textAlign, s.x),
+    top: s.y,
+    lineHeight: fontSize * 1.2,
+    fontSize,
+  };
+}
+
 /**
  * Measures actual text bounds via ctx.measureText, using the same font
  * string and line-height formula as the renderer (utils/rough.ts drawText),
@@ -56,6 +77,12 @@ export function createText(
  * a per-character guess.
  */
 export function textBoundsEstimate(s: TextShape): Rect {
+  const placed = textListLayout(s);
+  if (placed) {
+    const { list, left, lineHeight } = placed;
+    return { x: left, y: s.y, width: list.width, height: list.lines.length * lineHeight };
+  }
+
   const fontSize = fontSizeOf(s);
   const font = `${fontSize}px ${s.fontFamily}`;
 

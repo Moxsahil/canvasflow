@@ -2103,5 +2103,12 @@
   "history.copying": "복사 중…",
   "history.copied": "“{{name}}” 보드를 만들었습니다",
   "history.copyFailed": "사본을 만들지 못했습니다. 잠시 후 다시 시도하세요.",
-  "history.copyFull": "이 버전의 이미지를 저장하기에는 요금제의 저장 공간이 부족합니다."
+  "history.copyFull": "이 버전의 이미지를 저장하기에는 요금제의 저장 공간이 부족합니다.",
+  "lists.list": "목록",
+  "lists.none": "목록 없음",
+  "lists.bulleted": "글머리 기호 목록",
+  "lists.numbered": "번호 매기기 목록",
+  "lists.checklist": "체크리스트",
+  "lists.item": "목록 항목",
+  "lists.words": "목록 텍스트"
 }

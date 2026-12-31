@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownToLine, ArrowUpToLine, MoveDown, MoveUp } from 'lucide-react';
-import type { BoxOutline, Shape, TableHeader } from '@canvasflow/canvas-engine';
+import type { BoxOutline, ListKind, Shape, TableHeader } from '@canvasflow/canvas-engine';
 import { strokeColorFor } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { menuSurfaceClasses } from '@/components/ui/menu-look';
@@ -45,6 +45,7 @@ import {
   arrowheadLabel,
 } from './style-options';
 import { styleSections } from './style-sections';
+import { ListRow } from './ListRow';
 import { TableRows } from './TableRows';
 import { useT } from '../i18n';
 import { FontPicker } from './FontPicker';
@@ -97,6 +98,14 @@ export interface StyleSurfaceProps {
   onReshape?: (outline: BoxOutline) => void;
   /** The one table selected, for the choices only a table has. Absent hides them. */
   table?: TableChoices | null;
+  /** The kind of list the selected words are in. Absent hides the choice. */
+  list?: ListChoice | null;
+}
+
+export interface ListChoice {
+  /** Null where the lines are of different kinds, or only some in a list. */
+  readonly value: ListKind | 'none' | null;
+  onChange: (kind: ListKind | 'none') => void;
 }
 
 /** What a table offers besides its colour and its words' type. */
@@ -146,6 +155,7 @@ export function PropertiesPanel({
   shapeOutline = null,
   onReshape,
   table = null,
+  list = null,
 }: StyleSurfaceProps) {
   const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -231,6 +241,7 @@ export function PropertiesPanel({
           onChange={(textAlign) => onStyleChange({ textAlign })}
         />
       </InspectorRow>
+      {list && <ListRow list={list} />}
     </>
   );
 
@@ -283,6 +294,7 @@ export function PropertiesPanel({
               onChange={(textAlign) => onStyleChange({ textAlign })}
             />
           </InspectorRow>
+          {list && <ListRow list={list} />}
         </InspectorSection>
       ),
     });

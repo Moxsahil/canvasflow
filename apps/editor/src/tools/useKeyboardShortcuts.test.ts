@@ -28,6 +28,7 @@ function handlers() {
     onEditLink: vi.fn(),
     onToggleLock: vi.fn(),
     onHide: vi.fn(),
+    onList: vi.fn(),
     onDuplicate: vi.fn(),
     onZoomTo100: vi.fn(),
     onZoomToFit: vi.fn(),
@@ -319,6 +320,55 @@ describe('hide keyboard dispatch', () => {
     useKeyboardShortcuts(callbacks);
     press({ target: { tagName: 'TEXTAREA' } as unknown as EventTarget });
     expect(callbacks.onHide).not.toHaveBeenCalled();
+  });
+});
+
+describe('list keyboard dispatch', () => {
+  let keydown: (event: KeyboardEvent) => void;
+  let callbacks: ReturnType<typeof handlers>;
+
+  beforeEach(() => {
+    callbacks = handlers();
+    vi.stubGlobal('window', {
+      addEventListener(type: string, listener: (event: KeyboardEvent) => void) {
+        if (type === 'keydown') keydown = listener;
+      },
+      removeEventListener: vi.fn(),
+    });
+  });
+
+  afterEach(() => vi.unstubAllGlobals());
+
+  function press(code: string, overrides: Partial<KeyboardEvent> = {}) {
+    const event = {
+      key: '*',
+      code,
+      shiftKey: true,
+      metaKey: false,
+      ctrlKey: true,
+      altKey: false,
+      preventDefault: vi.fn(),
+      target: { tagName: 'DIV' } as unknown as EventTarget,
+      ...overrides,
+    } as unknown as KeyboardEvent;
+    keydown(event);
+    return event;
+  }
+
+  it('asks for each kind of list by its number, whatever Shift types there', () => {
+    useKeyboardShortcuts(callbacks);
+    expect(press('Digit8').preventDefault).toHaveBeenCalledOnce();
+    press('Digit7', { ctrlKey: false, metaKey: true });
+    press('Digit9');
+    expect(vi.mocked(callbacks.onList).mock.calls).toEqual([['bullet'], ['number'], ['check']]);
+  });
+
+  it('leaves the keys to a text field, and without Ctrl to the tools', () => {
+    useKeyboardShortcuts(callbacks);
+    press('Digit8', { target: { tagName: 'TEXTAREA' } as unknown as EventTarget });
+    press('Digit8', { ctrlKey: false });
+    press('Digit8', { repeat: true });
+    expect(callbacks.onList).not.toHaveBeenCalled();
   });
 });
 

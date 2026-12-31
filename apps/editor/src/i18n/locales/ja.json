@@ -2103,5 +2103,12 @@
   "history.copying": "コピー中…",
   "history.copied": "「{{name}}」を作成しました",
   "history.copyFailed": "コピーを作成できませんでした。しばらくしてからもう一度お試しください。",
-  "history.copyFull": "このバージョンの画像を保存するには、プランのストレージの空きが足りません。"
+  "history.copyFull": "このバージョンの画像を保存するには、プランのストレージの空きが足りません。",
+  "lists.list": "リスト",
+  "lists.none": "リストなし",
+  "lists.bulleted": "箇条書き",
+  "lists.numbered": "番号付きリスト",
+  "lists.checklist": "チェックリスト",
+  "lists.item": "リスト項目",
+  "lists.words": "リストのテキスト"
 }

@@ -2103,5 +2103,12 @@
   "history.copying": "正在复制…",
   "history.copied": "已创建“{{name}}”",
   "history.copyFailed": "无法创建副本。请稍后再试。",
-  "history.copyFull": "您的套餐剩余存储空间不足，无法保存此版本的图片。"
+  "history.copyFull": "您的套餐剩余存储空间不足，无法保存此版本的图片。",
+  "lists.list": "列表",
+  "lists.none": "无列表",
+  "lists.bulleted": "项目符号列表",
+  "lists.numbered": "编号列表",
+  "lists.checklist": "清单",
+  "lists.item": "列表项",
+  "lists.words": "列表文本"
 }

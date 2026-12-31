@@ -2165,5 +2165,12 @@
   "history.copying": "Copie en cours…",
   "history.copied": "« {{name}} » créé",
   "history.copyFailed": "La copie n’a pas pu être créée. Réessayez dans un instant.",
-  "history.copyFull": "Il ne reste pas assez de stockage dans votre forfait pour les images de cette version."
+  "history.copyFull": "Il ne reste pas assez de stockage dans votre forfait pour les images de cette version.",
+  "lists.list": "Liste",
+  "lists.none": "Aucune liste",
+  "lists.bulleted": "Liste à puces",
+  "lists.numbered": "Liste numérotée",
+  "lists.checklist": "Liste de tâches",
+  "lists.item": "Élément de liste",
+  "lists.words": "Texte de la liste"
 }

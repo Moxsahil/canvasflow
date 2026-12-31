@@ -2165,5 +2165,12 @@
   "history.copying": "Wird kopiert…",
   "history.copied": "„{{name}}“ erstellt",
   "history.copyFailed": "Die Kopie konnte nicht erstellt werden. Versuch es gleich noch einmal.",
-  "history.copyFull": "In deinem Tarif ist nicht genug Speicher für die Bilder dieser Version frei."
+  "history.copyFull": "In deinem Tarif ist nicht genug Speicher für die Bilder dieser Version frei.",
+  "lists.list": "Liste",
+  "lists.none": "Keine Liste",
+  "lists.bulleted": "Aufzählung",
+  "lists.numbered": "Nummerierte Liste",
+  "lists.checklist": "Checkliste",
+  "lists.item": "Listenpunkt",
+  "lists.words": "Listentext"
 }

@@ -118,6 +118,12 @@ import {
   fitShapeToText,
   shapeTextLayout,
   shapeTextOf,
+  canHoldList,
+  listKindOf,
+  listWordsOf,
+  withBoxToggled,
+  withListKind,
+  type ListKind,
   type TextContainerShape,
   hiddenShapeIds,
   lockedShapeIds,
@@ -254,6 +260,8 @@ import {
 import { TopicHandles } from './mindmap/TopicHandles';
 import { NoteHandles } from './notes/NoteHandles';
 import { NoteLikeHearts } from './notes/NoteLikeHearts';
+import { ListTicks } from './text-editor/ListTicks';
+import { leaveTextField } from './text-editor/leave-text-field';
 import { useNoteLikes } from './notes/useNoteLikes';
 import {
   cameraShowing,
@@ -3517,6 +3525,20 @@ export function Editor({ boardId, local = false }: EditorProps) {
       ? boxOutlineOf(selectedShapes[0] as TextContainerShape)
       : null;
 
+  // The kind of list the selected words are in, when every selected shape has
+  // words that can be one and can be changed. Undefined offers no choice.
+  const listKind = useMemo(() => {
+    if (readOnly || selectedShapes.length === 0 || editableIds.length !== selectedShapes.length) {
+      return undefined;
+    }
+    const kinds = new Set<ListKind | 'none' | null>();
+    for (const shape of selectedShapes) {
+      if (!canHoldList(shape) || listWordsOf(shape).trim() === '') return undefined;
+      kinds.add(listKindOf(listWordsOf(shape)));
+    }
+    return kinds.size === 1 ? [...kinds][0]! : null;
+  }, [readOnly, selectedShapes, editableIds]);
+
   const firstSelected = selectedShapes[0];
   // Only notes being edited, selected or about to be put down. The panel
   // shows a note's paper, size and alignment in the places every shape's
@@ -3698,6 +3720,53 @@ export function Editor({ boardId, local = false }: EditorProps) {
    * less; and arrow ends held to where its old outline was are moved onto the
    * new one.
    */
+  /** Write new words into shapes, as one step: grown to hold them, arrows following. */
+  const rewriteWords = useCallback(
+    (ids: readonly string[], rewrite: (words: string) => string) => {
+      const wanted = new Set(ids);
+      const changed = new Set<string>();
+      doc.batch(() => {
+        for (const shape of doc.getShapes()) {
+          if (!wanted.has(shape.id) || !canHoldList(shape)) continue;
+          const words = listWordsOf(shape);
+          const next = rewrite(words);
+          if (next === words) continue;
+          changed.add(shape.id);
+          if (!isTextContainer(shape)) {
+            doc.updateShape(shape.id, { text: next });
+            continue;
+          }
+          const fitted = fitShapeToText({ ...shape, label: next });
+          doc.updateShape(shape.id, {
+            label: next,
+            x: fitted.x,
+            y: fitted.y,
+            width: fitted.width,
+            height: fitted.height,
+          });
+        }
+        if (changed.size > 0) settleBoundArrowsInDocument(doc, changed);
+      });
+      if (changed.size > 0) doc.breakUndoGroup();
+    },
+    [doc],
+  );
+  const handleListChange = useCallback(
+    (kind: ListKind | 'none') => rewriteWords(editableIds, (words) => withListKind(words, kind)),
+    [rewriteWords, editableIds],
+  );
+  const handleListKey = useCallback(
+    (kind: ListKind) => {
+      if (listKind !== undefined) handleListChange(listKind === kind ? 'none' : kind);
+    },
+    [listKind, handleListChange],
+  );
+  const handleTick = useCallback(
+    (shapeId: string, line: number) =>
+      rewriteWords([shapeId], (words) => withBoxToggled(words, line)),
+    [rewriteWords],
+  );
+
   const handleReshape = useCallback(
     (outline: BoxOutline) => {
       // Remembered, as any style is, so the Shapes button offers it next.
@@ -4426,10 +4495,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       // blur a click-away would normally trigger on an open text editor.
       // Flush it manually so a new click can re-enter editingText.
       if (actorRef.getSnapshot().matches('editingText')) {
-        const active = document.activeElement;
-        if (active instanceof HTMLTextAreaElement) {
-          active.blur();
-        }
+        leaveTextField();
       }
       // So does a table cell's, which is open with the board otherwise idle.
       commitCell();
@@ -4729,10 +4795,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       // Commit an open text editor first, as a left press does, so the commit
       // cannot land after the selection below and take it over.
       if (actorRef.getSnapshot().matches('editingText')) {
-        const active = document.activeElement;
-        if (active instanceof HTMLTextAreaElement) {
-          active.blur();
-        }
+        leaveTextField();
       }
       // So does a table cell's, which is open with the board otherwise idle.
       commitCell();
@@ -5925,10 +5988,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       if (flowOn) exitFlow();
       setActiveLock(null);
       if (actorRef.getSnapshot().matches('editingText')) {
-        const active = document.activeElement;
-        if (active instanceof HTMLTextAreaElement) {
-          active.blur();
-        }
+        leaveTextField();
       }
       // So does a table cell's, which is open with the board otherwise idle.
       commitCell();
@@ -8641,6 +8701,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     onEditLink: handleEditLink,
     onToggleLock: handleToggleLock,
     onHide: handleHide,
+    onList: handleListKey,
     onZoomTo100: handleZoomTo100,
     onZoomToFit: handleZoomToFit,
     onZoomToSelection: handleZoomToSelection,
@@ -8919,6 +8980,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     cornerless: propertyCornerless,
     shapeOutline: propertyOutline,
     onReshape: handleReshape,
+    list: listKind !== undefined ? { value: listKind, onChange: handleListChange } : null,
     canReorder: editableIds.length > 0,
     onStyleChange: handleStyleChange,
     layerActions: {
@@ -9416,6 +9478,18 @@ export function Editor({ boardId, local = false }: EditorProps) {
               canLike={!readOnly && user !== null}
               onToggle={toggleNoteLike}
             />
+
+            {activeTool === 'select' && !readOnly && !flowOn && !isReachingGesture && (
+              <ListTicks
+                shapes={shownShapes}
+                index={spatialIndex}
+                lockedIds={lockedIds}
+                editingId={editingTextShapeId}
+                camera={camera}
+                board={screen}
+                onToggle={handleTick}
+              />
+            )}
 
             {/* A badge on the corner of every linked shape on screen, which
                 opens its link. Under the comment pins, and still up with the
@@ -10218,6 +10292,12 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   position={textEditorScreenPosition}
                   align={editingArrow || editingTopic ? 'center' : 'left'}
                   wrap={textEditorWrap}
+                  // A caption and a topic are a few words, never a list.
+                  lists={
+                    editingArrow || editingTopic
+                      ? undefined
+                      : { textAlign: editingText?.textAlign ?? itemStyle.textAlign }
+                  }
                   turn={textEditorTurn}
                   fontSize={textEditorFontSize}
                   fontFamily={textEditorFontFamily}

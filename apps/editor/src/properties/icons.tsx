@@ -385,6 +385,38 @@ export function HeaderNoneIcon() {
   );
 }
 
+export function ListNoneIcon() {
+  return (
+    <svg {...base}>
+      <path d="M4 6h16M4 12h16M4 18h10" />
+    </svg>
+  );
+}
+
+export function ListBulletIcon() {
+  return (
+    <svg {...base}>
+      <path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01" />
+    </svg>
+  );
+}
+
+export function ListNumberIcon() {
+  return (
+    <svg {...base}>
+      <path d="M10 6h10M10 12h10M10 18h10M4 5l1.5-1v5M4 14.5c.4-1.3 2.6-1.1 2.4.3-.1.8-1.4 1.6-2.4 3.2h2.6" />
+    </svg>
+  );
+}
+
+export function ListCheckIcon() {
+  return (
+    <svg {...base}>
+      <path d="M12 7h8M12 17h8M3.5 7l1.8 1.8L8.8 5M4 14.5h4.5V19H4z" />
+    </svg>
+  );
+}
+
 export function HeaderRowIcon() {
   return (
     <svg {...base}>

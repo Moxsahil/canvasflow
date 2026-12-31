@@ -17,6 +17,8 @@ import {
 import type { Rect } from '../math.js';
 import { arrowInkBounds } from '../shapes/arrow.js';
 import { arrowLabelLayout, type ArrowLabelLayout } from '../shapes/arrow-label.js';
+import { textListLayout } from '../shapes/text.js';
+import { listToSvg } from './draw-list.js';
 import { shapeTextColor, shapeTextLayout } from '../shapes/shape-text.js';
 import { FRAME_LABEL_FONT_SIZE, FRAME_LABEL_GAP, frameLabel } from '../shapes/frame.js';
 import { readBookmarkUrl } from '../shapes/bookmark.js';
@@ -251,6 +253,16 @@ function arrowLabelToSvg(shape: ArrowShape, label: ArrowLabelLayout): string {
 function shapeTextToSvg(shape: TextContainerShape): string {
   const layout = shapeTextLayout(shape);
   if (!layout) return '';
+  if (layout.list) {
+    return listToSvg(layout.list, {
+      left: layout.listLeft,
+      top: layout.textTop,
+      lineHeight: layout.fontSize * 1.2,
+      fontSize: layout.fontSize,
+      fontFamily: layout.fontFamily,
+      color: shapeTextColor(shape),
+    });
+  }
   const lineHeight = layout.fontSize * 1.2;
   const anchor =
     layout.textAlign === 'center' ? 'middle' : layout.textAlign === 'right' ? 'end' : 'start';
@@ -267,6 +279,11 @@ function shapeTextToSvg(shape: TextContainerShape): string {
 }
 
 function textToSvg(shape: TextShape): string {
+  const placed = textListLayout(shape);
+  if (placed) {
+    const { list, ...place } = placed;
+    return listToSvg(list, { ...place, fontFamily: shape.fontFamily, color: shape.strokeColor });
+  }
   const lines = shape.text.split('\n');
   const fontSize = fontSizeOf(shape);
   const lineHeight = fontSize * 1.2;

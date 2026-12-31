@@ -1,4 +1,6 @@
 import { useEffect } from 'react';
+import type { ListKind } from '@canvasflow/canvas-engine';
+import { listKeyFor } from '../text-editor/list-editing';
 import {
   KEY_TO_TOOL,
   flipAxisForShortcut,
@@ -42,6 +44,8 @@ interface UseKeyboardShortcutsOptions {
   onToggleLock: () => void;
   /** Hide the selection: Cmd/Ctrl+Shift+H. */
   onHide: () => void;
+  /** Make the selected words a list, or stop them being one: Cmd/Ctrl+Shift+7, 8 and 9. */
+  onList: (kind: ListKind) => void;
   onDuplicate: () => void;
   onZoomTo100: () => void;
   onZoomToFit: () => void;
@@ -108,6 +112,7 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
     onEditLink,
     onToggleLock,
     onHide,
+    onList,
     onDuplicate,
     onZoomTo100,
     onZoomToFit,
@@ -175,6 +180,13 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
       ) {
         event.preventDefault();
         if (!event.repeat) onHide();
+        return;
+      }
+      // The same keys that make a list of the lines being typed.
+      const listKind = isTypingTarget(event.target) ? null : listKeyFor(event);
+      if (listKind) {
+        event.preventDefault();
+        if (!event.repeat) onList(listKind);
         return;
       }
       if (event.key === 'Escape') {
@@ -565,6 +577,7 @@ export function useKeyboardShortcuts(opts: UseKeyboardShortcutsOptions): void {
     onEditLink,
     onToggleLock,
     onHide,
+    onList,
     onDuplicate,
     onZoomTo100,
     onZoomToFit,
