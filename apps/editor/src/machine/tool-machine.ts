@@ -19,8 +19,11 @@ import {
   rotatePoint,
   shapeAngle,
   shapeBox,
+  tableBounds,
+  withTableSize,
   type NoteShape,
   type Shape,
+  type TableShape,
 } from '@canvasflow/canvas-engine';
 import { withRandomColor } from './random-colors';
 import { sketchPreview, sketchShape, sketchStroke } from './sketch-shape';
@@ -142,6 +145,7 @@ function resizeUpright(original: Shape, handle: HandleIndex, dx: number, dy: num
   }
 
   if (original.kind === 'note') return resizeNote(original, handle, dx, dy);
+  if (original.kind === 'table') return resizeTable(original, handle, dx, dy);
 
   // For rect/ellipse/diamond/image
   const shape = original as typeof original & { width: number; height: number };
@@ -181,6 +185,31 @@ function resizeNote(original: NoteShape, handle: HandleIndex, dx: number, dy: nu
   const x = box.width >= min ? box.x : fx === 0 ? drawn.x + drawn.width - min : drawn.x;
   const y = box.height >= min ? box.y : fy === 0 ? drawn.y + drawn.height - min : drawn.y;
   return { ...original, x, y, width, height };
+}
+
+/**
+ * A table, its columns and rows shared out over the new size. Each stops at
+ * the smallest it can be — a row at its words — so the table may end up bigger
+ * than the drag asks, and the corner opposite the handle is what stays put.
+ */
+function resizeTable(
+  original: TableShape,
+  handle: HandleIndex,
+  dx: number,
+  dy: number,
+): TableShape {
+  const drawn = tableBounds(original);
+  const [fx, fy] = TEXT_HANDLE_FRACTIONS[handle];
+  // Not turned inside out past its far corner, as an empty box can be.
+  const width = Math.max(MIN_BOX_SIZE, drawn.width + (2 * fx - 1) * dx);
+  const height = Math.max(MIN_BOX_SIZE, drawn.height + (2 * fy - 1) * dy);
+  const resized = withTableSize(original, width, height);
+  const { width: actualWidth, height: actualHeight } = tableBounds(resized);
+  return {
+    ...resized,
+    x: fx === 0 ? drawn.x + drawn.width - actualWidth : drawn.x,
+    y: fy === 0 ? drawn.y + drawn.height - actualHeight : drawn.y,
+  };
 }
 
 /** The smallest a box can be dragged to, in world units. */
@@ -301,13 +330,14 @@ function resizeSnapHandle(
   dy: number,
 ): HandleIndex {
   // The kinds that never reach the box branch of `resizeShape` — a font size
-  // and a set of points have no edges to mirror.
+  // and a set of points have no edges to mirror, and a table never flips.
   switch (original.kind) {
     case 'text':
     case 'line':
     case 'arrow':
     case 'freehand':
     case 'topic':
+    case 'table':
       return handle;
     default:
       break;
@@ -617,7 +647,8 @@ export const toolMachine = setup({
         // Not sized by dragging a box: freehand tracks the pointer itself,
         // text is placed by a click and sized by what is typed into it, an
         // image or an embed arrives at its own size from where it was chosen,
-        // and a branch point is made by forking an arrow, never drawn.
+        // a branch point is made by forking an arrow, never drawn, and a table
+        // is put down whole at the size picked for it.
         case 'freehand':
         case 'text':
         case 'image':
@@ -625,6 +656,7 @@ export const toolMachine = setup({
         case 'bookmark':
         case 'topic':
         case 'junction':
+        case 'table':
           return {};
         default: {
           // Every kind is listed above, so this is unreachable — and a new

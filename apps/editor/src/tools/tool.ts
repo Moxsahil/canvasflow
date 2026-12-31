@@ -20,6 +20,7 @@ import {
   LaserIcon,
   SketchIcon,
   EraserIcon,
+  TableIcon,
   BucketIcon,
 } from '../assets/icons';
 
@@ -37,6 +38,7 @@ export type Tool =
   | 'sketch'
   | 'text'
   | 'image'
+  | 'table'
   | 'embed'
   | 'frame'
   | 'mindmap'
@@ -73,11 +75,12 @@ export const TOOL_TO_SHAPE_KIND = {
   // The laser is absent on purpose: it paints a trail that fades, not a shape,
   // so there is no kind for it to map to. Nor is there one for the comment
   // tool, which leaves a pin on the board and no shape in it, or for the
-  // embed tool, whose shape has no style for the panel to set. The bucket
+  // embed tool, whose shape has no style for the panel to set. The table tool
+  // puts its table down at once and is never the tool in hand. The bucket
   // makes a shape, but the panel offers it only a fill, so it is asked for by
   // name rather than through a kind.
 } as const satisfies Record<
-  Exclude<Tool, 'hand' | 'select' | 'eraser' | 'laser' | 'comment' | 'embed' | 'bucket'>,
+  Exclude<Tool, 'hand' | 'select' | 'eraser' | 'laser' | 'comment' | 'embed' | 'bucket' | 'table'>,
   string
 >;
 
@@ -134,6 +137,7 @@ export const TOOLS: readonly ToolMeta[] = [
   },
   { id: 'text', labelKey: 'tools.text', icon: TextIcon, shortcut: 'T', numericKey: '8' },
   { id: 'image', labelKey: 'tools.image', icon: ImageIcon, shortcut: 'I', numericKey: '9' },
+  { id: 'table', labelKey: 'tools.table', icon: TableIcon, shortcut: 'J', numericKey: null },
   // These live in the overflow, and none takes a digit: a comment is left on
   // a board rather than drawn on it, you lay out frames before the work,
   // point with the laser while presenting it, reach for the sketch tool for a
@@ -209,12 +213,12 @@ export const TOOLS: readonly ToolMeta[] = [
 ];
 
 /**
- * Tools that open a file picker the moment they are chosen, rather than waiting
- * for a drag on the canvas. Selecting one is already the whole gesture, so the
- * toolbar hands straight off and drops back to select afterwards.
+ * Tools that open a picker — of files, or of a table's size — the moment they
+ * are chosen, rather than waiting for a drag on the canvas. Selecting one is
+ * already the whole gesture, so the toolbar never makes it the tool in hand.
  */
 export function isPickerTool(tool: Tool): boolean {
-  return tool === 'image';
+  return tool === 'image' || tool === 'table';
 }
 
 /**
@@ -224,7 +228,8 @@ export function isPickerTool(tool: Tool): boolean {
  * Three kinds of exemption. Select, hand and comment make no shape at all. The
  * eraser and the laser are already modes — they run until you leave them, so
  * there is nothing for a lock to hold. The image tool opens a picker rather
- * than drawing, and never becomes the active tool at all; the embed tool
+ * than drawing, and the table tool a size grid, and neither ever becomes the
+ * active tool at all; the embed tool
  * places one box and then waits on its link, which a second box would cut off.
  *
  * Freehand and sketch are the interesting ones: both make a shape like any
@@ -241,6 +246,7 @@ const NON_LOCKABLE_TOOLS: ReadonlySet<Tool> = new Set<Tool>([
   'laser',
   'comment',
   'image',
+  'table',
   'embed',
   'freehand',
   'sketch',

@@ -15,6 +15,7 @@ import { assertNever, type Shape } from './shape.js';
 import { textBoundsEstimate } from './text.js';
 import { topicBounds } from './topic.js';
 import { noteBounds } from './note.js';
+import { tableBounds } from './table.js';
 import { rectCentre, rotatePoint, rotatedRectBounds, shapeAngle } from './rotation.js';
 
 /**
@@ -52,6 +53,8 @@ export function shapeBox(shape: Shape): Rect {
       return topicBounds(shape);
     case 'note':
       return noteBounds(shape);
+    case 'table':
+      return tableBounds(shape);
     case 'junction':
       return junctionBounds(shape);
 

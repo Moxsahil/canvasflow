@@ -64,6 +64,11 @@ export interface StyleSections {
    * alignment, as text has. Nothing about an outline — a note has none.
    */
   note: boolean;
+  /**
+   * A table: its lines' colour under a name of its own, and its words' face,
+   * size and alignment. Nothing else about an outline — its lines are ruled.
+   */
+  table: boolean;
 }
 
 /**
@@ -99,6 +104,7 @@ export function styleSections(
       arrow: false,
       mindMap: false,
       note: false,
+      table: false,
     };
   }
 
@@ -124,7 +130,8 @@ export function styleSections(
         k === 'bookmark' ||
         k === 'topic' ||
         k === 'note' ||
-        k === 'junction',
+        k === 'junction' ||
+        k === 'table',
     );
   const anyTopic = shapeKinds.includes('topic');
   const freehandOnly = every((k) => k === 'freehand');
@@ -142,7 +149,7 @@ export function styleSections(
      * rather than described carries its own character, and cutting it into
      * dashes reads as fighting the stroke instead of styling it.
      */
-    strokeTreatments: stroke && !freehandOnly && !anyTopic,
+    strokeTreatments: stroke && !freehandOnly && !anyTopic && !shapeKinds.includes('table'),
     pressure: freehandOnly,
     fill,
     fillPattern: fill && style.fillColor !== null && !anyTopic,
@@ -150,5 +157,6 @@ export function styleSections(
     arrow: every((k) => k === 'arrow'),
     mindMap: every((k) => k === 'topic'),
     note,
+    table: every((k) => k === 'table'),
   };
 }

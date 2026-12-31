@@ -73,7 +73,8 @@ function read(shape: Shape, property: StatsProperty): number | null {
  * Anything can be moved. Size is another matter for a line, an arrow or a
  * drawing: they are their points, with no box of their own to stretch, and the
  * board has no handles to resize them by either. Their size is shown, since it
- * is true and worth knowing, and left at that.
+ * is true and worth knowing, and left at that. So is a table's, which is its
+ * rows' and columns' own sizes, set on the table.
  */
 export function isStatsEditable(shape: Shape, property: StatsProperty): boolean {
   switch (property) {
@@ -82,7 +83,12 @@ export function isStatsEditable(shape: Shape, property: StatsProperty): boolean 
       return true;
     case 'width':
     case 'height':
-      return shape.kind !== 'line' && shape.kind !== 'arrow' && shape.kind !== 'freehand';
+      return (
+        shape.kind !== 'line' &&
+        shape.kind !== 'arrow' &&
+        shape.kind !== 'freehand' &&
+        shape.kind !== 'table'
+      );
     case 'fontSize':
       return isText(shape);
   }

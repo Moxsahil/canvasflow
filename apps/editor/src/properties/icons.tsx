@@ -375,3 +375,30 @@ export function TopicUnderlineIcon() {
     </svg>
   );
 }
+
+export function HeaderNoneIcon() {
+  return (
+    <svg {...base}>
+      <rect x="4" y="5" width="16" height="14" rx="2" />
+      <path d="M4 12h16M12 5v14" />
+    </svg>
+  );
+}
+
+export function HeaderRowIcon() {
+  return (
+    <svg {...base}>
+      <path d="M6 5h12a2 2 0 0 1 2 2v3H4V7a2 2 0 0 1 2-2z" fill="currentColor" />
+      <path d="M4 10v7a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-7M12 10v9" />
+    </svg>
+  );
+}
+
+export function HeaderBothIcon() {
+  return (
+    <svg {...base}>
+      <path d="M6 5h12a2 2 0 0 1 2 2v3h-9v9H6a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2z" fill="currentColor" />
+      <path d="M11 19h7a2 2 0 0 0 2-2v-7" />
+    </svg>
+  );
+}

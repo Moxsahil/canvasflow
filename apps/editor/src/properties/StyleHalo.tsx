@@ -55,9 +55,11 @@ import {
   OutlineGrid,
   PATTERN_OPTIONS,
   PRESSURE_OPTIONS,
+  TABLE_HEADER_OPTIONS,
   TOPIC_SHAPE_OPTIONS,
   WEIGHT_STEPS,
 } from './style-options';
+import { TableRows } from './TableRows';
 import { styleSections } from './style-sections';
 import { boxOutlineIcon, boxOutlineNameKey } from '../tools/geo-shapes';
 import { useT } from '../i18n';
@@ -73,6 +75,7 @@ type HaloMenu =
   | 'text'
   | 'textColour'
   | 'mindMap'
+  | 'table'
   | 'opacity'
   | 'arrange';
 
@@ -134,6 +137,7 @@ export function StyleHalo({
   cornerless = false,
   shapeOutline = null,
   onReshape,
+  table = null,
   anchor,
   board,
   hidden,
@@ -189,6 +193,11 @@ export function StyleHalo({
   const OutlineIcon = shapeOutline ? boxOutlineIcon(shapeOutline) : null;
   // A note's ink is its words, as text's is, and it takes the same type controls.
   const inkIsText = show.textOnly || show.note;
+  const strokeName = inkIsText
+    ? t('style.textColour')
+    : show.table
+      ? t('tables.lineColour')
+      : t('style.strokeColour');
   // A note's ink is drawn as stored on either board, so it is shown that way.
   const paintStroke = (colour: string) => (show.note ? colour : strokeColorFor(colour, darkMode));
 
@@ -300,8 +309,8 @@ export function StyleHalo({
         {show.strokeColour && (
           <button
             type="button"
-            title={inkIsText ? t('style.textColour') : t('style.strokeColour')}
-            aria-label={`${inkIsText ? t('style.textColour') : t('style.strokeColour')}: ${style.strokeColor}`}
+            title={strokeName}
+            aria-label={`${strokeName}: ${style.strokeColor}`}
             className={menuChipClasses}
             {...chipState('stroke')}
           >
@@ -344,7 +353,19 @@ export function StyleHalo({
             <Chevron />
           </button>
         )}
-        {(inkIsText || show.shapeText) && (
+        {show.table && table && (
+          <button
+            type="button"
+            title={t('shapes.table')}
+            aria-label={t('shapes.table')}
+            className={menuChipClasses}
+            {...chipState('table')}
+          >
+            {TABLE_HEADER_OPTIONS.find((option) => option.value === table.header)?.icon}
+            <Chevron />
+          </button>
+        )}
+        {(inkIsText || show.shapeText || show.table) && (
           <button
             type="button"
             title={t('style.text')}
@@ -510,9 +531,7 @@ export function StyleHalo({
               ? show.note
                 ? t('style.paperColour')
                 : t('style.fillColour')
-              : inkIsText
-                ? t('style.textColour')
-                : t('style.strokeColour')
+              : strokeName
           }
           value={open.menu === 'stroke' ? style.strokeColor : style.fillColor}
           swatches={
@@ -686,6 +705,8 @@ export function StyleHalo({
             </InspectorRow>
           </>,
         )}
+
+      {open?.menu === 'table' && table && menu(t('shapes.table'), <TableRows table={table} />)}
 
       {open?.menu === 'mindMap' &&
         menu(

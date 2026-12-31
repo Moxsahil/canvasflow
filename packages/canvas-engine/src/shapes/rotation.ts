@@ -7,7 +7,7 @@ import type { Shape } from './shape.js';
  * arrow attached to it — can work in the upright box and turn the answer.
  *
  * The rest keep whatever `rotation` they carry unread: a line, an arrow or a
- * drawing is its points, and turning one means moving them; a frame, a note,
+ * drawing is its points, and turning one means moving them; a frame, a note, a table,
  * an embed, a bookmark or a topic stays square to the board.
  */
 export function isRotatable(shape: Shape): boolean {

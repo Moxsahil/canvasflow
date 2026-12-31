@@ -94,6 +94,7 @@ export function canBindTo(shape: Shape): boolean {
     case 'text':
     case 'frame':
     case 'note':
+    case 'table':
     case 'junction':
       // A branch point is for this: an arrow runs into it and its branches out.
       return true;
@@ -845,6 +846,7 @@ function isObstacle(shape: Shape): boolean {
     case 'embed':
     case 'bookmark':
     case 'note':
+    case 'table':
     case 'topic':
       return true;
     default:

@@ -3,6 +3,7 @@ import type { GeoKind } from '@canvasflow/canvas-engine';
 import { GlassDock, GlassDockGroup, GlassDockItem } from '@/components/ui/glass-dock';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useT } from '../i18n';
+import { TableToolButton, TableToolGrid, type TableToolProps } from '../tables/TableToolButton';
 import { GEO_ICONS } from '../tools/geo-shapes';
 import { TOOLS, VIEW_ONLY_TOOLS, type Tool, type ToolMeta } from '../tools/tool';
 import { ShapesPicker } from './ShapesPicker';
@@ -58,6 +59,7 @@ const PHONE_PRIORITY: readonly Tool[] = [
   'geo',
   'line',
   'image',
+  'table',
   'frame',
   'comment',
   'mindmap',
@@ -113,6 +115,8 @@ function withGeoIcon(meta: ToolMeta, geo: GeoKind): ToolMeta {
 interface ToolbarProps extends GeoToolProps {
   activeTool: Tool;
   onToolChange: (tool: Tool) => void;
+  /** The table tool's size grid, opened by its slot or its shortcut. */
+  tableTool: TableToolProps;
   /** Viewers keep only the tools that move the view, not the drawing. */
   readOnly?: boolean;
   /** Where the overflow list portals. Outside `.cf-editor` its tokens are empty. */
@@ -130,6 +134,7 @@ export function Toolbar({
   onToolChange,
   geo,
   onPickGeo,
+  tableTool,
   readOnly = false,
   portalContainer = null,
   phoneFitWidth,
@@ -228,6 +233,17 @@ export function Toolbar({
             </GlassDockItem>
           );
         }
+        if (meta.id === 'table') {
+          return (
+            <GlassDockItem
+              key={slot.id}
+              id={`tool-${slot.id}`}
+              label={`${t(meta.labelKey)} · ${meta.shortcut}`}
+            >
+              <TableToolButton {...tableTool} container={portalContainer} />
+            </GlassDockItem>
+          );
+        }
         return (
           <GlassDockItem
             key={slot.id}
@@ -258,6 +274,10 @@ export function Toolbar({
           onOpenChange={setOverflowOpen}
           container={portalContainer}
         />
+      )}
+      {/* With no slot of its own to open from, the grid opens by the list. */}
+      {overflowTools.some((meta) => meta.id === 'table') && (
+        <TableToolGrid {...tableTool} container={portalContainer} />
       )}
       {overflowTools.length === 1 &&
         overflowTools.map((meta) => (

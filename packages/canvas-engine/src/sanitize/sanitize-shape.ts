@@ -23,6 +23,7 @@ import {
 } from '../shapes/bookmark.js';
 import { createEmbed, resolveEmbed } from '../shapes/embed.js';
 import { createNote } from '../shapes/note.js';
+import { createTable, readTableAlign, readTableContent, readTableHeader } from '../shapes/table.js';
 import { createTopic, readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { readLink } from '../shapes/link.js';
 import { readSlideIndex, readSlideNotes } from '../frames/slides.js';
@@ -337,6 +338,19 @@ function rebuildShape(
         fontFamily: fontStack(candidate.fontFamily),
         textAlign: oneOf(candidate.textAlign, TEXT_ALIGNS),
         author: text(candidate.author),
+      });
+    }
+
+    case 'table': {
+      const content = readTableContent(candidate);
+      if (!content) return null;
+      return createTable({
+        ...common,
+        ...content,
+        header: readTableHeader(candidate.header),
+        fontSize: finite(candidate.fontSize),
+        fontFamily: fontStack(candidate.fontFamily),
+        textAlign: readTableAlign(candidate.textAlign),
       });
     }
 

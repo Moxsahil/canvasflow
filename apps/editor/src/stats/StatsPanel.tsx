@@ -45,6 +45,7 @@ const KIND_NAMES: Record<Shape['kind'], TranslationKey> = {
   topic: 'shapes.topic',
   note: 'shapes.note',
   junction: 'shapes.junction',
+  table: 'shapes.table',
 };
 
 /**

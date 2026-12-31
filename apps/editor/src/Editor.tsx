@@ -72,6 +72,13 @@ import {
   isEmbed,
   isFrame,
   isNote,
+  isTable,
+  SELECTION_COLOR,
+  tableCellAt,
+  tableCellRect,
+  tablePatch,
+  withTableCellText,
+  type TableHeader,
   isText,
   isTopic,
   hasMindMap,
@@ -252,6 +259,13 @@ import {
   type NoteSide,
 } from './notes/note-neighbours';
 import { usePeerTyping, withPeerTyping } from './collab/peer-typing';
+import { CellEditor } from './tables/CellEditor';
+import { PeerCells } from './tables/PeerCells';
+import { TABLE_HANDLES_REACH, TableHandles } from './tables/TableHandles';
+import type { TableSize } from './tables/TablePicker';
+import type { TableToolProps } from './tables/TableToolButton';
+import { clearOf, newTable, withSizesOf, withTrackCount } from './tables/table-ops';
+import { useTableCells } from './tables/useTableCells';
 import { ZoomPanel } from './zoom-panel/ZoomPanel';
 import { useBackToContent } from './zoom-panel/back-to-content';
 import { BackToContentButton } from './zoom-panel/BackToContentButton';
@@ -1133,9 +1147,10 @@ function snapRotation(angle: number, stepped: boolean, snapping: boolean): numbe
  * correction folded in — which only arrives where it was aimed if the box
  * tracks the drag one for one. Text is sized by a font size and the corner of
  * an image keeps its proportions, so both would land near the guide rather than
- * on it, and a guide a shape misses is worse than no guide at all. The linear
- * kinds have no handle resize to snap in the first place. Nor does a turned
- * shape: its edges run across the board's lines, not along them.
+ * on it, as would a table, whose rows stop at their words; and a guide a shape
+ * misses is worse than no guide at all. The linear kinds have no handle resize
+ * to snap in the first place. Nor does a turned shape: its edges run across the
+ * board's lines, not along them.
  */
 function resizeCanSnap(shape: Shape, handle: HandleIndex): boolean {
   if (shapeAngle(shape) !== 0) return false;
@@ -1144,6 +1159,7 @@ function resizeCanSnap(shape: Shape, handle: HandleIndex): boolean {
     case 'line':
     case 'arrow':
     case 'freehand':
+    case 'table':
       return false;
     case 'image':
       return handle === 1 || handle === 3 || handle === 5 || handle === 7;
@@ -1256,6 +1272,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
    */
   const [activeLock, setActiveLock] = useState<readonly string[] | null>(null);
   /** A press on a locked shape, waiting to see whether it comes up as a click. */
+  // A press on a cell of the table already selected, which picks it out if
+  // it comes up where it went down.
+  const cellPressRef = useRef<{
+    tableId: string;
+    row: number;
+    column: number;
+    at: Point;
+  } | null>(null);
   const lockPressRef = useRef<{ id: string; at: Point } | null>(null);
   /**
    * A press inside the box around the selection that landed on none of its
@@ -2432,6 +2456,42 @@ export function Editor({ boardId, local = false }: EditorProps) {
     [itemStyle.fontFamily, itemStyle.fontSize],
   );
 
+  // --- tables --------------------------------------------------------------
+  const settleArrowsOn = useCallback(
+    (id: string) => settleBoundArrowsInDocument(doc, new Set([id])),
+    [doc],
+  );
+  // Asked for by the table being worked on, which is always the one selected.
+  const removeTable = useCallback(() => actorRef.send({ type: 'DELETE_SELECTED' }), [actorRef]);
+  const cells = useTableCells({
+    doc,
+    shapes,
+    selectedIds,
+    enabled: activeTool === 'select' && !readOnly && !viewMode && !presenting && !flowOn,
+    lockedIds,
+    onRemoveTable: removeTable,
+    settleArrows: settleArrowsOn,
+    genId,
+  });
+  const {
+    cell: pickedCell,
+    typing: cellTyping,
+    change: changeTable,
+    select: selectCell,
+    edit: editCell,
+    commit: commitCell,
+  } = cells;
+  const workedTableId = cells.table?.id;
+  const typedTableId = cellTyping?.tableId;
+  const typedCell = cellTyping?.cell;
+  const editingCell = useMemo(
+    () =>
+      typedTableId !== undefined && typedCell !== undefined
+        ? { tableId: typedTableId, cell: typedCell }
+        : undefined,
+    [typedTableId, typedCell],
+  );
+
   // Whatever is open in the overlay is not also painted underneath it. An
   // arrow or a shape is more than its words, though: it keeps being drawn, and
   // carries what is being typed rather than what was last committed — so the
@@ -2441,7 +2501,15 @@ export function Editor({ boardId, local = false }: EditorProps) {
   const shapesForRender = useMemo(() => {
     // Everyone else's words in progress first, so what this client does on
     // top of them — typing, dragging a topic — is drawn over the latest.
-    const shapes = withPeerTyping(boardShapes, peerTyping, editingTextShapeId);
+    const others = withPeerTyping(boardShapes, peerTyping, editingTextShapeId);
+    // A table holds what is being typed into it, so its row grows as it goes in.
+    const shapes = cellTyping
+      ? others.map((shape) =>
+          shape.id === cellTyping.tableId && isTable(shape)
+            ? withTableCellText(shape, cellTyping.rowId, cellTyping.columnId, cellTyping.text)
+            : shape,
+        )
+      : others;
     if (topicDrag) {
       // The map as it would be with the topic let go here, and a faint copy
       // of the topic under the pointer, carried along by it.
@@ -2461,11 +2529,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
       };
       return [...preview, carried];
     }
-    // A note or a shape being typed in grows as the words go in, here or on
+    // A note, a table or a shape being typed in grows as the words go in, here or on
     // someone else's screen, and the arrows attached to it keep meeting its edge.
     const typedNotes = new Set(
-      [...peerTyping.keys(), ...(editingTextShapeId ? [editingTextShapeId] : [])].filter((id) =>
-        boardShapes.some((shape) => shape.id === id && (isNote(shape) || isTextContainer(shape))),
+      [
+        ...peerTyping.keys(),
+        ...(editingTextShapeId ? [editingTextShapeId] : []),
+        ...(cellTyping ? [cellTyping.tableId] : []),
+      ].filter((id) =>
+        boardShapes.some(
+          (shape) => shape.id === id && (isNote(shape) || isTable(shape) || isTextContainer(shape)),
+        ),
       ),
     );
     if (!editingTextShapeId) return withArrowsFollowing(shapes, typedNotes);
@@ -2484,7 +2558,15 @@ export function Editor({ boardId, local = false }: EditorProps) {
       return [];
     });
     return withArrowsFollowing(typed, typedNotes);
-  }, [boardShapes, peerTyping, editingTextShapeId, liveText, topicDrag, withTypedWords]);
+  }, [
+    boardShapes,
+    peerTyping,
+    editingTextShapeId,
+    liveText,
+    topicDrag,
+    withTypedWords,
+    cellTyping,
+  ]);
 
   // An arrow with its label open shows no selection chrome. The outline traces
   // the line, so it would run straight through the gap the caret is standing
@@ -2773,6 +2855,71 @@ export function Editor({ boardId, local = false }: EditorProps) {
     })();
   }, [images, viewportCentre, showImageNotice, readOnly]);
 
+  // The size grid the table tool opens, from its slot or its key.
+  const [tableGridOpen, setTableGridOpen] = useState(false);
+  /**
+   * Put an empty table on the board, in the middle of the view or below what
+   * is already there, with its first cell open for typing.
+   */
+  const insertTable = useCallback(
+    (size: TableSize) => {
+      if (readOnly) return;
+      const scale = newShapeScale(camera, preferences.values.dynamicSize);
+      const table = newTable(size, itemStyle, { scale, screenWidth: width, genId });
+      const { width: across, height: down } = shapeBounds(table);
+      const centre = viewportCentre();
+      const board = doc.getShapes();
+      // Lines and strokes reach across the board without filling it, and a
+      // frame is there to be put in.
+      const inTheWay = visibleShapes(board)
+        .filter((shape) => !isFrame(shape) && !hasPointHandles(shape) && shape.kind !== 'freehand')
+        .map(shapeBounds);
+      const free = clearOf(
+        { x: centre.x - across / 2, y: centre.y - down / 2, width: across, height: down },
+        inTheWay,
+        scale,
+      );
+      const [placed] = shapesCentredOn([table], rectCentre(free), board);
+      if (!placed) return;
+      doc.breakUndoGroup();
+      doc.addShape(placed);
+      doc.breakUndoGroup();
+      // Whatever tool was in hand when the grid was opened, this is the select
+      // tool's work from here.
+      actorRef.send({ type: 'SELECT_TOOL', tool: 'select' });
+      actorRef.send({ type: 'SELECT_ALL', shapeIds: [placed.id] });
+      editCell(placed.id, 0, 0);
+      const next = cameraKeepingInView(free, camera, {
+        left: TABLE_HANDLES_REACH + 8,
+        top: 64 + TABLE_HANDLES_REACH,
+        right: width - TABLE_HANDLES_REACH - 8,
+        // Clear of the toolbar along the board's foot.
+        bottom: height - 72 - TABLE_HANDLES_REACH,
+      });
+      if (next) actorRef.send({ type: 'SET_CAMERA', camera: next });
+    },
+    [
+      doc,
+      actorRef,
+      readOnly,
+      viewportCentre,
+      camera,
+      width,
+      height,
+      itemStyle,
+      preferences.values.dynamicSize,
+      editCell,
+    ],
+  );
+  const tableTool: TableToolProps = {
+    open: tableGridOpen,
+    onOpenChange: (open) => (open ? handleToolChange('table') : setTableGridOpen(false)),
+    onPick: (size) => {
+      setTableGridOpen(false);
+      insertTable(size);
+    },
+  };
+
   /**
    * Put an embed of `url` on the board, with its middle on `at` or the middle
    * of the view, at the size its site's page is made for — and select it, so
@@ -2979,6 +3126,13 @@ export function Editor({ boardId, local = false }: EditorProps) {
     };
   }, [typedNote, textEditingAt, camera]);
 
+  // The table being worked on, as it is drawn: holding what is being typed.
+  const openTable = useMemo(() => {
+    const id = isIdle ? workedTableId : undefined;
+    const shape = id === undefined ? undefined : shapesForRender.find((it) => it.id === id);
+    return shape && isTable(shape) ? shape : null;
+  }, [isIdle, workedTableId, shapesForRender]);
+
   const textEditorScreenPosition =
     textEditingAt && textEditorWorldPosition
       ? {
@@ -3022,18 +3176,23 @@ export function Editor({ boardId, local = false }: EditorProps) {
   // the keyboard, a Done button stands on the keyboard's top edge, and the
   // board slides the words above it.
   const keyboardTopEdge = useKeyboardTop();
-  const typingOnPhone = phone && (Boolean(textEditorScreenPosition) || Boolean(editingNote));
+  const typingOnPhone =
+    phone && (Boolean(textEditorScreenPosition) || Boolean(editingNote) || cellTyping !== null);
+  const typedCellTable = cellTyping ? openTable : null;
   useEffect(() => {
     if (!typingOnPhone || keyboardTopEdge === null) return;
     const root = editorRef.current;
     const board = containerRef.current?.getBoundingClientRect();
     if (!root || !board) return;
     const zoom = cameraRef.current.zoom;
-    const rect = editingTextShape
-      ? computeBoundingRect([editingTextShape])
-      : textEditorWorldPosition
-        ? { ...textEditorWorldPosition, width: 160 / zoom, height: 48 / zoom }
-        : null;
+    const rect =
+      typedCellTable && pickedCell
+        ? tableCellRect(typedCellTable, pickedCell.row, pickedCell.column)
+        : editingTextShape
+          ? computeBoundingRect([editingTextShape])
+          : textEditorWorldPosition
+            ? { ...textEditorWorldPosition, width: 160 / zoom, height: 48 / zoom }
+            : null;
     if (!rect) return;
     const topBar = root.querySelector('.cf-top-right-dock')?.getBoundingClientRect();
     const next = cameraKeepingInView(rect, cameraRef.current, {
@@ -3044,7 +3203,15 @@ export function Editor({ boardId, local = false }: EditorProps) {
       bottom: keyboardTopEdge - board.top - 56,
     });
     if (next) actorRef.send({ type: 'SET_CAMERA', camera: next });
-  }, [typingOnPhone, keyboardTopEdge, editingTextShape, textEditorWorldPosition, actorRef]);
+  }, [
+    typingOnPhone,
+    keyboardTopEdge,
+    editingTextShape,
+    textEditorWorldPosition,
+    typedCellTable,
+    pickedCell,
+    actorRef,
+  ]);
 
   // --- frame rename --------------------------------------------------------
   // Local state rather than a machine event: renaming edits one field of one
@@ -3374,16 +3541,19 @@ export function Editor({ boardId, local = false }: EditorProps) {
    * The selection's box in board pixels, for the floating style bar to sit
    * over. Follows every pan and zoom, since the camera is part of it.
    */
+  const worksOnTable = cells.table !== null;
   const selectionOnBoard = useMemo(() => {
     const rect = computeBoundingRect(selectedShapes);
     if (!rect) return null;
+    // Clear of what a table is worked on by, which stands just outside it.
+    const reach = worksOnTable ? TABLE_HANDLES_REACH : 0;
     return {
-      x: (rect.x - camera.x) * camera.zoom,
-      y: (rect.y - camera.y) * camera.zoom,
-      width: rect.width * camera.zoom,
-      height: rect.height * camera.zoom,
+      x: (rect.x - camera.x) * camera.zoom - reach,
+      y: (rect.y - camera.y) * camera.zoom - reach,
+      width: rect.width * camera.zoom + reach * 2,
+      height: rect.height * camera.zoom + reach * 2,
     };
-  }, [selectedShapes, camera]);
+  }, [selectedShapes, camera, worksOnTable]);
 
   // The one shape a link box can speak for. It shows that shape's link, or
   // the field for one, and steps aside while the shape is on the move or its
@@ -3484,10 +3654,13 @@ export function Editor({ boardId, local = false }: EditorProps) {
               });
             }
           }
-          // A note's or a shape's words grown can grow its paper or its box,
+          // A note's, a table's or a shape's words grown can grow it,
           // and the arrows attached to it go where its edge now is.
           const grown = selectedIds.filter((id) =>
-            current.some((shape) => shape.id === id && (isNote(shape) || isTextContainer(shape))),
+            current.some(
+              (shape) =>
+                shape.id === id && (isNote(shape) || isTable(shape) || isTextContainer(shape)),
+            ),
           );
           if (grown.length > 0) settleBoundArrowsInDocument(doc, new Set(grown));
         }
@@ -3707,6 +3880,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
    * kept arrive through the document.
    */
   useEffect(() => {
+    if (cellTyping) {
+      const { tableId, text, cell } = cellTyping;
+      setTyping({ shapeId: tableId, text, cell });
+      return;
+    }
     const typed = editingTextShapeId ? shapes.find((s) => s.id === editingTextShapeId) : undefined;
     if (!typed || !(isTopic(typed) || isText(typed) || isNote(typed) || isArrow(typed))) {
       setTyping(null);
@@ -3714,7 +3892,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     }
     const text = liveTextAt === textEditingAt ? liveText : (openingTextRef.current ?? '');
     setTyping({ shapeId: typed.id, text });
-  }, [editingTextShapeId, shapes, liveText, liveTextAt, textEditingAt, setTyping]);
+  }, [editingTextShapeId, shapes, liveText, liveTextAt, textEditingAt, cellTyping, setTyping]);
 
   // An elbow arrow is drawn routed from the first move: out of the side of
   // the shape it starts on, round whatever is in the way, and into the side
@@ -4233,6 +4411,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
           active.blur();
         }
       }
+      // So does a table cell's, which is open with the board otherwise idle.
+      commitCell();
 
       // The mind map tool puts a map's centre down where it is pressed, open
       // for its name, and is done: the map grows from the keyboard after
@@ -4251,6 +4431,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       // up; the press below decides whether to put it back.
       setActiveLock(null);
       lockPressRef.current = null;
+      cellPressRef.current = null;
       carriedLockedRef.current = EMPTY_IDS;
 
       if (tool === 'select' && !isSpacePressed && pressButton !== 1) {
@@ -4313,6 +4494,13 @@ export function Editor({ boardId, local = false }: EditorProps) {
             selectedIds,
           });
           hitShapeId = hit?.id ?? null;
+          // On the table already selected, a click picks out the cell.
+          const pressed =
+            hit && isTable(hit) && hit.id === workedTableId && pressButton === 0 && !shiftKey
+              ? tableCellAt(hit, point)
+              : null;
+          cellPressRef.current =
+            hit && pressed ? { tableId: hit.id, ...pressed, at: screenPoint } : null;
           selectionGapPressRef.current =
             hit &&
             !shiftKey &&
@@ -4479,6 +4667,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
       }
     },
     [
+      commitCell,
+      workedTableId,
       actorRef,
       activeTool,
       doc,
@@ -4524,6 +4714,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
           active.blur();
         }
       }
+      // So does a table cell's, which is open with the board otherwise idle.
+      commitCell();
       // Nothing is selectable in view mode, so there is only the board's menu.
       if (viewMode) {
         setContextMenuTarget('canvas');
@@ -4543,7 +4735,16 @@ export function Editor({ boardId, local = false }: EditorProps) {
       if (press.select) actorRef.send({ type: 'SELECT_ALL', shapeIds: [...press.select] });
       setContextMenuTarget(press.target);
     },
-    [actorRef, viewMode, shownShapes, lockedIds, spatialIndex, camera.zoom, notifyActivity],
+    [
+      actorRef,
+      commitCell,
+      viewMode,
+      shownShapes,
+      lockedIds,
+      spatialIndex,
+      camera.zoom,
+      notifyActivity,
+    ],
   );
 
   /**
@@ -5033,7 +5234,15 @@ export function Editor({ boardId, local = false }: EditorProps) {
           const resized = resizeShape(originalShape, handle, dx, dy, (drawn) =>
             isTextContainer(drawn) ? fitShapeToText(drawn) : drawn,
           );
-          doc.updateShape(originalShape.id, resized);
+          if (isTable(resized)) {
+            // Only where it is and how big its rows and columns are: somebody
+            // may be filling it in or adding to it at the same time.
+            const now = doc.getShapes().find((it) => it.id === resized.id);
+            if (now && isTable(now))
+              doc.updateShape(now.id, tablePatch(now, withSizesOf(now, resized)));
+          } else {
+            doc.updateShape(originalShape.id, resized);
+          }
           if (boundArrowsRef.current.size > 0 || detourZonesRef.current.length > 0) {
             gestureShapesRef.current.set(resized.id, resized);
             settleGestureArrows(doc, gestureShapesRef.current, boundArrowsRef.current, {
@@ -5230,6 +5439,16 @@ export function Editor({ boardId, local = false }: EditorProps) {
         setActiveLock(lockSourcesOf([lockPress.id], shapes));
       }
 
+      const cellPress = cellPressRef.current;
+      cellPressRef.current = null;
+      if (
+        cellPress &&
+        Math.hypot(screenPoint.x - cellPress.at.x, screenPoint.y - cellPress.at.y) <=
+          LOCK_CLICK_SLOP
+      ) {
+        selectCell(cellPress.tableId, cellPress.row, cellPress.column);
+      }
+
       // Before anything that can return early. A frame of edge scrolling can
       // still be queued behind this, and letting it read where the pointer was
       // would carry the board on after the gesture that asked for it ended.
@@ -5362,6 +5581,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       }
     },
     [
+      selectCell,
       finishDragFollow,
       actorRef,
       activeTool,
@@ -5522,10 +5742,25 @@ export function Editor({ boardId, local = false }: EditorProps) {
       editNote(shape.id);
       return true;
     }
+    if (shape && isTable(shape)) {
+      if (activeTool !== 'select') return false;
+      editCell(shape.id, pickedCell?.row ?? 0, pickedCell?.column ?? 0);
+      return true;
+    }
     if (!shape || !(isText(shape) || isArrow(shape) || isTextContainer(shape))) return false;
     startEditingWords(shape);
     return true;
-  }, [readOnly, selectedIds, editableIds, shapes, startEditingWords, editNote]);
+  }, [
+    readOnly,
+    selectedIds,
+    editableIds,
+    shapes,
+    startEditingWords,
+    editNote,
+    editCell,
+    pickedCell,
+    activeTool,
+  ]);
 
   // Double-pressing a text shape (with any tool but the pencil) reopens it for
   // editing, and an arrow or a shape that can hold words opens them;
@@ -5593,6 +5828,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
         return;
       }
 
+      if (hit && isTable(hit) && activeTool === 'select') {
+        const at = tableCellAt(hit, point);
+        if (!at) return;
+        actorRef.send({ type: 'SELECT_ALL', shapeIds: [hit.id] });
+        editCell(hit.id, at.row, at.column);
+        return;
+      }
+
       /**
        * Everything else the gesture can land on — bare board, the inside of a
        * frame, a line, an image — takes a new text box at the point pressed:
@@ -5617,6 +5860,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       activeTool,
       editTopic,
       editNote,
+      editCell,
       startEditingWords,
     ],
   );
@@ -5666,6 +5910,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
           active.blur();
         }
       }
+      // So does a table cell's, which is open with the board otherwise idle.
+      commitCell();
       cancelEmbedPlacement();
       // Any tool but the selection tool lets the selection go: what comes next
       // is drawing, pouring, erasing or pointing, never something done to the
@@ -5674,7 +5920,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
       const letGo = tool !== 'select';
       if (isPickerTool(tool)) {
         if (letGo) actorRef.send({ type: 'DESELECT' });
-        handlePickImage();
+        if (tool === 'image') handlePickImage();
+        // With the toolbar away there is nothing to open the grid from.
+        else if (chromeHidden) insertTable({ columns: 3, rows: 3 });
+        else setTableGridOpen(true);
         return;
       }
       // Picking up the comment tool with the pins hidden shows them: a pin
@@ -5688,6 +5937,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
     [
       actorRef,
       handlePickImage,
+      commitCell,
+      insertTable,
+      chromeHidden,
       readOnly,
       viewMode,
       preferences,
@@ -8570,6 +8822,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     setPhoneStyleOpen(!phoneStyleOpen);
   }, [phoneStyleOpen, keepSelectionBesideStylePanel]);
 
+  const tableColor = accent === 'blue' ? SELECTION_COLOR : selectionColorFor(accent);
   const styleSurfaceProps = {
     style: propertyStyle,
     shapeKinds: propertyShapeKinds,
@@ -8589,6 +8842,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
     getBoardColors: () => boardColors(doc.getShapes()),
     darkMode: resolvedTheme === 'dark',
     bucket: editingBucket,
+    table: cells.table && {
+      header: cells.table.header,
+      columns: cells.table.columns.length,
+      rows: cells.table.rows.length,
+      onHeader: (header: TableHeader) =>
+        changeTable(cells.table!.id, (table) => ({ ...table, header })),
+      onColumns: (count: number) =>
+        changeTable(cells.table!.id, (table) => withTrackCount(table, 'column', count, genId)),
+      onRows: (count: number) =>
+        changeTable(cells.table!.id, (table) => withTrackCount(table, 'row', count, genId)),
+    },
   };
 
   return (
@@ -8814,6 +9078,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   editingLabelId={editingArrow?.id ?? editingContainer?.id}
                   editingTopicId={editingTopic?.id}
                   editingNoteId={editingNote?.id}
+                  editingCell={editingCell}
                   newElement={shownNewElement}
                   selectedIds={selectedIdsForRender}
                   marquee={marquee}
@@ -8997,6 +9262,45 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 note={selectedNote}
                 camera={camera}
                 onAdd={(side) => openNoteBeside(selectedNote.id, side)}
+              />
+            )}
+
+            {openTable && !typingOnPhone && (
+              <TableHandles
+                table={openTable}
+                cell={pickedCell}
+                camera={camera}
+                color={tableColor}
+                onChange={changeTable}
+                onStep={() => doc.breakUndoGroup()}
+                genId={genId}
+                container={editorRoot}
+              />
+            )}
+            {!presenting && (
+              <PeerCells
+                shapes={shapesForRender}
+                typing={peerTyping}
+                camera={camera}
+                colorOf={(id, chosen) => presenceColorFor(id, presenceTheme, chosen)}
+              />
+            )}
+            {openTable && cellTyping && pickedCell && (
+              <CellEditor
+                key={cellTyping.cell}
+                table={openTable}
+                row={pickedCell.row}
+                column={pickedCell.column}
+                camera={camera}
+                darkMode={resolvedTheme === 'dark'}
+                text={cellTyping.text}
+                label={t('tables.cell', {
+                  row: pickedCell.row + 1,
+                  column: pickedCell.column + 1,
+                })}
+                onChange={cells.type}
+                onCommit={() => commitCell(cellTyping.cell)}
+                onCarryOn={cells.carryOn}
               />
             )}
 
@@ -9619,6 +9923,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                     onToolChange={handleToolChange}
                     geo={itemStyle.geo}
                     onPickGeo={handlePickGeo}
+                    tableTool={tableTool}
                     readOnly={readOnly}
                     portalContainer={editorRoot}
                   />
@@ -9691,6 +9996,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                       onToolChange={handleToolChange}
                       geo={itemStyle.geo}
                       onPickGeo={handlePickGeo}
+                      tableTool={tableTool}
                       readOnly={readOnly}
                       portalContainer={editorRoot}
                       phoneFitWidth={width - 16}

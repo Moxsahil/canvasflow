@@ -328,6 +328,45 @@ export interface NoteShape extends BaseShape {
   readonly author?: string;
 }
 
+// --- Table ---
+
+/** Which cells are the table's header: none, the first row, or the first column as well. */
+export type TableHeader = 'none' | 'row' | 'both';
+
+export type TableAxis = 'column' | 'row';
+
+/** One column or one row. */
+export interface TableTrack {
+  readonly id: string;
+  /** Where it stands among the others: a sort key, compared as a string. */
+  readonly order: string;
+  /** A column's width, or the least a row is tall; zero for as tall as its words. */
+  readonly size: number;
+}
+
+/**
+ * Rows and columns of words, moved and arranged as one shape.
+ *
+ * How big it is comes from its columns, its rows and what is written in them,
+ * so it has no size of its own to disagree with — see `tableLayout`. The words
+ * are kept by row and column id rather than by position, so a row somebody
+ * adds above never moves what somebody else is typing into another cell.
+ *
+ * `strokeColor` is the lines and the header's tint. The words are always the
+ * board's ink.
+ */
+export interface TableShape extends BaseShape {
+  readonly kind: 'table';
+  readonly columns: readonly TableTrack[];
+  readonly rows: readonly TableTrack[];
+  /** Each cell's words, by `tableCellKey`. A cell with none has no entry. */
+  readonly cells: Readonly<Record<string, string>>;
+  readonly header: TableHeader;
+  readonly fontSize: number;
+  readonly fontFamily: string;
+  readonly textAlign: 'left' | 'center' | 'right';
+}
+
 // --- Image shape ---
 
 /**
@@ -557,7 +596,8 @@ export type Shape =
   | FrameShape
   | TopicShape
   | NoteShape
-  | JunctionShape;
+  | JunctionShape
+  | TableShape;
 
 /**
  * A shape's scale, checked at every read rather than trusted.
@@ -654,6 +694,10 @@ export function isTopic(s: Shape): s is TopicShape {
 
 export function isNote(s: Shape): s is NoteShape {
   return s.kind === 'note';
+}
+
+export function isTable(s: Shape): s is TableShape {
+  return s.kind === 'table';
 }
 
 export function assertNever(value: never): never {

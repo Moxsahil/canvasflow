@@ -13,6 +13,7 @@ import { drawImageShape, type ImageSource } from './draw-image.js';
 import { drawFrameBody } from './draw-frame.js';
 import { drawTopicShape } from './draw-topic.js';
 import { drawNoteShape } from './draw-note.js';
+import { drawTableShape } from './draw-table.js';
 import {
   generateRectangleDrawable,
   outlineCap,
@@ -109,6 +110,8 @@ export interface SceneShapeContext {
   readonly editingTopicId?: string;
   /** The note whose words are open in the text overlay, if one is — as for a topic. */
   readonly editingNoteId?: string;
+  /** The table cell whose words are open for typing, if one is, by `tableCellKey`. */
+  readonly editingCell?: { readonly tableId: string; readonly cell: string };
   /**
    * Still being drawn: a pencil stroke's ink ends where the line so far has
    * reached rather than at the pen, so nothing it shows is moved by the next
@@ -271,6 +274,14 @@ export function drawSceneShape(
       break;
     case 'note':
       drawNoteShape(ctx, painted, painted.id !== context.editingNoteId, context.darkMode ?? false);
+      break;
+    case 'table':
+      drawTableShape(
+        ctx,
+        painted,
+        context.darkMode ?? false,
+        context.editingCell?.tableId === painted.id ? context.editingCell.cell : undefined,
+      );
       break;
     // A clean dot, never sketched: it is where lines meet, not a drawing.
     case 'junction':

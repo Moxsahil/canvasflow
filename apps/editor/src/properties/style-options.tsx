@@ -1,5 +1,10 @@
 import type { ComponentType } from 'react';
-import { BOX_OUTLINES, type Arrowhead, type BoxOutline } from '@canvasflow/canvas-engine';
+import {
+  BOX_OUTLINES,
+  type Arrowhead,
+  type BoxOutline,
+  type TableHeader,
+} from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import type { ItemStyle } from '../machine/tool-machine.types';
 import { boxOutlineIcon, boxOutlineNameKey } from '../tools/geo-shapes';
@@ -27,6 +32,9 @@ import {
   DottedStrokeIcon,
   ElbowArrowIcon,
   HachureIcon,
+  HeaderBothIcon,
+  HeaderNoneIcon,
+  HeaderRowIcon,
   LinesCurvedIcon,
   LinesElbowIcon,
   LinesStraightIcon,
@@ -119,6 +127,12 @@ export const TOPIC_SHAPE_OPTIONS: SegmentOption<ItemStyle['topicShape']>[] = [
   { value: 'pill', labelKey: 'style.topicShape.pill', icon: <TopicPillIcon /> },
   { value: 'rectangle', labelKey: 'style.topicShape.rectangle', icon: <TopicRectangleIcon /> },
   { value: 'underline', labelKey: 'style.topicShape.underline', icon: <TopicUnderlineIcon /> },
+];
+
+export const TABLE_HEADER_OPTIONS: SegmentOption<TableHeader>[] = [
+  { value: 'none', labelKey: 'tables.header.none', icon: <HeaderNoneIcon /> },
+  { value: 'row', labelKey: 'tables.header.row', icon: <HeaderRowIcon /> },
+  { value: 'both', labelKey: 'tables.header.both', icon: <HeaderBothIcon /> },
 ];
 
 export const ALIGN_OPTIONS: SegmentOption<ItemStyle['textAlign']>[] = [
