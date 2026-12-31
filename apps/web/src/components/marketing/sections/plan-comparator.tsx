@@ -30,6 +30,16 @@ const ROWS: { label: string; hint?: string; cells: Record<string, Cell> }[] = [
     cells: Object.fromEntries(PLANS.map((p) => [p.id, `${PLAN_ALLOWANCES[p.id].storageGb} GB`])),
   },
   {
+    label: 'Version history',
+    hint: 'Look back at how a board was, name a version, bring it back or copy it',
+    cells: Object.fromEntries(
+      PLANS.map((p) => {
+        const days = PLAN_ALLOWANCES[p.id].historyDays;
+        return [p.id, days === null ? 'Unlimited' : `${days} days`];
+      }),
+    ),
+  },
+  {
     label: 'Badge-free embeds',
     cells: Object.fromEntries(PLANS.map((p) => [p.id, !PLAN_ALLOWANCES[p.id].embedBadge])),
   },

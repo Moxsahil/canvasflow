@@ -337,7 +337,10 @@ describe('making a board of a version', () => {
   }
   const copy = (account: TestAccount, versionId: string, body: object = {}, on = boardId) =>
     account.client.request<Copied>('POST', `/boards/${on}/versions/${versionId}/copy`, { body });
-  const boardCount = async () => (await gateway.db.select({ id: boards.id }).from(boards)).length;
+  /** The owner's boards only: other test files make boards in this database at the same time. */
+  const boardCount = async () =>
+    (await gateway.db.select({ id: boards.id }).from(boards).where(eq(boards.ownerId, owner.id)))
+      .length;
 
   let storage: StorageService;
   const connectStorage = () => {
