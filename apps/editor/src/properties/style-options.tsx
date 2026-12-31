@@ -3,6 +3,7 @@ import {
   BOX_OUTLINES,
   type Arrowhead,
   type BoxOutline,
+  type ListKind,
   type TableHeader,
 } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
@@ -38,6 +39,10 @@ import {
   LinesCurvedIcon,
   LinesElbowIcon,
   LinesStraightIcon,
+  ListBulletIcon,
+  ListCheckIcon,
+  ListNoneIcon,
+  ListNumberIcon,
   MapBothIcon,
   MapDownIcon,
   MapLeftIcon,
@@ -139,6 +144,24 @@ export const ALIGN_OPTIONS: SegmentOption<ItemStyle['textAlign']>[] = [
   { value: 'left', labelKey: 'style.align.left', icon: <AlignLeftIcon /> },
   { value: 'center', labelKey: 'style.align.center', icon: <AlignCenterIcon /> },
   { value: 'right', labelKey: 'style.align.right', icon: <AlignRightIcon /> },
+];
+
+/** `none` is words in no list. */
+export const LIST_OPTIONS: SegmentOption<ListKind | 'none'>[] = [
+  { value: 'none', labelKey: 'lists.none', icon: <ListNoneIcon /> },
+  {
+    value: 'bullet',
+    labelKey: 'lists.bulleted',
+    shortcut: 'mod+shift+8',
+    icon: <ListBulletIcon />,
+  },
+  {
+    value: 'number',
+    labelKey: 'lists.numbered',
+    shortcut: 'mod+shift+7',
+    icon: <ListNumberIcon />,
+  },
+  { value: 'check', labelKey: 'lists.checklist', shortcut: 'mod+shift+9', icon: <ListCheckIcon /> },
 ];
 
 /** Short enough to sit four abreast in the value column. */

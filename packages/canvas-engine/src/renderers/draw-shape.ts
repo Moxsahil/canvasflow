@@ -1,9 +1,10 @@
 import type { RoughCanvas } from 'roughjs/bin/canvas';
-import type { ArrowShape, Shape, TextContainerShape } from '../shapes/shape.js';
+import type { ArrowShape, Shape, TextContainerShape, TextShape } from '../shapes/shape.js';
 import { assertNever, fontSizeOf } from '../shapes/shape.js';
 import { arrowInkBounds } from '../shapes/arrow.js';
 import { arrowLabelLayout, type ArrowLabelLayout } from '../shapes/arrow-label.js';
 import { shapeTextColor, shapeTextLayout } from '../shapes/shape-text.js';
+import { textListLayout } from '../shapes/text.js';
 import { strokeColorFor } from '../shapes/style.js';
 import { shapeBox } from '../shapes/bounds.js';
 import { rectCentre, shapeAngle } from '../shapes/rotation.js';
@@ -12,6 +13,7 @@ import { drawEmbedShape } from './draw-embed.js';
 import { drawImageShape, type ImageSource } from './draw-image.js';
 import { drawFrameBody } from './draw-frame.js';
 import { drawTopicShape } from './draw-topic.js';
+import { drawList } from './draw-list.js';
 import { drawNoteShape } from './draw-note.js';
 import { drawTableShape } from './draw-table.js';
 import {
@@ -134,6 +136,17 @@ function drawShapeText(
   if (shape.id === context.editingLabelId) return;
   const layout = shapeTextLayout(shape);
   if (!layout) return;
+  if (layout.list) {
+    drawList(ctx, layout.list, {
+      left: layout.listLeft,
+      top: layout.textTop,
+      lineHeight: layout.fontSize * 1.2,
+      fontSize: layout.fontSize,
+      fontFamily: layout.fontFamily,
+      color: shapeTextColor(shape),
+    });
+    return;
+  }
   drawText(ctx, {
     x: layout.x,
     y: layout.textTop,
@@ -143,6 +156,19 @@ function drawShapeText(
     textAlign: layout.textAlign,
     strokeColor: shapeTextColor(shape),
   });
+}
+
+function drawTextShape(
+  ctx: CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D,
+  shape: TextShape,
+): void {
+  const placed = textListLayout(shape);
+  if (placed) {
+    const { list, ...place } = placed;
+    drawList(ctx, list, { ...place, fontFamily: shape.fontFamily, color: shape.strokeColor });
+  } else {
+    drawText(ctx, { ...shape, fontSize: fontSizeOf(shape) });
+  }
 }
 
 /**
@@ -244,7 +270,7 @@ export function drawSceneShape(
       break;
     }
     case 'text':
-      drawText(ctx, { ...painted, fontSize: fontSizeOf(painted) });
+      drawTextShape(ctx, painted);
       break;
     case 'image':
       drawImageShape(ctx, painted, context.images);

@@ -2476,5 +2476,12 @@
   "history.copying": "Copying…",
   "history.copied": "Made “{{name}}”",
   "history.copyFailed": "The copy couldn’t be made. Try again in a moment.",
-  "history.copyFull": "There isn’t enough storage left in your plan for this version’s pictures."
+  "history.copyFull": "There isn’t enough storage left in your plan for this version’s pictures.",
+  "lists.list": "List",
+  "lists.none": "No list",
+  "lists.bulleted": "Bulleted list",
+  "lists.numbered": "Numbered list",
+  "lists.checklist": "Checklist",
+  "lists.item": "List item",
+  "lists.words": "List text"
 }

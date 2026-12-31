@@ -2165,5 +2165,12 @@
   "history.copying": "Copia in corso…",
   "history.copied": "“{{name}}” creata",
   "history.copyFailed": "Non è stato possibile creare la copia. Riprova tra un momento.",
-  "history.copyFull": "Nel tuo piano non resta spazio sufficiente per le immagini di questa versione."
+  "history.copyFull": "Nel tuo piano non resta spazio sufficiente per le immagini di questa versione.",
+  "lists.list": "Elenco",
+  "lists.none": "Nessun elenco",
+  "lists.bulleted": "Elenco puntato",
+  "lists.numbered": "Elenco numerato",
+  "lists.checklist": "Lista di controllo",
+  "lists.item": "Voce dell'elenco",
+  "lists.words": "Testo dell'elenco"
 }

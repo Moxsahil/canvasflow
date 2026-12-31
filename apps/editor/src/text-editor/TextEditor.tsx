@@ -1,4 +1,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { writeList } from '@canvasflow/canvas-engine';
+import { ListField } from './ListField';
+import { useListDraft } from './useListDraft';
 
 interface TextEditorProps {
   /** Screen-space position (already converted from world space via camera). */
@@ -55,6 +58,11 @@ interface TextEditorProps {
   onTab?: (text: string) => void;
   /** Escape keeps what was typed rather than throwing it away. */
   commitOnEscape?: boolean;
+  /**
+   * The words can hold a list. How they are aligned says how a list among them
+   * is placed about `position`; `wrap` says it for words in a shape.
+   */
+  lists?: { readonly textAlign: 'left' | 'center' | 'right' };
 }
 
 export function TextEditor({
@@ -72,8 +80,10 @@ export function TextEditor({
   onEnter,
   onTab,
   commitOnEscape = false,
+  lists,
 }: TextEditorProps) {
   const [value, setValue] = useState(initialText ?? '');
+  const list = useListDraft(initialText ?? '', lists !== undefined);
   const ref = useRef<HTMLTextAreaElement>(null);
   const measureRef = useRef<HTMLDivElement>(null);
   const [width, setWidth] = useState(fontSize);
@@ -116,7 +126,9 @@ export function TextEditor({
     settledRef.current = true;
     finish();
   };
-  const commit = () => settle(() => onCommit(value));
+  const commit = () => {
+    if (!list.handedOver.current) settle(() => onCommit(value));
+  };
 
   const font = `${fontSize}px ${fontFamily}`;
   const lineCount = value.split('\n').length;
@@ -133,6 +145,34 @@ export function TextEditor({
     : centred
       ? position.y - height / 2
       : position.y;
+
+  if (list.draft && lists) {
+    return (
+      <ListField
+        initial={list.draft}
+        testId="text-list-editor"
+        place={{
+          left: wrap ? wrap.x : position.x,
+          width: wrap?.width,
+          textAlign: wrap ? wrap.textAlign : lists.textAlign,
+          top: (tall) => (wrap ? wrap.y + Math.max(0, (wrap.height - tall) / 2) : position.y),
+          fontSize,
+          lineHeight: fontSize * 1.2,
+          fontFamily,
+          color,
+          turn,
+        }}
+        onChange={(text) => onChange?.(text)}
+        onCommit={(text) => settle(() => onCommit(text))}
+        enterFinishes
+        onKey={(event) => {
+          if (event.key !== 'Escape') return false;
+          settle(onCancel);
+          return true;
+        }}
+      />
+    );
+  }
 
   return (
     <>
@@ -161,12 +201,16 @@ export function TextEditor({
         data-board-field=""
         onChange={(e) => {
           setValue(e.target.value);
-          onChange?.(e.target.value);
+          const started = list.typed(e.target);
+          onChange?.(started ? writeList(started.items) : e.target.value);
         }}
         onBlur={commit}
         onKeyDown={(e) => {
           e.stopPropagation();
-          if (e.key === 'Enter' && !e.shiftKey) {
+          const started = list.pressed(e);
+          if (started) {
+            onChange?.(writeList(started.items));
+          } else if (e.key === 'Enter' && !e.shiftKey) {
             e.preventDefault();
             if (onEnter) settle(() => onEnter(value));
             else commit();

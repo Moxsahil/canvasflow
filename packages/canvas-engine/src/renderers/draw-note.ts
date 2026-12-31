@@ -6,8 +6,10 @@ import {
   noteFooter,
   noteLayout,
   noteShadowOffset,
+  type NoteLayout,
 } from '../shapes/note.js';
 import { DEFAULT_STROKE_COLOR, strokeColorFor } from '../shapes/style.js';
+import { drawList, listToSvg } from './draw-list.js';
 
 type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
@@ -36,6 +38,18 @@ function roundedRect(ctx: Ctx, x: number, y: number, w: number, h: number, r: nu
   ctx.arcTo(x, y + h, x, y, radius);
   ctx.arcTo(x, y, x + w, y, radius);
   ctx.closePath();
+}
+
+/** Where a note's list goes, for either renderer. */
+function listPlaceOf(note: NoteShape, layout: NoteLayout) {
+  return {
+    left: layout.listLeft,
+    top: layout.textY + (layout.lineHeight - layout.fontSize) / 2,
+    lineHeight: layout.lineHeight,
+    fontSize: layout.fontSize,
+    fontFamily: note.fontFamily,
+    color: note.strokeColor,
+  };
 }
 
 /**
@@ -74,9 +88,13 @@ export function drawNoteShape(
     // Half the leading above each line, as a browser sets a line box, so the
     // words land where they were in the overlay they were typed into.
     const leading = (layout.lineHeight - layout.fontSize) / 2;
-    layout.lines.forEach((line, index) => {
-      ctx.fillText(line.text, layout.textX, layout.textY + leading + index * layout.lineHeight);
-    });
+    if (layout.list) {
+      drawList(ctx, layout.list, listPlaceOf(note, layout));
+    } else {
+      layout.lines.forEach((line, index) => {
+        ctx.fillText(line.text, layout.textX, layout.textY + leading + index * layout.lineHeight);
+      });
+    }
   }
 
   // Kept while the words are open for typing: the name is not what is typed.
@@ -120,15 +138,17 @@ export function noteToSvg(note: NoteShape, darkMode: boolean): string {
 
   const layout = noteLayout(note);
   const leading = (layout.lineHeight - layout.fontSize) / 2;
-  const words = layout.lines
-    .map(
-      (line, index) =>
-        `<text x="${num(layout.textX)}" y="${num(layout.textY + leading + index * layout.lineHeight)}" ` +
-        `font-family="${escapeXml(note.fontFamily)}" font-size="${num(layout.fontSize)}px" ` +
-        `fill="${escapeXml(note.strokeColor)}" text-anchor="${SVG_ANCHOR[note.textAlign]}" ` +
-        `dominant-baseline="text-before-edge" style="white-space: pre;">${escapeXml(line.text)}</text>`,
-    )
-    .join('');
+  const words = layout.list
+    ? listToSvg(layout.list, listPlaceOf(note, layout))
+    : layout.lines
+        .map(
+          (line, index) =>
+            `<text x="${num(layout.textX)}" y="${num(layout.textY + leading + index * layout.lineHeight)}" ` +
+            `font-family="${escapeXml(note.fontFamily)}" font-size="${num(layout.fontSize)}px" ` +
+            `fill="${escapeXml(note.strokeColor)}" text-anchor="${SVG_ANCHOR[note.textAlign]}" ` +
+            `dominant-baseline="text-before-edge" style="white-space: pre;">${escapeXml(line.text)}</text>`,
+        )
+        .join('');
 
   const footer = noteFooter(note);
   const byline = footer

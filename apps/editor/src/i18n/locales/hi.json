@@ -2165,5 +2165,12 @@
   "history.copying": "कॉपी हो रहा है…",
   "history.copied": "“{{name}}” बन गया",
   "history.copyFailed": "कॉपी नहीं बन सकी। थोड़ी देर में फिर कोशिश करें।",
-  "history.copyFull": "इस वर्शन की तस्वीरों के लिए आपके प्लान में काफ़ी स्टोरेज नहीं बचा है।"
+  "history.copyFull": "इस वर्शन की तस्वीरों के लिए आपके प्लान में काफ़ी स्टोरेज नहीं बचा है।",
+  "lists.list": "सूची",
+  "lists.none": "कोई सूची नहीं",
+  "lists.bulleted": "बुलेट सूची",
+  "lists.numbered": "क्रमांकित सूची",
+  "lists.checklist": "चेकलिस्ट",
+  "lists.item": "सूची आइटम",
+  "lists.words": "सूची का टेक्स्ट"
 }

@@ -20,6 +20,8 @@ export * from './frame.js';
 export * from './topic.js';
 export * from './note.js';
 export * from './table.js';
+export * from './list-text.js';
+export * from './list-boxes.js';
 export * from './bounds.js';
 export * from './outline.js';
 export * from './handles.js';

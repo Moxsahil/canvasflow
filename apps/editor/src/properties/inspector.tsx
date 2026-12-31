@@ -6,6 +6,7 @@ import {
   type ReactNode,
 } from 'react';
 import { ChevronDown, Minus, Plus } from 'lucide-react';
+import { formatShortcut } from '../help/platform';
 import { cn } from '@/lib/utils';
 import { useT, type TranslationKey } from '../i18n';
 import {
@@ -62,6 +63,8 @@ export interface SegmentOption<T> {
   value: T;
   labelKey: TranslationKey;
   icon: ReactNode;
+  /** The keys that choose it too, named in its tooltip. */
+  shortcut?: string;
 }
 
 /**
@@ -82,7 +85,8 @@ export function SegmentedControl<T extends string | number>({
   mirrored,
 }: {
   label: string;
-  value: T;
+  /** Null marks none of them: what is being edited is a mix. */
+  value: T | null;
   options: readonly SegmentOption<T>[];
   onChange: (value: T) => void;
   /** Flip the glyphs, for markers that point the other way. */
@@ -128,7 +132,11 @@ export function SegmentedControl<T extends string | number>({
             role="radio"
             aria-checked={checked}
             aria-label={t(option.labelKey)}
-            title={t(option.labelKey)}
+            title={
+              option.shortcut
+                ? `${t(option.labelKey)} · ${formatShortcut(option.shortcut)}`
+                : t(option.labelKey)
+            }
             // One stop in the tab order: the choice in effect, or the first.
             tabIndex={i === Math.max(index, 0) ? 0 : -1}
             className={cn(

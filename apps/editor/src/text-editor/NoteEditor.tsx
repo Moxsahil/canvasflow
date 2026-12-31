@@ -1,5 +1,8 @@
 import { useLayoutEffect, useRef, useState } from 'react';
+import { writeList } from '@canvasflow/canvas-engine';
 import type { NoteSide } from '../notes/note-neighbours';
+import { ListField } from './ListField';
+import { useListDraft } from './useListDraft';
 
 interface NoteEditorProps {
   /**
@@ -72,6 +75,7 @@ export function NoteEditor({
   onNext,
 }: NoteEditorProps) {
   const [value, setValue] = useState(initialText);
+  const list = useListDraft(initialText, true);
   const ref = useRef<HTMLTextAreaElement>(null);
 
   useLayoutEffect(() => {
@@ -87,11 +91,48 @@ export function NoteEditor({
   // The key that ends typing is followed by the blur of the box going away,
   // which is not a second ending.
   const settledRef = useRef(false);
-  const commit = () => {
+  const finish = (text: string) => {
     if (settledRef.current) return;
     settledRef.current = true;
-    onCommit(value);
+    onCommit(text);
   };
+  const commit = () => {
+    if (!list.handedOver.current) finish(value);
+  };
+
+  if (list.draft) {
+    return (
+      <ListField
+        initial={list.draft}
+        testId="note-list-editor"
+        place={{
+          left: box.left,
+          width: box.width,
+          textAlign,
+          top: () => box.top,
+          fontSize,
+          lineHeight,
+          fontFamily,
+          color,
+        }}
+        onChange={onChange}
+        onCommit={finish}
+        enterFinishes={false}
+        onKey={(event, text) => {
+          if (event.key === 'Escape') {
+            finish(text);
+            return true;
+          }
+          const side = sideFor(event);
+          if (!side || settledRef.current || event.repeat) return false;
+          settledRef.current = true;
+          if (onNext(text, side)) return true;
+          settledRef.current = false;
+          return false;
+        }}
+      />
+    );
+  }
 
   return (
     <textarea
@@ -102,11 +143,17 @@ export function NoteEditor({
       data-board-field=""
       onChange={(e) => {
         setValue(e.target.value);
-        onChange(e.target.value);
+        const started = list.typed(e.target);
+        onChange(started ? writeList(started.items) : e.target.value);
       }}
       onBlur={commit}
       onKeyDown={(e) => {
         e.stopPropagation();
+        const started = list.pressed(e);
+        if (started) {
+          onChange(writeList(started.items));
+          return;
+        }
         if (e.key === 'Escape') {
           e.preventDefault();
           commit();

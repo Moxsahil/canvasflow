@@ -1,6 +1,7 @@
 import type { Rect } from '../math.js';
 import { measureTextWidth, registerTextLayoutCache } from '../utils/text-measure.js';
 import { geoTextBox } from './geo-geometry.js';
+import { listLayout, listLeft, type ListLayout } from './list-text.js';
 import { shapeScale, type ShapeText, type TextContainerShape } from './shape.js';
 import { DEFAULT_FONT_FAMILY, DEFAULT_FONT_SIZE } from './text.js';
 
@@ -256,6 +257,10 @@ export interface ShapeTextLayout {
   readonly area: Rect;
   /** Height of the words themselves, glyph top to glyph bottom. */
   readonly height: number;
+  /** The same lines with their markers, for words with a list in them. */
+  readonly list: ListLayout | null;
+  /** The list's left edge. */
+  readonly listLeft: number;
 }
 
 /**
@@ -278,7 +283,9 @@ export function shapeTextLayout(
   const font = `${fontSize}px ${fontFamily}`;
   // At least room for a character, or a box drawn narrower than its padding
   // would stack its words a letter to a line.
-  const lines = wrapText(text, font, Math.max(area.width, fontSize * CARET_WIDTH));
+  const maxWidth = Math.max(area.width, fontSize * CARET_WIDTH);
+  const list = listLayout(text, { fontSize, fontFamily, maxWidth });
+  const lines = list ? list.lines.map((line) => line.text) : wrapText(text, font, maxWidth);
   // The glyphs, not the line boxes: the last line carries no leading under
   // it, so measuring whole lines would hang the words above the middle.
   const height = (lines.length - 1) * fontSize * LINE_HEIGHT + fontSize;
@@ -293,7 +300,18 @@ export function shapeTextLayout(
   // line stays in the shape rather than climbing out of it.
   const textTop = Math.max(area.y, area.y + (area.height - height) / 2);
 
-  return { lines, fontSize, fontFamily, textAlign, x, textTop, area, height };
+  return {
+    lines,
+    fontSize,
+    fontFamily,
+    textAlign,
+    x,
+    textTop,
+    area,
+    height,
+    list,
+    listLeft: list ? listLeft(list, textAlign, x) : x,
+  };
 }
 
 /**
@@ -319,7 +337,11 @@ function fitOnce<T extends TextContainerShape>(shape: T): T {
   const box = boxOf(shape);
 
   let width = box.width;
-  const widestWord = Math.max(...text.split(/\s+/).map((word) => measureTextWidth(word, font)));
+  // Broken at every word, a list's widest line is its widest word with the
+  // marker and the indent beside it.
+  const listed = listLayout(text, { fontSize, fontFamily, maxWidth: 0, breakWords: false });
+  const widestWord =
+    listed?.width ?? Math.max(...text.split(/\s+/).map((word) => measureTextWidth(word, font)));
   const wordRoom = Math.min(widestWord, MAX_WORD_WIDTH * shapeScale(shape));
   if (shapeTextArea(shape).width < wordRoom) {
     width = Math.ceil(shapeSizeFor(shape, wordRoom, 'width'));

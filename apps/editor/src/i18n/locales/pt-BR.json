@@ -2165,5 +2165,12 @@
   "history.copying": "Copiando…",
   "history.copied": "“{{name}}” criado",
   "history.copyFailed": "Não foi possível fazer a cópia. Tente de novo daqui a pouco.",
-  "history.copyFull": "Não resta armazenamento suficiente no seu plano para as imagens desta versão."
+  "history.copyFull": "Não resta armazenamento suficiente no seu plano para as imagens desta versão.",
+  "lists.list": "Lista",
+  "lists.none": "Sem lista",
+  "lists.bulleted": "Lista com marcadores",
+  "lists.numbered": "Lista numerada",
+  "lists.checklist": "Lista de tarefas",
+  "lists.item": "Item da lista",
+  "lists.words": "Texto da lista"
 }

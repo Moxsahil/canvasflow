@@ -1,5 +1,6 @@
 import type { Rect } from '../math.js';
 import { registerTextLayoutCache } from '../utils/text-measure.js';
+import { listLayout, listLeft, type ListLayout } from './list-text.js';
 import { lineWidth, wrapWords, type WrappedLine } from '../utils/wrap-words.js';
 import { fontSizeOf, shapeScale, type NoteShape } from './shape.js';
 import { DEFAULT_STROKE_COLOR, resolveBaseStyle, type BaseStyleInput } from './style.js';
@@ -96,6 +97,10 @@ export interface NoteLayout {
   readonly textY: number;
   /** The widest the words may run before they wrap. */
   readonly textWidth: number;
+  /** The same lines with their markers, for words with a list in them. */
+  readonly list: ListLayout | null;
+  /** The list's left edge. */
+  readonly listLeft: number;
 }
 
 const layoutCache = new Map<string, NoteLayout>();
@@ -151,15 +156,16 @@ function relativeNoteLayout(note: LayoutInput): NoteLayout {
   sizes.push(floor);
 
   const attempt = (size: number, breakWords: boolean) => {
-    const wrapped = wrapWords(
-      note.text,
-      `${size}px ${note.fontFamily}`,
-      size,
-      textWidth,
+    const list = listLayout(note.text, {
+      fontSize: size,
+      fontFamily: note.fontFamily,
+      maxWidth: textWidth,
       breakWords,
-    );
+    });
+    const wrapped =
+      list ?? wrapWords(note.text, `${size}px ${note.fontFamily}`, size, textWidth, breakWords);
     const fits = !wrapped.overflows && wrapped.lines.length * size * LINE_HEIGHT <= room;
-    return { ...wrapped, fits, size };
+    return { lines: wrapped.lines, list, fits, size };
   };
 
   let chosen = attempt(ceiling, false);
@@ -189,20 +195,19 @@ function relativeNoteLayout(note: LayoutInput): NoteLayout {
   const height = Math.max(baseHeight, textHeight + padding * 2);
   const bodyHeight = height - padding * 2;
 
+  const textX =
+    note.textAlign === 'left' ? padding : note.textAlign === 'right' ? width - padding : width / 2;
   const layout: NoteLayout = {
     width,
     height,
     fontSize,
     lineHeight,
     lines: note.text === '' ? [] : chosen.lines,
-    textX:
-      note.textAlign === 'left'
-        ? padding
-        : note.textAlign === 'right'
-          ? width - padding
-          : width / 2,
+    textX,
     textY: padding + (bodyHeight - textHeight) / 2,
     textWidth,
+    list: chosen.list,
+    listLeft: chosen.list ? listLeft(chosen.list, note.textAlign, textX) : textX,
   };
 
   // Cleared wholesale rather than evicted one by one, as search's widths are.
@@ -214,7 +219,12 @@ function relativeNoteLayout(note: LayoutInput): NoteLayout {
 /** A note's layout in board coordinates. */
 export function noteLayout(note: NoteShape): NoteLayout {
   const layout = relativeNoteLayout(note);
-  return { ...layout, textX: note.x + layout.textX, textY: note.y + layout.textY };
+  return {
+    ...layout,
+    textX: note.x + layout.textX,
+    textY: note.y + layout.textY,
+    listLeft: note.x + layout.listLeft,
+  };
 }
 
 export function noteBounds(note: NoteShape): Rect {

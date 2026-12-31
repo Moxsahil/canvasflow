@@ -59,6 +59,7 @@ import {
   TOPIC_SHAPE_OPTIONS,
   WEIGHT_STEPS,
 } from './style-options';
+import { ListRow } from './ListRow';
 import { TableRows } from './TableRows';
 import { styleSections } from './style-sections';
 import { boxOutlineIcon, boxOutlineNameKey } from '../tools/geo-shapes';
@@ -139,6 +140,7 @@ export function StyleHalo({
   shapeOutline = null,
   onReshape,
   table = null,
+  list = null,
   anchor,
   board,
   hidden,
@@ -735,6 +737,7 @@ export function StyleHalo({
                 onChange={(textAlign) => onStyleChange({ textAlign })}
               />
             </InspectorRow>
+            {list && <ListRow list={list} />}
           </>,
         )}
 

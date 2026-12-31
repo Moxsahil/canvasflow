@@ -2165,5 +2165,12 @@
   "history.copying": "Copiando…",
   "history.copied": "Se creó «{{name}}»",
   "history.copyFailed": "No se pudo hacer la copia. Vuelve a intentarlo en un momento.",
-  "history.copyFull": "No queda suficiente almacenamiento en tu plan para las imágenes de esta versión."
+  "history.copyFull": "No queda suficiente almacenamiento en tu plan para las imágenes de esta versión.",
+  "lists.list": "Lista",
+  "lists.none": "Sin lista",
+  "lists.bulleted": "Lista con viñetas",
+  "lists.numbered": "Lista numerada",
+  "lists.checklist": "Lista de tareas",
+  "lists.item": "Elemento de la lista",
+  "lists.words": "Texto de la lista"
 }
