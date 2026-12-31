@@ -1,18 +1,17 @@
 import { DEFAULT_FONT_FAMILY } from '@canvasflow/canvas-engine';
 
+/** Every set of quick picks holds eight, which is one row of the picker. */
 export const STROKE_SWATCHES = [
   { value: '#1e1e1e', labelKey: 'color.black' },
   { value: '#e03131', labelKey: 'color.red' },
   { value: '#2f9e44', labelKey: 'color.green' },
   { value: '#1971c2', labelKey: 'color.blue' },
   { value: '#f08c00', labelKey: 'color.orange' },
+  { value: '#0c8599', labelKey: 'color.teal' },
+  { value: '#9c36b5', labelKey: 'color.purple' },
+  { value: '#c2255c', labelKey: 'color.pink' },
 ] as const;
 
-/**
- * The fill's quick picks: full colours rather than pastels, so a filled shape
- * reads as the colour picked on either board. Paler ones are a click away on
- * the wheel.
- */
 /**
  * The quick picks for the words inside a shape: dark and light first, since
  * the point is words that read on whatever the shape is filled with. Painted
@@ -24,14 +23,25 @@ export const TEXT_SWATCHES = [
   { value: '#e03131', labelKey: 'color.red' },
   { value: '#1971c2', labelKey: 'color.blue' },
   { value: '#2f9e44', labelKey: 'color.green' },
+  { value: '#f08c00', labelKey: 'color.orange' },
+  { value: '#9c36b5', labelKey: 'color.purple' },
+  { value: '#c2255c', labelKey: 'color.pink' },
 ] as const;
 
+/**
+ * The fill's quick picks: full colours rather than pastels, so a filled shape
+ * reads as the colour picked on either board. Paler ones are a click away on
+ * the colour field.
+ */
 export const BACKGROUND_SWATCHES = [
   { value: null, labelKey: 'color.transparent' },
   { value: '#fa5252', labelKey: 'color.red' },
   { value: '#40c057', labelKey: 'color.green' },
   { value: '#228be6', labelKey: 'color.blue' },
   { value: '#fab005', labelKey: 'color.yellow' },
+  { value: '#15aabf', labelKey: 'color.teal' },
+  { value: '#be4bdb', labelKey: 'color.purple' },
+  { value: '#e64980', labelKey: 'color.pink' },
 ] as const;
 
 /**
@@ -59,6 +69,9 @@ export const BUCKET_SWATCHES = [
   { value: '#40c057', labelKey: 'color.green' },
   { value: '#228be6', labelKey: 'color.blue' },
   { value: '#fab005', labelKey: 'color.yellow' },
+  { value: '#15aabf', labelKey: 'color.teal' },
+  { value: '#be4bdb', labelKey: 'color.purple' },
+  { value: '#e64980', labelKey: 'color.pink' },
 ] as const;
 
 /**

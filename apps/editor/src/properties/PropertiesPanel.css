@@ -96,20 +96,20 @@
 
 /* ---------- colour picker ---------- */
 
-.cf-wheel {
+.cf-color-field {
   position: relative;
-  align-self: center;
-  line-height: 0;
-}
-
-.cf-wheel__canvas {
-  display: block;
-  border-radius: 50%;
+  height: 7rem;
+  border-radius: 0.5rem;
+  /* Value fades up from black over saturation fading in from white, over the
+     hue itself (`--hue`, set inline): the same sum HSV does. */
+  background:
+    linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent),
+    var(--hue);
   cursor: crosshair;
   touch-action: none;
 }
 
-.cf-wheel__marker {
+.cf-color-field__marker {
   position: absolute;
   width: 12px;
   height: 12px;
@@ -120,8 +120,8 @@
   pointer-events: none;
 }
 
-/* Brightness: the track is the colour ramp itself, set inline. */
-.cf-color-popover__value {
+/* Hue: the track is the spectrum itself. */
+.cf-color-popover__hue {
   display: block;
   width: 100%;
   height: 0.75rem;
@@ -129,11 +129,12 @@
   padding: 0;
   border-radius: 999px;
   border: 1px solid rgb(128 128 128 / 0.35);
+  background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
   appearance: none;
   cursor: pointer;
 }
 
-.cf-color-popover__value::-webkit-slider-thumb {
+.cf-color-popover__hue::-webkit-slider-thumb {
   appearance: none;
   width: 0.85rem;
   height: 0.85rem;
@@ -143,7 +144,7 @@
   background: transparent;
 }
 
-.cf-color-popover__value::-moz-range-thumb {
+.cf-color-popover__hue::-moz-range-thumb {
   width: 0.85rem;
   height: 0.85rem;
   border: 2px solid #fff;

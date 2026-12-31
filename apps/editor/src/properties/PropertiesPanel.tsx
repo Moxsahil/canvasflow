@@ -65,11 +65,15 @@ export interface StyleSurfaceProps {
   /** Reordering acts on exactly one shape, so it hides for multi-selection. */
   canReorder: boolean;
   /**
-   * `transient` marks a change still in progress (a colour-wheel drag), so the
+   * `transient` marks a change still in progress (a colour-field drag), so the
    * caller can hold off on closing the undo group until the gesture ends.
    */
   onStyleChange: (patch: Partial<ItemStyle>, transient?: boolean) => void;
   layerActions: LayerActions;
+  /** The colours already on the board, for the picker to offer. */
+  getBoardColors?: () => string[];
+  /** Bring up the pipette over the board, and hand back the colour picked with it. */
+  onPickFromBoard?: (onPick: (colour: string) => void) => void;
   /** Which board the swatches are previewing colours for. */
   darkMode: boolean;
   /**
@@ -114,6 +118,8 @@ export function PropertiesPanel({
   canReorder,
   onStyleChange,
   layerActions,
+  getBoardColors,
+  onPickFromBoard,
   darkMode,
   bucket = false,
   hasText = false,
@@ -514,6 +520,8 @@ export function PropertiesPanel({
           title={t('style.textColour')}
           value={style.textColor ?? paintStroke(style.strokeColor)}
           swatches={TEXT_SWATCHES}
+          getBoardColors={getBoardColors}
+          onPickFromBoard={onPickFromBoard}
           position={popoverPosition}
           trigger={popover.trigger}
           onChange={(next, transient) =>
@@ -546,6 +554,8 @@ export function PropertiesPanel({
                   : BACKGROUND_SWATCHES
           }
           paint={popover.target === 'stroke' ? paintStroke : undefined}
+          getBoardColors={getBoardColors}
+          onPickFromBoard={onPickFromBoard}
           position={popoverPosition}
           trigger={popover.trigger}
           onChange={(next, transient) =>

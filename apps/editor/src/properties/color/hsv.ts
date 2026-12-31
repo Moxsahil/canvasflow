@@ -1,9 +1,8 @@
 /**
- * Colour conversions for the wheel.
+ * Colour conversions for the picker.
  *
- * The wheel is HSV rather than HSL: angle is hue, distance from the centre is
- * saturation, and value comes from the slider underneath. That maps cleanly
- * onto a disc — full white sits at the centre at any value.
+ * HSV rather than HSL, since it maps cleanly onto a rectangle: saturation runs
+ * across, value runs up, and hue comes from the slider underneath.
  */
 
 export interface Hsv {
@@ -95,7 +94,7 @@ export function rgbToHex({ r, g, b }: Rgb): string {
   return `#${part(r)}${part(g)}${part(b)}`;
 }
 
-/** Reads past the transparency of `#aabbccdd`, which the wheel has no place for. */
+/** Reads past the transparency of `#aabbccdd`, which the picker has no place for. */
 export function hexToHsv(hex: string): Hsv | null {
   const rgb = parseHex(/^#[0-9a-f]{8}$/i.test(hex) ? hex.slice(0, 7) : hex);
   return rgb ? rgbToHsv(rgb) : null;

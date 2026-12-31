@@ -359,6 +359,7 @@ import { SignOutDialog } from './auth/SignOutDialog';
 import { signOutTo } from './auth/sign-out';
 import { env } from './lib/env';
 import { PropertiesPanel, StyleHalo, itemStyleFromShape } from './properties';
+import { boardColors } from './properties/color/board-colors';
 import type { ScreenRect } from './properties/halo-placement';
 import { LinkBadges, LinkBox } from './links';
 import { EmbedLayer, EmbedPlacer } from './embeds';
@@ -5768,6 +5769,17 @@ export function Editor({ boardId, local = false }: EditorProps) {
     [actorRef],
   );
   const closePipette = useCallback(() => setPipetteOpen(false), []);
+
+  // The same pipette for the colour picker, which holds what to do with the
+  // colour. It is for the shapes and tool it was asked for, so it goes when
+  // either changes.
+  const [stylePick, setStylePick] = useState<((color: string) => void) | null>(null);
+  const handlePickFromBoard = useCallback(
+    (onPick: (color: string) => void) => setStylePick(() => onPick),
+    [],
+  );
+  const closeStylePick = useCallback(() => setStylePick(null), []);
+  useEffect(() => setStylePick(null), [selectedIds, activeTool, readOnly]);
   const getBoardCanvas = useCallback(
     () => editorRef.current?.querySelector<HTMLCanvasElement>('canvas[data-layer="board"]') ?? null,
     [],
@@ -8573,6 +8585,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
       onBringForward: handleBringForward,
       onBringToFront: handleBringToFront,
     },
+    onPickFromBoard: handlePickFromBoard,
+    getBoardColors: () => boardColors(doc.getShapes()),
     darkMode: resolvedTheme === 'dark',
     bucket: editingBucket,
   };
@@ -8888,6 +8902,19 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   touchNavigation={presenting ? undefined : touchNavigation}
                   overEmbed={!flowOn && embedClickTool && hoveredEmbedId !== null}
                 />
+                {stylePick && (
+                  <BucketEyedropper
+                    getCanvas={getBoardCanvas}
+                    ground={canvasBackgroundFor(presenceTheme)}
+                    darkMode={resolvedTheme === 'dark'}
+                    initialPoint={null}
+                    onPick={(color) => {
+                      stylePick(color);
+                      closeStylePick();
+                    }}
+                    onCancel={closeStylePick}
+                  />
+                )}
                 {pipetteOpen && (
                   <BucketEyedropper
                     getCanvas={getBoardCanvas}
