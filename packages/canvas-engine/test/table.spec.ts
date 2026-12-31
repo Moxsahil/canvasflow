@@ -17,16 +17,19 @@ import {
   MAX_TABLE_ROWS,
   MIN_TABLE_COLUMN_WIDTH,
   tableCellAt,
+  tableCellColor,
   tableCellKey,
   tableCellRect,
   tableCellText,
   tableLayout,
   tablePatch,
   tableTracks,
+  withTableCellColor,
   withTableCellText,
   withTableSize,
   withTableTrackAdded,
   withTableTrackCleared,
+  withTableTrackMoved,
   withTableTrackRemoved,
   withTableTrackSize,
 } from '../src/shapes/table.js';
@@ -180,6 +183,97 @@ describe('editing a table', () => {
   });
 });
 
+describe('moving a row or column', () => {
+  const names = (shape: TableShape) => shape.columns.map((it) => it.id);
+
+  it('puts it before another with its words, or last', () => {
+    const before = table([
+      ['a', 'b', 'c'],
+      ['1', '2', '3'],
+    ]);
+    const [a, , c] = names(before) as [string, string, string];
+    expect(words(withTableTrackMoved(before, 'column', c, a))).toEqual([
+      ['c', 'a', 'b'],
+      ['3', '1', '2'],
+    ]);
+    expect(words(withTableTrackMoved(before, 'column', a, null))).toEqual([
+      ['b', 'c', 'a'],
+      ['2', '3', '1'],
+    ]);
+    const row = withTableTrackMoved(before, 'row', before.rows[1]!.id, before.rows[0]!.id);
+    expect(words(row)[0]).toEqual(['1', '2', '3']);
+  });
+
+  it('changes nothing when dropped where it stands', () => {
+    const before = table([['a', 'b', 'c']]);
+    const [a, b] = names(before) as [string, string];
+    expect(withTableTrackMoved(before, 'column', a, a)).toBe(before);
+    expect(withTableTrackMoved(before, 'column', a, b)).toBe(before);
+    expect(withTableTrackMoved(before, 'column', a, 'gone')).toBe(before);
+  });
+
+  it('writes the place of the one that moved and no other', () => {
+    const before = table([['a', 'b', 'c']]);
+    const [a] = names(before) as [string];
+    const patch = tablePatch(before, withTableTrackMoved(before, 'column', a, null));
+    expect(Object.keys(patch)).toEqual([`column:${a}`]);
+  });
+
+  it('still lands between two that share a sort key', () => {
+    const before = table([['a', 'b', 'c']]);
+    const [a, b, c] = before.columns;
+    const same = { ...before, columns: [{ ...a!, order: b!.order }, b!, c!] };
+    const moved = withTableTrackMoved(same, 'column', c!.id, b!.id);
+    expect(words(moved)).toEqual([['a', 'c', 'b']]);
+    const keys = moved.columns.map((it) => it.order);
+    expect(new Set(keys).size).toBe(3);
+    expect([...keys].sort()).toEqual(keys);
+  });
+});
+
+describe('a cell’s colour', () => {
+  const washed = () => {
+    const plain = table();
+    return withTableCellColor(plain, plain.rows[1]!.id, plain.columns[0]!.id, '#fa5252');
+  };
+
+  it('is read back from the board and from a file', () => {
+    const doc = new BoardDocument();
+    doc.addShape(washed());
+    expect(tableCellColor(stored(doc), 1, 0)).toBe('#fa5252');
+    expect(tableCellColor(stored(doc), 0, 0)).toBeNull();
+    const read = sanitizeShape(JSON.parse(JSON.stringify(washed())), id) as TableShape;
+    expect(tableCellColor(read, 1, 0)).toBe('#fa5252');
+  });
+
+  it('is not written for a table with none, and can be taken off again', () => {
+    expect(table()).not.toHaveProperty('colors');
+    const shape = washed();
+    const off = withTableCellColor(shape, shape.rows[1]!.id, shape.columns[0]!.id, null);
+    expect(off).not.toHaveProperty('colors');
+    expect(Object.values(tablePatch(shape, off))).toEqual([null]);
+  });
+
+  it('goes with its row, and stays when only the words are cleared', () => {
+    const shape = washed();
+    expect(withTableTrackRemoved(shape, 'row', 1)).not.toHaveProperty('colors');
+    expect(tableCellColor(withTableTrackCleared(shape, 'row', 1), 1, 0)).toBe('#fa5252');
+  });
+
+  it('is only ever a colour', () => {
+    const shape = washed();
+    const key = Object.keys(shape.colors!)[0]!;
+    const read = sanitizeShape({ ...shape, colors: { [key]: 'url(#x)', other: '#ffffff' } }, id);
+    expect(read).not.toHaveProperty('colors');
+  });
+
+  it('is drawn behind the words in an SVG', () => {
+    const svg = renderSceneToSvgString([washed()], {});
+    expect(svg).toContain('fill="#fa5252" fill-opacity="0.3"');
+    expect(svg.indexOf('#fa5252')).toBeLessThan(svg.indexOf('<text'));
+  });
+});
+
 describe('a table on the board', () => {
   it('is read back as it was written', () => {
     const doc = new BoardDocument();
@@ -213,6 +307,25 @@ describe('a table on the board', () => {
     );
     meet();
     expect(words(stored(one))[1]).toEqual(['Draft', 'Ana']);
+    expect(stored(two)).toEqual(stored(one));
+  });
+
+  it('keeps a moved row, and what others type and colour in it meanwhile', () => {
+    const { one, two, meet } = together(table());
+    const [a, b] = [stored(one), stored(two)];
+    const [head, body] = [a.rows[0]!, a.rows[1]!];
+    one.updateShape('t1', tablePatch(a, withTableTrackMoved(a, 'row', body.id, head.id)));
+    const typed = withTableCellText(b, body.id, b.columns[1]!.id, 'Ana');
+    two.updateShape(
+      't1',
+      tablePatch(b, withTableCellColor(typed, body.id, b.columns[0]!.id, '#40c057')),
+    );
+    meet();
+    expect(words(stored(one))).toEqual([
+      ['Copy', 'Ana'],
+      ['Task', 'Owner'],
+    ]);
+    expect(tableCellColor(stored(one), 0, 0)).toBe('#40c057');
     expect(stored(two)).toEqual(stored(one));
   });
 

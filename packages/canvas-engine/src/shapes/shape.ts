@@ -361,6 +361,8 @@ export interface TableShape extends BaseShape {
   readonly rows: readonly TableTrack[];
   /** Each cell's words, by `tableCellKey`. A cell with none has no entry. */
   readonly cells: Readonly<Record<string, string>>;
+  /** The colours cells are washed with, by `tableCellKey`. Absent with none. */
+  readonly colors?: Readonly<Record<string, string>>;
   readonly header: TableHeader;
   readonly fontSize: number;
   readonly fontFamily: string;

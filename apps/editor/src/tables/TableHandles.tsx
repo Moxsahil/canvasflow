@@ -1,11 +1,24 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from 'react';
-import { ArrowDown, ArrowLeft, ArrowRight, ArrowUp, Eraser, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react';
+import {
+  ArrowDown,
+  ArrowLeft,
+  ArrowRight,
+  ArrowUp,
+  ChevronDown,
+  ChevronLeft,
+  ChevronRight,
+  ChevronUp,
+  Eraser,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import {
   canAddTableTrack,
   tableCellRect,
   tableLayout,
   withTableTrackAdded,
   withTableTrackCleared,
+  withTableTrackMoved,
   withTableTrackRemoved,
   withTableTrackSize,
   type TableAxis,
@@ -20,6 +33,7 @@ import {
 } from '@/components/ui/inline-dropdown-menu';
 import { cn } from '@/lib/utils';
 import { useT } from '../i18n';
+import { dropIndex } from './table-ops';
 import type { Camera } from '../machine/tool-machine.types';
 
 /** How far the handles reach past the table, on screen: what else floats by it keeps clear of this. */
@@ -36,6 +50,8 @@ const BAR_SIZE = 22;
 const LINE_HIT = 9;
 /** On screen, the narrowest a row or column still has a grip of its own. */
 const SMALLEST_GRIPPED = 16;
+/** How far a grip is dragged before it moves its row or column rather than opening its menu. */
+const DRAG_THRESHOLD = 4;
 /** On screen, the smallest a table is still worked on by its handles. */
 const SMALLEST_TABLE = 60;
 
@@ -62,7 +78,7 @@ interface TableHandlesProps {
 /**
  * What a selected table is worked on by: a bar along its right and bottom
  * edges that adds a column or a row, a grip over each column and beside each
- * row that opens what can be done with it, and every line between them, which
+ * row that opens what can be done with it or is dragged to move it, and every line between them, which
  * resizes when dragged.
  */
 export function TableHandles({
@@ -77,6 +93,8 @@ export function TableHandles({
 }: TableHandlesProps) {
   const t = useT();
   const [menu, setMenu] = useState<{ axis: TableAxis; index: number } | null>(null);
+  // The row or column being carried by its grip, and the gap it would go in.
+  const [carried, setCarried] = useState<{ axis: TableAxis; id: string; gap: number } | null>(null);
   const layout = tableLayout(table);
   const { zoom } = camera;
   const left = (table.x - camera.x) * zoom;
@@ -88,6 +106,20 @@ export function TableHandles({
   const edgesOf = (axis: TableAxis) => (axis === 'column' ? layout.columnEdges : layout.rowEdges);
   const add = (axis: TableAxis, index: number) =>
     onChange(table.id, (it) => withTableTrackAdded(it, axis, index, genId()));
+
+  const tracksOf = (axis: TableAxis) => (axis === 'column' ? table.columns : table.rows);
+  /** Move a row or column into a gap, counted as they stand: 0 is before the first. */
+  const moveTo = (axis: TableAxis, id: string, gap: number) => {
+    const beforeId = tracksOf(axis)[gap]?.id ?? null;
+    onChange(table.id, (it) => withTableTrackMoved(it, axis, id, beforeId));
+  };
+  const root = useRef<HTMLDivElement>(null);
+  /** The gap nearest a pointer, along one way of the table. */
+  const gapAt = (axis: TableAxis, event: PointerEvent) => {
+    const box = root.current!.getBoundingClientRect();
+    const at = axis === 'column' ? event.clientX - box.left - left : event.clientY - box.top - top;
+    return dropIndex(edgesOf(axis), at / zoom);
+  };
 
   const gripBox = (axis: TableAxis, index: number) => {
     const from = edgesOf(axis)[index]! * zoom;
@@ -104,8 +136,13 @@ export function TableHandles({
   // Its row or column may have gone, taken out by someone else.
   const opened = menu && menu.index < edgesOf(menu.axis).length - 1 ? menu : null;
 
+  const carriedIndex = carried
+    ? tracksOf(carried.axis).findIndex((it) => it.id === carried.id)
+    : -1;
+
   return (
     <div
+      ref={root}
       className="pointer-events-none absolute inset-0 z-(--zIndex-wysiwyg) overflow-hidden"
       data-testid="table-handles"
     >
@@ -157,30 +194,29 @@ export function TableHandles({
               if (long < SMALLEST_GRIPPED) return null;
               const open = opened?.axis === axis && opened.index === index;
               return (
-                <button
-                  key={`${axis}-${index}`}
-                  type="button"
-                  aria-label={nameOf(axis, index)}
-                  aria-haspopup="menu"
-                  aria-expanded={open}
-                  data-testid={`table-grip-${axis}-${index}`}
-                  className="group pointer-events-auto absolute grid cursor-pointer place-items-center outline-none"
+                <Grip
+                  // By id, so the one being dragged stays itself as others move.
+                  key={`${axis}-${tracksOf(axis)[index]!.id}`}
+                  axis={axis}
+                  label={nameOf(axis, index)}
+                  testId={`table-grip-${axis}-${index}`}
                   style={box}
-                  onClick={() => setMenu({ axis, index })}
-                >
-                  <span
-                    className={cn(
-                      'rounded-full bg-neutral-400 transition-colors group-hover:bg-(--grip) group-focus-visible:bg-(--grip) dark:bg-neutral-500',
-                      open && 'bg-(--grip) dark:bg-(--grip)',
-                    )}
-                    style={{
-                      ['--grip' as string]: color,
-                      ...(axis === 'column'
-                        ? { width: Math.min(36, long * 0.6), height: 6 }
-                        : { width: 6, height: Math.min(24, long * 0.6) }),
-                    }}
-                  />
-                </button>
+                  color={color}
+                  open={open}
+                  carried={carriedIndex === index && carried?.axis === axis}
+                  onOpen={() => setMenu({ axis, index })}
+                  onDrag={(event) =>
+                    setCarried({
+                      axis,
+                      id: tracksOf(axis)[index]!.id,
+                      gap: gapAt(axis, event),
+                    })
+                  }
+                  onDrop={(event) => {
+                    setCarried(null);
+                    if (event) moveTo(axis, tracksOf(axis)[index]!.id, gapAt(axis, event));
+                  }}
+                />
               );
             }),
         )}
@@ -202,6 +238,25 @@ export function TableHandles({
         />
       )}
 
+      {carried && carriedIndex !== -1 && (
+        <CarriedTrack
+          axis={carried.axis}
+          color={color}
+          left={left}
+          top={top}
+          width={width}
+          height={height}
+          from={edgesOf(carried.axis)[carriedIndex]! * zoom}
+          to={edgesOf(carried.axis)[carriedIndex + 1]! * zoom}
+          // Either side of where it stands is where it stands.
+          drop={
+            carried.gap === carriedIndex || carried.gap === carriedIndex + 1
+              ? null
+              : (edgesOf(carried.axis)[carried.gap] ?? 0) * zoom
+          }
+        />
+      )}
+
       {opened && (
         <TrackMenu
           key={`${opened.axis}-${opened.index}`}
@@ -209,6 +264,15 @@ export function TableHandles({
           anchor={gripBox(opened.axis, opened.index)}
           container={container}
           canAdd={canAddTableTrack(table, opened.axis)}
+          canMoveBack={opened.index > 0}
+          canMoveOn={opened.index < tracksOf(opened.axis).length - 1}
+          onMove={(on) =>
+            moveTo(
+              opened.axis,
+              tracksOf(opened.axis)[opened.index]!.id,
+              on ? opened.index + 2 : opened.index - 1,
+            )
+          }
           onClose={() => setMenu(null)}
           onAdd={(after) => add(opened.axis, opened.index + (after ? 1 : 0))}
           onClear={() =>
@@ -220,6 +284,165 @@ export function TableHandles({
         />
       )}
     </div>
+  );
+}
+
+/**
+ * The bar over a column or beside a row. Pressed, it opens what can be done
+ * with it; dragged, it carries it to another place, and Escape puts it back.
+ */
+function Grip({
+  axis,
+  label,
+  testId,
+  style,
+  color,
+  open,
+  carried,
+  onOpen,
+  onDrag,
+  onDrop,
+}: {
+  axis: TableAxis;
+  label: string;
+  testId: string;
+  style: { left: number; top: number; width: number; height: number };
+  color: string;
+  open: boolean;
+  carried: boolean;
+  onOpen: () => void;
+  onDrag: (event: PointerEvent) => void;
+  /** Let go at a place, or with null given up. */
+  onDrop: (event: PointerEvent | null) => void;
+}) {
+  const drag = useRef<{ x: number; y: number; moved: boolean } | null>(null);
+  // The click that follows a drag's release is not a press of the grip.
+  const dragged = useRef(false);
+  const giveUp = useRef(() => {});
+  giveUp.current = () => {
+    drag.current = null;
+    onDrop(null);
+  };
+  useEffect(() => {
+    if (!carried) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      giveUp.current();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [carried]);
+
+  const long = axis === 'column' ? style.width : style.height;
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-haspopup="menu"
+      aria-expanded={open}
+      data-testid={testId}
+      className={cn(
+        'group pointer-events-auto absolute grid touch-none place-items-center outline-none',
+        carried ? 'cursor-grabbing' : 'cursor-grab',
+      )}
+      style={style}
+      onPointerDown={(event) => {
+        dragged.current = false;
+        if (event.button !== 0) return;
+        event.currentTarget.setPointerCapture(event.pointerId);
+        drag.current = { x: event.clientX, y: event.clientY, moved: false };
+      }}
+      onPointerMove={(event) => {
+        const start = drag.current;
+        if (!start) return;
+        const by = Math.hypot(event.clientX - start.x, event.clientY - start.y);
+        if (!start.moved && by < DRAG_THRESHOLD) return;
+        start.moved = true;
+        dragged.current = true;
+        onDrag(event);
+      }}
+      onPointerUp={(event) => {
+        const moved = drag.current?.moved;
+        drag.current = null;
+        if (moved) onDrop(event);
+      }}
+      onPointerCancel={() => {
+        if (drag.current?.moved) giveUp.current();
+        drag.current = null;
+      }}
+      onClick={() => {
+        if (dragged.current) dragged.current = false;
+        else onOpen();
+      }}
+    >
+      <span
+        className={cn(
+          'rounded-full bg-neutral-400 transition-colors group-hover:bg-(--grip) group-focus-visible:bg-(--grip) dark:bg-neutral-500',
+          (open || carried) && 'bg-(--grip) dark:bg-(--grip)',
+        )}
+        style={{
+          ['--grip' as string]: color,
+          ...(axis === 'column'
+            ? { width: Math.min(36, long * 0.6), height: 6 }
+            : { width: 6, height: Math.min(24, long * 0.6) }),
+        }}
+      />
+    </button>
+  );
+}
+
+/** The row or column being carried, picked out, and a line where it would land. */
+function CarriedTrack({
+  axis,
+  color,
+  left,
+  top,
+  width,
+  height,
+  from,
+  to,
+  drop,
+}: {
+  axis: TableAxis;
+  color: string;
+  /** The table, on screen. */
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+  /** Where the carried one starts and ends, from the table's edge. */
+  from: number;
+  to: number;
+  /** Where it would land, from the table's edge; null for where it stands. */
+  drop: number | null;
+}) {
+  const column = axis === 'column';
+  return (
+    <>
+      <div
+        className="absolute opacity-15"
+        style={{
+          backgroundColor: color,
+          ...(column
+            ? { left: left + from, top, width: to - from, height }
+            : { left, top: top + from, width, height: to - from }),
+        }}
+      />
+      {drop !== null && (
+        <div
+          data-testid="table-drop-line"
+          className="absolute rounded-full"
+          style={{
+            backgroundColor: color,
+            ...(column
+              ? { left: left + drop - 1.5, top: top - 6, width: 3, height: height + 12 }
+              : { left: left - 6, top: top + drop - 1.5, width: width + 12, height: 3 }),
+          }}
+        />
+      )}
+    </>
   );
 }
 
@@ -322,8 +545,11 @@ function TrackMenu({
   anchor,
   container,
   canAdd,
+  canMoveBack,
+  canMoveOn,
   onClose,
   onAdd,
+  onMove,
   onClear,
   onRemove,
 }: {
@@ -331,8 +557,12 @@ function TrackMenu({
   anchor: { left: number; top: number; width: number; height: number };
   container: HTMLElement | null;
   canAdd: boolean;
+  /** Whether there is one before it to move past, and one after. */
+  canMoveBack: boolean;
+  canMoveOn: boolean;
   onClose: () => void;
   onAdd: (after: boolean) => void;
+  onMove: (on: boolean) => void;
   onClear: () => void;
   onRemove: () => void;
 }) {
@@ -373,6 +603,19 @@ function TrackMenu({
             <InlineDropdownMenuSeparator />
           </>
         )}
+        {canMoveBack &&
+          row(
+            column ? t('tables.moveLeft') : t('tables.moveUp'),
+            column ? <ChevronLeft /> : <ChevronUp />,
+            () => onMove(false),
+          )}
+        {canMoveOn &&
+          row(
+            column ? t('tables.moveRight') : t('tables.moveDown'),
+            column ? <ChevronRight /> : <ChevronDown />,
+            () => onMove(true),
+          )}
+        {(canMoveBack || canMoveOn) && <InlineDropdownMenuSeparator />}
         {row(t('tables.clearWords'), <Eraser />, onClear)}
         {row(
           column ? t('tables.deleteColumn') : t('tables.deleteRow'),

@@ -34,6 +34,12 @@ const LINE_HEIGHT = 1.35;
 const LINE_WIDTH = 1.5;
 const CORNER_RADIUS = 10;
 
+/** What is kept under keys of its own: the rows, the columns, and what is in the cells. */
+export type TableContent = Pick<TableShape, 'columns' | 'rows' | 'cells' | 'colors'>;
+
+/** A cell's colour, as the colour picker writes one. */
+const CELL_COLOR = /^#[0-9a-f]{6}$/i;
+
 const HEADERS = ['none', 'row', 'both'] as const;
 const ALIGNS = ['left', 'center', 'right'] as const;
 
@@ -60,6 +66,7 @@ export function createTable(
     columns: readonly TableTrack[];
     rows: readonly TableTrack[];
     cells?: Readonly<Record<string, string>>;
+    colors?: Readonly<Record<string, string>>;
     header?: TableHeader;
     fontSize?: number;
     fontFamily?: string;
@@ -74,6 +81,7 @@ export function createTable(
     columns: input.columns,
     rows: input.rows,
     cells: input.cells ?? {},
+    ...withColors(input.colors ?? {}),
     header: input.header ?? 'row',
     fontSize: positive(input.fontSize, DEFAULT_TABLE_FONT_SIZE),
     fontFamily: input.fontFamily ?? DEFAULT_FONT_FAMILY,
@@ -85,6 +93,11 @@ export function createTable(
     roughness: 0,
     strokeStyle: 'solid',
   };
+}
+
+/** `colors` as a table holds them: left out altogether when no cell has one. */
+function withColors(colors: Readonly<Record<string, string>>): Pick<TableShape, 'colors'> {
+  return Object.keys(colors).length > 0 ? { colors } : {};
 }
 
 /** `count` rows or columns in order, each `size` across. */
@@ -116,6 +129,7 @@ function inOrder(tracks: readonly TableTrack[]): TableTrack[] {
 const COLUMN_KEY = 'column:';
 const ROW_KEY = 'row:';
 const CELL_KEY = 'cell:';
+const COLOR_KEY = 'fill:';
 
 type StoredTrack = { readonly order: string; readonly size: number };
 
@@ -134,29 +148,32 @@ function readTrack(id: string, value: unknown): TableTrack | null {
   };
 }
 
-/** A table's rows, columns and words, as the keys they are stored under. */
-export function tableEntries(
-  table: Pick<TableShape, 'columns' | 'rows' | 'cells'>,
-): Array<[string, StoredTrack | string]> {
+/** A table's rows, columns, words and cell colours, as the keys they are stored under. */
+export function tableEntries(table: TableContent): Array<[string, StoredTrack | string]> {
   return [
     ...table.columns.map((it): [string, StoredTrack] => [COLUMN_KEY + it.id, storedTrack(it)]),
     ...table.rows.map((it): [string, StoredTrack] => [ROW_KEY + it.id, storedTrack(it)]),
     ...Object.entries(table.cells)
       .filter(([, text]) => text !== '')
       .map(([key, text]): [string, string] => [CELL_KEY + key, text]),
+    ...Object.entries(table.colors ?? {}).map(([key, color]): [string, string] => [
+      COLOR_KEY + key,
+      color,
+    ]),
   ];
 }
 
 /**
- * The rows, columns and words read back from stored keys, each one checked.
+ * The rows, columns, words and colours read back from stored keys, each one checked.
  * Null when no row or no column is left: there is no table to draw.
  */
 export function readTableEntries(
   entries: Iterable<readonly [string, unknown]>,
-): Pick<TableShape, 'columns' | 'rows' | 'cells'> | null {
+): TableContent | null {
   const columns: TableTrack[] = [];
   const rows: TableTrack[] = [];
   const cells: Record<string, string> = {};
+  const colors: Record<string, string> = {};
   for (const [key, value] of entries) {
     if (key.startsWith(COLUMN_KEY)) {
       const track = readTrack(key.slice(COLUMN_KEY.length), value);
@@ -166,10 +183,12 @@ export function readTableEntries(
       if (track) rows.push(track);
     } else if (key.startsWith(CELL_KEY) && typeof value === 'string' && value !== '') {
       cells[key.slice(CELL_KEY.length)] = value;
+    } else if (key.startsWith(COLOR_KEY) && typeof value === 'string' && CELL_COLOR.test(value)) {
+      colors[key.slice(COLOR_KEY.length)] = value;
     }
   }
   if (columns.length === 0 || rows.length === 0) return null;
-  return { columns: inOrder(columns), rows: inOrder(rows), cells };
+  return { columns: inOrder(columns), rows: inOrder(rows), cells, ...withColors(colors) };
 }
 
 /**
@@ -343,6 +362,12 @@ function withTracks(table: TableShape, axis: TableAxis, tracks: readonly TableTr
   return axis === 'column' ? { ...table, columns: tracks } : { ...table, rows: tracks };
 }
 
+/** The same rows or columns, all given new keys in the order they stand in. */
+function inNewOrder(tracks: readonly TableTrack[]): TableTrack[] {
+  const keys = generateNKeysBetween(null, null, tracks.length);
+  return tracks.map((track, i) => ({ ...track, order: keys[i]! }));
+}
+
 export function canAddTableTrack(table: TableShape, axis: TableAxis): boolean {
   const limit = axis === 'column' ? MAX_TABLE_COLUMNS : MAX_TABLE_ROWS;
   return tracksOf(table, axis).length < limit;
@@ -372,13 +397,39 @@ export function withTableTrackAdded(
     return withTracks(table, axis, placed(order));
   } catch {
     // Two people added one at the same place, and nothing fits between their
-    // keys. All of them are given new ones, in the order they stand in.
-    const keys = generateNKeysBetween(null, null, tracks.length + 1);
+    // keys.
+    return withTracks(table, axis, inNewOrder(placed('')));
+  }
+}
+
+/**
+ * With one row or column moved to stand before another, or last when `beforeId`
+ * is null. Only its own place is written, so moving one while somebody else
+ * works in it, or moves another, keeps both.
+ */
+export function withTableTrackMoved(
+  table: TableShape,
+  axis: TableAxis,
+  id: string,
+  beforeId: string | null,
+): TableShape {
+  const tracks = tracksOf(table, axis);
+  const from = tracks.findIndex((it) => it.id === id);
+  const moved = tracks[from];
+  if (!moved || id === beforeId) return table;
+  const others = tracks.filter((it) => it !== moved);
+  const at = beforeId === null ? others.length : others.findIndex((it) => it.id === beforeId);
+  if (at === -1 || at === from) return table;
+  const placed = [...others.slice(0, at), moved, ...others.slice(at)];
+  try {
+    const order = generateKeyBetween(others[at - 1]?.order ?? null, others[at]?.order ?? null);
     return withTracks(
       table,
       axis,
-      placed('').map((track, i) => ({ ...track, order: keys[i]! })),
+      placed.map((it) => (it === moved ? { ...it, order } : it)),
     );
+  } catch {
+    return withTracks(table, axis, inNewOrder(placed));
   }
 }
 
@@ -391,11 +442,31 @@ export function withTableTrackRemoved(
   const tracks = tracksOf(table, axis);
   if (!tracks[index]) return table;
   if (tracks.length === 1) return null;
+  const { colors: _, ...rest } = table;
   return withTracks(
-    withTableTrackCleared(table, axis, index),
+    {
+      ...rest,
+      cells: withoutTrack(table, axis, index, table.cells),
+      ...withColors(withoutTrack(table, axis, index, table.colors ?? {})),
+    },
     axis,
     tracks.filter((_, i) => i !== index),
   );
+}
+
+/** What `values` holds by cell, without the cells of one row or column. */
+function withoutTrack(
+  table: TableShape,
+  axis: TableAxis,
+  index: number,
+  values: Readonly<Record<string, string>>,
+): Record<string, string> {
+  const id = tracksOf(table, axis)[index]!.id;
+  const left = { ...values };
+  for (const other of tracksOf(table, axis === 'column' ? 'row' : 'column')) {
+    delete left[axis === 'column' ? tableCellKey(other.id, id) : tableCellKey(id, other.id)];
+  }
+  return left;
 }
 
 /** With one row's or column's words taken out. */
@@ -404,13 +475,8 @@ export function withTableTrackCleared(
   axis: TableAxis,
   index: number,
 ): TableShape {
-  const id = tracksOf(table, axis)[index]?.id;
-  if (id === undefined) return table;
-  const cells = { ...table.cells };
-  for (const other of tracksOf(table, axis === 'column' ? 'row' : 'column')) {
-    delete cells[axis === 'column' ? tableCellKey(other.id, id) : tableCellKey(id, other.id)];
-  }
-  return { ...table, cells };
+  if (!tracksOf(table, axis)[index]) return table;
+  return { ...table, cells: withoutTrack(table, axis, index, table.cells) };
 }
 
 /** With one column's width or one row's height set, as far as it can go. */
@@ -443,6 +509,28 @@ export function withTableCellText(
   return { ...table, cells };
 }
 
+/** With one cell washed in a colour, or in none. */
+export function withTableCellColor(
+  table: TableShape,
+  rowId: string,
+  columnId: string,
+  color: string | null,
+): TableShape {
+  const { colors: before, ...rest } = table;
+  const colors = { ...before };
+  const key = tableCellKey(rowId, columnId);
+  if (color === null) delete colors[key];
+  else if (CELL_COLOR.test(color)) colors[key] = color;
+  return { ...rest, ...withColors(colors) };
+}
+
+export function tableCellColor(table: TableShape, row: number, column: number): string | null {
+  const rowId = table.rows[row]?.id;
+  const columnId = table.columns[column]?.id;
+  if (rowId === undefined || columnId === undefined) return null;
+  return table.colors?.[tableCellKey(rowId, columnId)] ?? null;
+}
+
 /**
  * The whole table stretched to a new size, every column and row keeping its
  * share. No column goes under its narrowest and no row under its words, so
@@ -469,13 +557,11 @@ export function withTableSize(table: TableShape, width: number, height: number):
 // --- reading one from outside ---
 
 /**
- * A table's rows, columns and words from a file or another client. Rows and
- * columns past the most a table holds are left out, and so are words that
- * belong to none.
+ * A table's rows, columns, words and cell colours from a file or another
+ * client. Rows and columns past the most a table holds are left out, and so
+ * are words and colours that belong to none.
  */
-export function readTableContent(
-  raw: Readonly<Record<string, unknown>>,
-): Pick<TableShape, 'columns' | 'rows' | 'cells'> | null {
+export function readTableContent(raw: Readonly<Record<string, unknown>>): TableContent | null {
   const read = (value: unknown, limit: number): TableTrack[] => {
     if (!Array.isArray(value)) return [];
     const seen = new Set<string>();
@@ -492,19 +578,29 @@ export function readTableContent(
   };
   const columns = read(raw.columns, MAX_TABLE_COLUMNS);
   const rows = read(raw.rows, MAX_TABLE_ROWS);
-  const words =
-    typeof raw.cells === 'object' && raw.cells !== null
-      ? (raw.cells as Record<string, unknown>)
-      : {};
+  const recordOf = (value: unknown) =>
+    typeof value === 'object' && value !== null ? (value as Record<string, unknown>) : {};
+  const words = recordOf(raw.cells);
+  const washes = recordOf(raw.colors);
   const cells: Array<[string, string]> = [];
+  const colors: Array<[string, string]> = [];
   for (const row of rows) {
     for (const column of columns) {
       const key = tableCellKey(row.id, column.id);
       const text = Object.hasOwn(words, key) ? words[key] : undefined;
       if (typeof text === 'string') cells.push([key, text.slice(0, MAX_TABLE_CELL_LENGTH)]);
+      const color = Object.hasOwn(washes, key) ? washes[key] : undefined;
+      if (typeof color === 'string') colors.push([key, color]);
     }
   }
-  return readTableEntries(tableEntries({ columns, rows, cells: Object.fromEntries(cells) }));
+  return readTableEntries(
+    tableEntries({
+      columns,
+      rows,
+      cells: Object.fromEntries(cells),
+      colors: Object.fromEntries(colors),
+    }),
+  );
 }
 
 export function readTableAlign(value: unknown): 'left' | 'center' | 'right' {

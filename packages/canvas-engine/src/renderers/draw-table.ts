@@ -2,6 +2,7 @@ import type { TableShape } from '../shapes/shape.js';
 import { DEFAULT_STROKE_COLOR, strokeColorFor } from '../shapes/style.js';
 import {
   isTableHeaderCell,
+  tableCellColor,
   tableCellFont,
   tableCellKey,
   tableCellLines,
@@ -13,6 +14,11 @@ type Ctx = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D;
 
 /** How much of the line colour the header is tinted with. */
 const HEADER_TINT = 0.11;
+/**
+ * How much of its colour a cell is washed with: enough to tell it by, and
+ * little enough that the words read on any colour, on either board.
+ */
+const CELL_WASH = 0.3;
 
 /**
  * The words are the board's ink whatever colour the lines are, so a pale line
@@ -33,8 +39,40 @@ function outline(ctx: Ctx, x: number, y: number, w: number, h: number, r: number
   ctx.closePath();
 }
 
-/** The boxes tinted as the header, from the table's top-left; never overlapping. */
-function headerBoxes(table: TableShape): Array<readonly [number, number, number, number]> {
+/** A box from the table's top-left: its left, top, width and height. */
+type Box = readonly [number, number, number, number];
+
+/** A box painted behind the words, in a colour and how much of it. */
+interface Wash {
+  readonly box: Box;
+  readonly color: string;
+  readonly alpha: number;
+}
+
+/** Everything painted behind the words, back to front: coloured cells, then the header's tint. */
+function washesOf(table: TableShape): Wash[] {
+  const { columnEdges, rowEdges } = tableLayout(table);
+  const washes: Wash[] = [];
+  if (table.colors) {
+    for (let row = 0; row < table.rows.length; row++) {
+      for (let column = 0; column < table.columns.length; column++) {
+        const color = tableCellColor(table, row, column);
+        if (color === null) continue;
+        const left = columnEdges[column]!;
+        const top = rowEdges[row]!;
+        const box = [left, top, columnEdges[column + 1]! - left, rowEdges[row + 1]! - top] as const;
+        washes.push({ box, color, alpha: CELL_WASH });
+      }
+    }
+  }
+  for (const box of headerBoxes(table)) {
+    washes.push({ box, color: table.strokeColor, alpha: HEADER_TINT });
+  }
+  return washes;
+}
+
+/** The boxes tinted as the header; never overlapping. */
+function headerBoxes(table: TableShape): Box[] {
   const { width, height, columnEdges, rowEdges } = tableLayout(table);
   if (table.header === 'none') return [];
   const top = rowEdges[1]!;
@@ -61,14 +99,18 @@ export function drawTableShape(
   const { width, height, columnEdges, rowEdges } = layout;
   ctx.save();
 
-  const tints = headerBoxes(table);
-  if (tints.length > 0) {
+  const washes = washesOf(table);
+  if (washes.length > 0) {
     ctx.save();
     outline(ctx, x, y, width, height, layout.cornerRadius);
     ctx.clip();
-    ctx.globalAlpha *= HEADER_TINT;
-    ctx.fillStyle = table.strokeColor;
-    for (const [left, top, w, h] of tints) ctx.fillRect(x + left, y + top, w, h);
+    const { globalAlpha } = ctx;
+    for (const { box, color, alpha } of washes) {
+      const [left, top, w, h] = box;
+      ctx.globalAlpha = globalAlpha * alpha;
+      ctx.fillStyle = color;
+      ctx.fillRect(x + left, y + top, w, h);
+    }
     ctx.restore();
   }
 
@@ -130,12 +172,16 @@ export function tableToSvg(table: TableShape, darkMode: boolean): string {
   const r = Math.min(layout.cornerRadius, width / 2, height / 2);
   // Rounded where the table's own corners are, without a clip path, whose id
   // would have to be unique across the file.
-  const tint = headerBoxes(table)
-    .map(([left, top, w, h], index) => {
-      const topRound = index === 0 ? r : 0;
-      const wholeHeight = top + h >= height;
-      const bottomLeft = wholeHeight ? r : 0;
-      const bottomRight = wholeHeight && left + w >= width ? r : 0;
+  const tint = washesOf(table)
+    .map(({ box: [left, top, w, h], color, alpha }) => {
+      const atLeft = left <= 0;
+      const atRight = left + w >= width - 0.01;
+      const atTop = top <= 0;
+      const atBottom = top + h >= height - 0.01;
+      const topLeft = atTop && atLeft ? r : 0;
+      const topRight = atTop && atRight ? r : 0;
+      const bottomLeft = atBottom && atLeft ? r : 0;
+      const bottomRight = atBottom && atRight ? r : 0;
       const x0 = x + left;
       const y0 = y + top;
       const x1 = x0 + w;
@@ -143,11 +189,11 @@ export function tableToSvg(table: TableShape, darkMode: boolean): string {
       const arc = (radius: number, tx: number, ty: number) =>
         radius === 0 ? '' : `A${num(radius)} ${num(radius)} 0 0 1 ${num(tx)} ${num(ty)}`;
       return (
-        `<path fill="${line}" fill-opacity="${HEADER_TINT}" d="M${num(x0 + topRound)} ${num(y0)}` +
-        `H${num(x1 - topRound)}${arc(topRound, x1, y0 + topRound)}` +
+        `<path fill="${escapeXml(color)}" fill-opacity="${alpha}" d="M${num(x0 + topLeft)} ${num(y0)}` +
+        `H${num(x1 - topRight)}${arc(topRight, x1, y0 + topRight)}` +
         `V${num(y1 - bottomRight)}${arc(bottomRight, x1 - bottomRight, y1)}` +
         `H${num(x0 + bottomLeft)}${arc(bottomLeft, x0, y1 - bottomLeft)}` +
-        `V${num(y0 + topRound)}${arc(topRound, x0 + topRound, y0)}Z"/>`
+        `V${num(y0 + topLeft)}${arc(topLeft, x0 + topLeft, y0)}Z"/>`
       );
     })
     .join('');

@@ -7,7 +7,15 @@ import {
 } from '@canvasflow/canvas-engine';
 import { resizeShape } from '../machine/tool-machine';
 import { DEFAULT_ITEM_STYLE } from '../machine/tool-machine.types';
-import { cellAlong, clearOf, newTable, withSizesOf, withTrackCount } from './table-ops';
+import {
+  cellAlong,
+  clearOf,
+  newTable,
+  withSizesOf,
+  withCellsFilled,
+  dropIndex,
+  withTrackCount,
+} from './table-ops';
 
 let ids = 0;
 const genId = () => `id-${++ids}`;
@@ -94,5 +102,49 @@ describe('resizing a table', () => {
     expect(tableCellText(now, 0, 0)).toBe('Hello');
     expect(now.rows).toHaveLength(3);
     expect(tableLayout(now).width).toBeCloseTo(tableLayout(resized).width);
+  });
+});
+
+describe('filling a table with cells', () => {
+  const wordsOf = (table: ReturnType<typeof tableOf>) =>
+    table.rows.map((_, r) => table.columns.map((__, c) => tableCellText(table, r, c)));
+
+  it('writes over from one cell on, growing past the edges and no further', () => {
+    const table = tableOf(2, 2);
+    const filled = withCellsFilled(
+      table,
+      1,
+      1,
+      [
+        ['a', 'b'],
+        ['c', ''],
+      ],
+      genId,
+    );
+    expect(wordsOf(filled)).toEqual([
+      ['', '', ''],
+      ['', 'a', 'b'],
+      ['', 'c', ''],
+    ]);
+    const emptied = withCellsFilled(filled, 1, 1, [['', 'z']], genId);
+    expect(wordsOf(emptied)[1]).toEqual(['', '', 'z']);
+    expect(emptied.rows).toHaveLength(3);
+  });
+
+  it('leaves out what is past the most a table holds', () => {
+    // As many as a whole sheet has.
+    const tall = Array.from({ length: 300_000 }, (_, i) => [`${i}`]);
+    const filled = withCellsFilled(tableOf(2, 2), 0, 0, tall, genId);
+    expect(filled.rows).toHaveLength(100);
+    expect(tableCellText(filled, 99, 0)).toBe('99');
+  });
+});
+
+describe('dropIndex', () => {
+  it('is the gap nearest the pointer, and an end past either end', () => {
+    const edges = [0, 100, 300];
+    expect([-50, 40, 60, 190, 210, 900].map((at) => dropIndex(edges, at))).toEqual([
+      0, 0, 1, 1, 2, 2,
+    ]);
   });
 });

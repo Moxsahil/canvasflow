@@ -131,7 +131,7 @@ describe('copyJsonOf', () => {
     const json = copyJsonOf([text('t', 0, 0, 'Hello')]);
 
     expect(json).toContain('\n  "type": "canvasflow/clipboard"');
-    expect(clipboardContentFrom(json, () => 'new')).toMatchObject({
+    expect(clipboardContentFrom({ text: json, html: '', images: [] }, () => 'new')).toMatchObject({
       kind: 'shapes',
       shapes: [{ id: 'new', kind: 'text', text: 'Hello' }],
     });
