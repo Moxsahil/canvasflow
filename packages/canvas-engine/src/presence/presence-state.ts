@@ -91,6 +91,8 @@ export interface PresenceRemote {
 export interface PresenceTyping {
   readonly shapeId: string;
   readonly text: string;
+  /** Which cell of a table the words are going into, by `tableCellKey`. */
+  readonly cell?: string;
 }
 
 export interface PresenceState {
@@ -285,12 +287,16 @@ const MAX_SHAPE_ID_LENGTH = 200;
 /** A peer's words in progress, or nothing if they are not a shape id and a string. */
 function parseTyping(raw: unknown): PresenceTyping | null {
   if (!raw || typeof raw !== 'object') return null;
-  const { shapeId, text } = raw as Record<string, unknown>;
+  const { shapeId, text, cell } = raw as Record<string, unknown>;
   if (typeof shapeId !== 'string' || shapeId === '' || shapeId.length > MAX_SHAPE_ID_LENGTH) {
     return null;
   }
   if (typeof text !== 'string' || text.length > MAX_TYPING_LENGTH) return null;
-  return { shapeId, text };
+  return {
+    shapeId,
+    text,
+    ...(typeof cell === 'string' && cell.length <= MAX_SHAPE_ID_LENGTH * 2 && { cell }),
+  };
 }
 
 /**

@@ -3,6 +3,7 @@ import {
   isFreehand,
   isGeo,
   isNote,
+  isTable,
   isText,
   isTextContainer,
   isTopic,
@@ -33,19 +34,19 @@ export function itemStyleFromShape(shape: Shape, fallback: ItemStyle): ItemStyle
     // A shape's own words are set in the same three fields as a text shape's;
     // its alignment, when it has none, is the middle its words are drawn in.
     fontFamily:
-      isText(shape) || isTopic(shape) || isNote(shape)
+      isText(shape) || isTopic(shape) || isNote(shape) || isTable(shape)
         ? shape.fontFamily
         : isTextContainer(shape)
           ? (shape.fontFamily ?? fallback.fontFamily)
           : fallback.fontFamily,
     fontSize:
-      isText(shape) || isTopic(shape) || isNote(shape)
+      isText(shape) || isTopic(shape) || isNote(shape) || isTable(shape)
         ? shape.fontSize
         : isTextContainer(shape)
           ? (shape.fontSize ?? fallback.fontSize)
           : fallback.fontSize,
     textAlign:
-      isText(shape) || isNote(shape)
+      isText(shape) || isNote(shape) || isTable(shape)
         ? shape.textAlign
         : isTextContainer(shape)
           ? (shape.textAlign ?? 'center')

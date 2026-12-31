@@ -57,6 +57,8 @@ function kindKey(shape: Shape): TranslationKey {
       return 'tools.note';
     case 'embed':
       return 'tools.embed';
+    case 'table':
+      return 'tools.table';
     case 'topic':
       return 'tools.mindMap';
     case 'junction':

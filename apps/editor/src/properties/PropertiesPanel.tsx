@@ -1,6 +1,6 @@
 import { Fragment, useRef, useState, type ReactNode } from 'react';
 import { ArrowDownToLine, ArrowUpToLine, MoveDown, MoveUp } from 'lucide-react';
-import type { BoxOutline, Shape } from '@canvasflow/canvas-engine';
+import type { BoxOutline, Shape, TableHeader } from '@canvasflow/canvas-engine';
 import { strokeColorFor } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
 import { menuSurfaceClasses } from '@/components/ui/menu-look';
@@ -44,6 +44,7 @@ import {
   arrowheadLabel,
 } from './style-options';
 import { styleSections } from './style-sections';
+import { TableRows } from './TableRows';
 import { useT } from '../i18n';
 import { FontPicker } from './FontPicker';
 import { boxOutlineIcon, boxOutlineNameKey } from '../tools/geo-shapes';
@@ -93,6 +94,18 @@ export interface StyleSurfaceProps {
   shapeOutline?: BoxOutline | null;
   /** Turn the selected boxes into this outline, keeping everything else about them. */
   onReshape?: (outline: BoxOutline) => void;
+  /** The one table selected, for the choices only a table has. Absent hides them. */
+  table?: TableChoices | null;
+}
+
+/** What a table offers besides its colour and its words' type. */
+export interface TableChoices {
+  readonly header: TableHeader;
+  readonly columns: number;
+  readonly rows: number;
+  onHeader: (header: TableHeader) => void;
+  onColumns: (count: number) => void;
+  onRows: (count: number) => void;
 }
 
 /** Which popover is open, and where to anchor it. */
@@ -126,6 +139,7 @@ export function PropertiesPanel({
   cornerless = false,
   shapeOutline = null,
   onReshape,
+  table = null,
 }: StyleSurfaceProps) {
   const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -149,11 +163,18 @@ export function PropertiesPanel({
 
   // A note's ink is its words, as text's is.
   const inkIsText = show.textOnly || show.note;
+  const strokeName = inkIsText
+    ? t('style.textColour')
+    : show.table
+      ? t('tables.lineColour')
+      : t('style.strokeColour');
 
   const strokeColourRow = (
-    <InspectorRow label={show.note ? t('style.text') : t('style.colour')}>
+    <InspectorRow
+      label={show.note ? t('style.text') : show.table ? t('tables.lines') : t('style.colour')}
+    >
       <ColorChip
-        label={inkIsText ? t('style.textColour') : t('style.strokeColour')}
+        label={strokeName}
         value={style.strokeColor}
         paint={paintStroke}
         expanded={popover?.target === 'stroke'}
@@ -259,6 +280,22 @@ export function PropertiesPanel({
         </InspectorSection>
       ),
     });
+  } else if (show.table) {
+    sections.push(
+      {
+        key: 'table',
+        node: (
+          <InspectorSection title={t('shapes.table')}>
+            {table && <TableRows table={table} />}
+            {strokeColourRow}
+          </InspectorSection>
+        ),
+      },
+      {
+        key: 'text',
+        node: <InspectorSection title={t('style.text')}>{textRows}</InspectorSection>,
+      },
+    );
   } else if (show.strokeColour) {
     sections.push({
       key: 'stroke',
@@ -539,9 +576,7 @@ export function PropertiesPanel({
               ? show.note
                 ? t('style.paperColour')
                 : t('style.fillColour')
-              : inkIsText
-                ? t('style.textColour')
-                : t('style.strokeColour')
+              : strokeName
           }
           value={popover.target === 'stroke' ? style.strokeColor : style.fillColor}
           swatches={

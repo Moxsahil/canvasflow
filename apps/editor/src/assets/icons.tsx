@@ -101,6 +101,16 @@ export const ImageIcon = createIcon(
   </>,
 );
 
+/** A grid with its first row set apart, as a table's header is. */
+export const TableIcon = createIcon(
+  <>
+    <rect x="3.5" y="5" width="17" height="14" rx="2" />
+    <path d="M3.5 9.5h17" />
+    <path d="M3.5 14.25h17" />
+    <path d="M12 9.5V19" />
+  </>,
+);
+
 // A browser window with a page in it: somebody else's page, shown on the board.
 export const EmbedIcon = createIcon(
   <>

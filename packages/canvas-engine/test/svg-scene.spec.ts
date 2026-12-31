@@ -257,7 +257,7 @@ describe('image reflection in SVG exports', () => {
       ],
       options,
     );
-    const images = svg.match(/<image [^>]+\/>/g)!;
+    const images = svg.match(/<image [^<>]+\/>/g)!;
 
     expect(images).toHaveLength(2);
     expect(images[0]).toContain('x="10" y="20" width="100" height="50"');
@@ -271,7 +271,7 @@ describe('image reflection in SVG exports', () => {
   it('does not add a reflection for absent or false flags', () => {
     for (const shape of [image, { ...image, flipX: false, flipY: false }]) {
       const svg = renderSceneToSvgString([shape], options);
-      expect(svg.match(/<image [^>]+\/>/)![0]).not.toContain('transform=');
+      expect(svg.match(/<image [^<>]+\/>/)![0]).not.toContain('transform=');
     }
   });
 

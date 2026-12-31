@@ -1,0 +1,60 @@
+/* The size grid the table tool opens: one square for each cell a table can start with. */
+
+.cf-table-picker__grid {
+  display: grid;
+  grid-template-columns: repeat(8, 1.5rem);
+  /* No gap: sliding from one square to the next never crosses a dead strip.
+     The space between them is inside each one. */
+}
+
+.cf-table-picker__cell {
+  position: relative;
+  width: 1.5rem;
+  height: 1.5rem;
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  outline: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.cf-table-picker__cell::before {
+  content: '';
+  position: absolute;
+  inset: 2px;
+  border: 1px solid color-mix(in srgb, var(--text-primary-color) 32%, transparent);
+  border-radius: 4px;
+}
+
+.cf-table-picker__cell[data-lit]::before {
+  border-color: var(--color-primary);
+  background: color-mix(in srgb, var(--color-primary) 24%, transparent);
+}
+
+.cf-table-picker__cell:focus-visible::before {
+  box-shadow: 0 0 0 2px var(--focus-highlight-color);
+}
+
+.cf-table-picker__name {
+  margin: 0;
+  padding: 0.125rem 0.125rem 0;
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  line-height: 1rem;
+  text-align: center;
+  color: var(--keybinding-color);
+  white-space: nowrap;
+}
+
+/* Squares a finger can land on. */
+@media (pointer: coarse) {
+  .cf-table-picker__grid {
+    grid-template-columns: repeat(8, 2.25rem);
+  }
+
+  .cf-table-picker__cell {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+}

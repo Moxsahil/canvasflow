@@ -6,6 +6,8 @@ import {
   isFrame,
   isImage,
   isNote,
+  isTable,
+  tableWords,
   isText,
   isTextContainer,
   relinkTopicParents,
@@ -47,6 +49,7 @@ const KIND_NAMES: Readonly<Record<Shape['kind'], TranslationKey>> = {
   topic: 'shapes.topic',
   note: 'shapes.note',
   junction: 'shapes.junction',
+  table: 'shapes.table',
 };
 
 /** "3 rectangles": a run of one kind, counted. */
@@ -66,6 +69,7 @@ const KIND_COUNTS: Readonly<Record<Shape['kind'], WordKey>> = {
   topic: 'library.count.topic',
   note: 'library.count.note',
   junction: 'library.count.junction',
+  table: 'library.count.table',
 };
 
 export interface LibraryShapes {
@@ -163,6 +167,10 @@ export function wordedItemName(shapes: readonly Shape[]): string | null {
     if (isTextContainer(shape) && shapeTextOf(shape).trim() !== '') {
       return named(shapeTextOf(shape));
     }
+  }
+  for (const shape of shapes) {
+    if (isTable(shape) && tableWords(shape).text.trim() !== '')
+      return named(tableWords(shape).text);
   }
   for (const shape of shapes) {
     if (isArrow(shape) && shape.label && shape.label.trim() !== '') return named(shape.label);

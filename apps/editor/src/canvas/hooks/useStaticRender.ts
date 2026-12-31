@@ -23,6 +23,7 @@ interface UseStaticRenderOptions {
   editingTopicId?: string;
   /** The note whose words are open in its overlay: its paper drawn, its words not. */
   editingNoteId?: string;
+  editingCell?: { readonly tableId: string; readonly cell: string };
   /** Decoded image bitmaps. */
   images?: ImageSource;
   /**
@@ -103,6 +104,7 @@ export function useStaticRender(
     editingLabelId,
     editingTopicId,
     editingNoteId,
+    editingCell,
     images,
     imageRevision,
     fontRevision,
@@ -125,6 +127,7 @@ export function useStaticRender(
       editingLabelId,
       editingTopicId,
       editingNoteId,
+      editingCell,
       images,
       imageRevision,
       fontRevision,
@@ -141,6 +144,7 @@ export function useStaticRender(
       editingLabelId,
       editingTopicId,
       editingNoteId,
+      editingCell,
       images,
       darkMode,
       bareFrames,
@@ -217,6 +221,7 @@ export function useStaticRender(
     editingLabelId,
     editingTopicId,
     editingNoteId,
+    editingCell,
     images,
     imageRevision,
     fontRevision,

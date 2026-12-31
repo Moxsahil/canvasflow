@@ -70,6 +70,10 @@ export function hitTestHandles(
     }
   }
 
+  // A table's edges are lines of it, which resize a row or a column. The
+  // corners are left to size it whole.
+  if (shape.kind === 'table') return null;
+
   // The band either side of the selection box, wide enough to reach in over
   // the shape's own stroke just inside it. Kept to a quarter of the shorter
   // side, so a small shape still has a middle left to move it by.

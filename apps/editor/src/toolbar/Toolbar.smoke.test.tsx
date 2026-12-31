@@ -9,7 +9,14 @@ const noop = () => {};
 function render(props: Partial<Parameters<typeof Toolbar>[0]> = {}) {
   return renderToString(
     <GlassDock aria-label="Editor dock">
-      <Toolbar activeTool="select" onToolChange={noop} geo="triangle" onPickGeo={noop} {...props} />
+      <Toolbar
+        activeTool="select"
+        onToolChange={noop}
+        geo="triangle"
+        onPickGeo={noop}
+        tableTool={{ open: false, onOpenChange: noop, onPick: noop }}
+        {...props}
+      />
     </GlassDock>,
   );
 }

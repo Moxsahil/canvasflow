@@ -4,6 +4,8 @@ import {
   isBookmark,
   isFrame,
   isNote,
+  isTable,
+  tableCellText,
   isText,
   isTopic,
   mindMapForest,
@@ -51,10 +53,20 @@ export function copyDataFor(
   );
 }
 
-/** The words a shape carries: a text's, a topic's or a note's own, an arrow's label. Frame names are chrome. */
+/** The words a shape carries: a text's, a topic's or a note's own, a table's cells, an arrow's label. Frame names are chrome. */
 function wordsOf(shape: Shape): string {
   if (isText(shape) || isTopic(shape) || isNote(shape)) return shape.text.trim();
   if (isArrow(shape)) return shape.label.trim();
+  // A row to a line with a tab between cells, which a sheet reads as a table.
+  // Empty rows and all, unless there is nothing in any of them.
+  if (isTable(shape)) {
+    const rows = shape.rows.map((_, row) =>
+      shape.columns
+        .map((__, column) => tableCellText(shape, row, column).replace(/\s+/g, ' ').trim())
+        .join('\t'),
+    );
+    return rows.some((row) => row.trim() !== '') ? rows.join('\n') : '';
+  }
   // A link card's words are its title and the page it opens.
   if (isBookmark(shape)) {
     return [shape.title.trim(), readBookmarkUrl(shape.url) ?? ''].filter(Boolean).join('\n');

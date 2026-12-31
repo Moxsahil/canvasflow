@@ -5,6 +5,13 @@ import { readSlideNotes, slideIndexOf, slideNotesOf } from '../frames/slides.js'
 import { appearOf, readAppear } from '../frames/appear.js';
 import { readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { DEFAULT_NOTE_FONT_SIZE, DEFAULT_NOTE_SIZE } from '../shapes/note.js';
+import {
+  DEFAULT_TABLE_FONT_SIZE,
+  readTableAlign,
+  readTableEntries,
+  readTableHeader,
+  tableEntries,
+} from '../shapes/table.js';
 import { shapeTextFields } from '../shapes/shape-text.js';
 import { DEFAULT_FONT_FAMILY, currentFontFamily } from '../shapes/text.js';
 import { isGeoKind, type ArrowBinding, type Shape, type ShapeText } from '../shapes/shape.js';
@@ -215,6 +222,13 @@ export function shapeToYMap(shape: Shape): Y.Map<unknown> {
       map.set('fontFamily', shape.fontFamily);
       map.set('textAlign', shape.textAlign);
       if (shape.author) map.set('author', shape.author);
+      break;
+    case 'table':
+      map.set('header', shape.header);
+      map.set('fontSize', shape.fontSize);
+      map.set('fontFamily', shape.fontFamily);
+      map.set('textAlign', shape.textAlign);
+      for (const [key, value] of tableEntries(shape)) map.set(key, value);
       break;
   }
 
@@ -597,6 +611,23 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
         fontFamily: readFontFamily(fontFamily) ?? DEFAULT_FONT_FAMILY,
         textAlign: textAlign === 'left' || textAlign === 'right' ? textAlign : 'center',
         ...(typeof author === 'string' && author !== '' && { author }),
+      } as Shape);
+    }
+    case 'table': {
+      const content = readTableEntries(map.entries());
+      if (!content) return null;
+      const fontSize = map.get('fontSize');
+      return withZ({
+        ...base,
+        kind: 'table',
+        ...content,
+        header: readTableHeader(map.get('header')),
+        fontSize:
+          typeof fontSize === 'number' && Number.isFinite(fontSize) && fontSize > 0
+            ? fontSize
+            : DEFAULT_TABLE_FONT_SIZE,
+        fontFamily: readFontFamily(map.get('fontFamily')) ?? DEFAULT_FONT_FAMILY,
+        textAlign: readTableAlign(map.get('textAlign')),
       } as Shape);
     }
     default:

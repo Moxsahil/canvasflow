@@ -50,7 +50,8 @@ function uprightOutlineSegments(shape: Shape): Segment[] {
     case 'bookmark':
     case 'frame':
     case 'topic':
-    case 'note': {
+    case 'note':
+    case 'table': {
       const b = shapeBox(shape);
       return polylineSegments(rectCorners(b.x, b.y, b.width, b.height), true);
     }
@@ -201,7 +202,8 @@ function uprightExactOutline(shape: Shape): Vec2[] | null {
     case 'bookmark':
     case 'frame':
     case 'topic':
-    case 'note': {
+    case 'note':
+    case 'table': {
       const b = shapeBox(shape);
       return rectCorners(b.x, b.y, b.width, b.height);
     }
@@ -237,6 +239,7 @@ export function shapeHasSolidInterior(shape: Shape): boolean {
     case 'bookmark':
     case 'topic':
     case 'note':
+    case 'table':
     case 'junction':
       return true;
     case 'arrow':
@@ -277,7 +280,8 @@ function uprightContainsPoint(shape: Shape, x: number, y: number): boolean {
     shape.kind === 'bookmark' ||
     shape.kind === 'frame' ||
     shape.kind === 'topic' ||
-    shape.kind === 'note'
+    shape.kind === 'note' ||
+    shape.kind === 'table'
   ) {
     const b = shapeBox(shape);
     return x >= b.x && x <= b.x + b.width && y >= b.y && y <= b.y + b.height;

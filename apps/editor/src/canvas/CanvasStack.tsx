@@ -41,6 +41,8 @@ interface CanvasStackProps {
   editingTopicId?: string;
   /** The note whose words are open in its overlay. */
   editingNoteId?: string;
+  /** The table cell whose words are open in its overlay. */
+  editingCell?: { readonly tableId: string; readonly cell: string };
   newElement: Shape | null;
   selectedIds: readonly string[];
   marquee: { x: number; y: number; width: number; height: number } | null;
@@ -154,6 +156,7 @@ export function CanvasStack({
   editingLabelId,
   editingTopicId,
   editingNoteId,
+  editingCell,
   newElement,
   selectedIds,
   marquee,
@@ -223,6 +226,7 @@ export function CanvasStack({
     editingLabelId,
     editingTopicId,
     editingNoteId,
+    editingCell,
     images,
     imageRevision,
     fontRevision,

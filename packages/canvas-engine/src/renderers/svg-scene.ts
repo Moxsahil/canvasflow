@@ -29,6 +29,7 @@ import { strokeColorFor } from '../shapes/style.js';
 import { FRAME_BORDER_WIDTH } from './draw-frame.js';
 import { bookmarkToSvg } from './draw-bookmark.js';
 import { noteToSvg } from './draw-note.js';
+import { tableToSvg } from './draw-table.js';
 import { mindMapBranchesToSvg, mindMapFoldBadgesToSvg, topicToSvg } from './draw-topic.js';
 import { embedToSvg } from './draw-embed.js';
 import { frameChain } from '../frames/membership.js';
@@ -472,6 +473,9 @@ function shapeToSvg(
       break;
     case 'note':
       content = noteToSvg(shape, darkMode);
+      break;
+    case 'table':
+      content = tableToSvg(shape, darkMode);
       break;
     case 'junction':
       content = `<ellipse cx="${num(shape.x + shape.width / 2)}" cy="${num(shape.y + shape.height / 2)}" rx="${num(shape.width / 2)}" ry="${num(shape.height / 2)}" fill="${escapeXml(shape.strokeColor)}"/>`;

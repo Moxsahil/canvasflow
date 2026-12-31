@@ -36,6 +36,8 @@ export interface StaticSceneOptions extends SceneShapeContext {
   readonly editingTopicId?: string;
   /** The note whose words are open in the text overlay — see SceneShapeContext. */
   readonly editingNoteId?: string;
+  /** The table cell whose words are open for typing — see SceneShapeContext. */
+  readonly editingCell?: { readonly tableId: string; readonly cell: string };
   readonly camera?: {
     readonly x: number;
     readonly y: number;
@@ -140,6 +142,7 @@ export function renderStaticScene(
     editingLabelId,
     editingTopicId,
     editingNoteId,
+    editingCell,
     backgroundColor,
     images,
     darkMode,
@@ -242,6 +245,7 @@ export function renderStaticScene(
       editingLabelId,
       editingTopicId,
       editingNoteId,
+      editingCell,
       bareFrames,
     });
     if (override) ctx.restore();

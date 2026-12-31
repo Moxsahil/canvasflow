@@ -78,6 +78,7 @@ const KIND_KEYS: Readonly<Record<Shape['kind'], TranslationKey>> = {
   frame: 'tools.frame',
   topic: 'tools.mindMap',
   note: 'tools.note',
+  table: 'tools.table',
 };
 
 /** What to call a shape in a list: its own words if it has any, else what it is. */

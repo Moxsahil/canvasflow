@@ -189,6 +189,7 @@ function uprightHitAt(shape: Shape, x: number, y: number, reach: number): ShapeH
     case 'bookmark':
     case 'topic':
     case 'note':
+    case 'table':
     case 'junction': {
       // A dot a few pixels wide, like a box, is grabbed by its box and the
       // margin round it.
