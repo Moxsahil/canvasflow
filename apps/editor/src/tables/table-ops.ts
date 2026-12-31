@@ -1,7 +1,9 @@
 import {
   createTable,
   DEFAULT_TABLE_COLUMN_WIDTH,
+  MAX_TABLE_CELL_LENGTH,
   rectsIntersect,
+  tableCellKey,
   tableTracks,
   withTableTrackAdded,
   withTableTrackRemoved,
@@ -122,4 +124,52 @@ export function withSizesOf(table: TableShape, resized: TableShape): TableShape 
     columns: sized(table.columns, resized.columns),
     rows: sized(table.rows, resized.rows),
   };
+}
+
+/** How many cells the longest of these rows has. A sheet can hold more rows than a call takes arguments. */
+export function columnsIn(words: readonly (readonly string[])[]): number {
+  return words.reduce((most, line) => Math.max(most, line.length), 0);
+}
+
+/**
+ * `words` written over the table's cells, from one of them rightwards and
+ * down, with columns and rows added where they run past its edges. What is
+ * past the most a table holds is left out.
+ */
+export function withCellsFilled(
+  table: TableShape,
+  row: number,
+  column: number,
+  words: readonly (readonly string[])[],
+  genId: () => string,
+): TableShape {
+  const across = column + columnsIn(words);
+  const down = row + words.length;
+  const wide = withTrackCount(table, 'column', Math.max(table.columns.length, across), genId);
+  const grown = withTrackCount(wide, 'row', Math.max(table.rows.length, down), genId);
+  const cells = { ...grown.cells };
+  words.forEach((line, r) => {
+    const into = grown.rows[row + r];
+    if (!into) return;
+    line.forEach((text, c) => {
+      const under = grown.columns[column + c];
+      if (!under) return;
+      const key = tableCellKey(into.id, under.id);
+      if (text === '') delete cells[key];
+      else cells[key] = text.slice(0, MAX_TABLE_CELL_LENGTH);
+    });
+  });
+  return { ...grown, cells };
+}
+
+/**
+ * The gap nearest `at`, both measured from the table's edge: 0 is before the
+ * first row or column, and one less than the number of edges after the last.
+ */
+export function dropIndex(edges: readonly number[], at: number): number {
+  let nearest = 0;
+  edges.forEach((edge, index) => {
+    if (Math.abs(edge - at) < Math.abs(edges[nearest]! - at)) nearest = index;
+  });
+  return nearest;
 }

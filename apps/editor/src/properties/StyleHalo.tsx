@@ -76,6 +76,7 @@ type HaloMenu =
   | 'textColour'
   | 'mindMap'
   | 'table'
+  | 'cell'
   | 'opacity'
   | 'arrange';
 
@@ -365,6 +366,22 @@ export function StyleHalo({
             <Chevron />
           </button>
         )}
+        {show.table && table?.cell && (
+          <button
+            type="button"
+            title={t('tables.cellColour')}
+            aria-label={`${t('tables.cellColour')}: ${table.cell.color ?? t('style.noneLower')}`}
+            className={menuChipClasses}
+            {...chipState('cell')}
+          >
+            <Swatch
+              value={table.cell.color}
+              paint={table.cell.color}
+              className="size-4 rounded-full"
+            />
+            <Chevron />
+          </button>
+        )}
         {(inkIsText || show.shapeText || show.table) && (
           <button
             type="button"
@@ -505,6 +522,21 @@ export function StyleHalo({
           </button>
         )}
       </div>
+
+      {open?.menu === 'cell' && table?.cell && (
+        <ColorPickerPopover
+          key="cell"
+          title={t('tables.cellColour')}
+          value={table.cell.color}
+          swatches={BACKGROUND_SWATCHES}
+          getBoardColors={getBoardColors}
+          onPickFromBoard={onPickFromBoard}
+          position={menuPosition()}
+          trigger={open.trigger}
+          onChange={table.cell.onColor}
+          onClose={close}
+        />
+      )}
 
       {open?.menu === 'textColour' && (
         <ColorPickerPopover

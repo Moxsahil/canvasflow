@@ -119,7 +119,11 @@ export function useTableCells({
         return;
       }
       const patch = tablePatch(before, after);
-      if (Object.keys(patch).length === 0) return;
+      if (Object.keys(patch).length === 0) {
+        // A drag may have ended on what it had already made of the table.
+        if (!during) doc.breakUndoGroup();
+        return;
+      }
       if (!during) doc.breakUndoGroup();
       doc.batch(() => {
         doc.updateShape(tableId, patch);

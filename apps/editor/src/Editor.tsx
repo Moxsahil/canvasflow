@@ -73,9 +73,14 @@ import {
   isFrame,
   isNote,
   isTable,
+  MAX_TABLE_COLUMNS,
+  MAX_TABLE_ROWS,
   SELECTION_COLOR,
   tableCellAt,
+  tableCellColor,
   tableCellRect,
+  tableCellText,
+  withTableCellColor,
   tablePatch,
   withTableCellText,
   type TableHeader,
@@ -179,6 +184,7 @@ import {
 import {
   pasteNotice,
   canWriteClipboardItems,
+  carriedCells,
   clipboardContentFrom,
   copyDataFor,
   copyJsonOf,
@@ -188,15 +194,17 @@ import {
   hasWords,
   isPasteNotice,
   mermaidFlowchart,
+  pastedText,
   pastedTextWidth,
-  readClipboardContent,
-  readImagesFromClipboard,
+  readClipboard,
   shapesCentredOn,
   withFreshIds,
   wrappedToWidth,
   writeLateTextToClipboard,
   writeShapesToClipboard,
+  writeWordsToClipboard,
   type CarriedPaste,
+  type Cells,
 } from './clipboard';
 import {
   LibraryMenu,
@@ -264,7 +272,14 @@ import { PeerCells } from './tables/PeerCells';
 import { TABLE_HANDLES_REACH, TableHandles } from './tables/TableHandles';
 import type { TableSize } from './tables/TablePicker';
 import type { TableToolProps } from './tables/TableToolButton';
-import { clearOf, newTable, withSizesOf, withTrackCount } from './tables/table-ops';
+import {
+  clearOf,
+  columnsIn,
+  newTable,
+  withCellsFilled,
+  withSizesOf,
+  withTrackCount,
+} from './tables/table-ops';
 import { useTableCells } from './tables/useTableCells';
 import { ZoomPanel } from './zoom-panel/ZoomPanel';
 import { useBackToContent } from './zoom-panel/back-to-content';
@@ -2858,27 +2873,32 @@ export function Editor({ boardId, local = false }: EditorProps) {
   // The size grid the table tool opens, from its slot or its key.
   const [tableGridOpen, setTableGridOpen] = useState(false);
   /**
-   * Put an empty table on the board, in the middle of the view or below what
-   * is already there, with its first cell open for typing.
+   * Put a table on the board, in the middle of the view or below what is
+   * already there: an empty one with its first cell open for typing, or one
+   * holding `pasted` cells, with its middle on `at` when that is given.
    */
   const insertTable = useCallback(
-    (size: TableSize) => {
+    (size: TableSize, pasted?: { readonly cells: Cells; readonly at?: Point }) => {
       if (readOnly) return;
       const scale = newShapeScale(camera, preferences.values.dynamicSize);
-      const table = newTable(size, itemStyle, { scale, screenWidth: width, genId });
+      const empty = newTable(size, itemStyle, { scale, screenWidth: width, genId });
+      const table = pasted ? withCellsFilled(empty, 0, 0, pasted.cells, genId) : empty;
       const { width: across, height: down } = shapeBounds(table);
-      const centre = viewportCentre();
+      const centre = pasted?.at ?? viewportCentre();
       const board = doc.getShapes();
       // Lines and strokes reach across the board without filling it, and a
       // frame is there to be put in.
       const inTheWay = visibleShapes(board)
         .filter((shape) => !isFrame(shape) && !hasPointHandles(shape) && shape.kind !== 'freehand')
         .map(shapeBounds);
-      const free = clearOf(
-        { x: centre.x - across / 2, y: centre.y - down / 2, width: across, height: down },
-        inTheWay,
-        scale,
-      );
+      const middle = {
+        x: centre.x - across / 2,
+        y: centre.y - down / 2,
+        width: across,
+        height: down,
+      };
+      // Pointed at, it goes there whatever it lands on.
+      const free = pasted?.at ? middle : clearOf(middle, inTheWay, scale);
       const [placed] = shapesCentredOn([table], rectCentre(free), board);
       if (!placed) return;
       doc.breakUndoGroup();
@@ -2888,7 +2908,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       // tool's work from here.
       actorRef.send({ type: 'SELECT_TOOL', tool: 'select' });
       actorRef.send({ type: 'SELECT_ALL', shapeIds: [placed.id] });
-      editCell(placed.id, 0, 0);
+      if (!pasted) editCell(placed.id, 0, 0);
       const next = cameraKeepingInView(free, camera, {
         left: TABLE_HANDLES_REACH + 8,
         top: 64 + TABLE_HANDLES_REACH,
@@ -7915,16 +7935,40 @@ export function Editor({ boardId, local = false }: EditorProps) {
     actorRef.send({ type: 'SELECT_ALL', shapeIds: picked });
   }, [actorRef, selectedIds, shapes, pickableShapes]);
 
+  const pickedTableId = pickedCell ? cells.table?.id : undefined;
+  const pickedRow = pickedCell?.row;
+  const pickedColumn = pickedCell?.column;
+  const clearPickedCell = useCallback(() => {
+    if (pickedTableId === undefined || pickedRow === undefined || pickedColumn === undefined)
+      return;
+    changeTable(pickedTableId, (table) =>
+      withCellsFilled(table, pickedRow, pickedColumn, [['']], genId),
+    );
+  }, [changeTable, pickedTableId, pickedRow, pickedColumn]);
+  // With a cell picked out, copy, cut and paste work on that cell.
+  const pickedWords =
+    cells.table && pickedCell
+      ? tableCellText(cells.table, pickedCell.row, pickedCell.column)
+      : null;
+
   const handleCopy = useCallback(async () => {
     if (selectedIds.length === 0) return;
+    if (pickedWords !== null) {
+      await writeWordsToClipboard(pickedWords);
+      return;
+    }
     // A topic is copied with its branch, as it is deleted with it.
     const copied = new Set(withMindMapBranches(selectedIds, shapes));
     const selectedShapes = shapes.filter((s) => copied.has(s.id));
     await writeShapesToClipboard(selectedShapes);
-  }, [shapes, selectedIds]);
+  }, [shapes, selectedIds, pickedWords]);
 
   const handleCut = useCallback(async () => {
     if (selectedIds.length === 0) return;
+    if (pickedWords !== null) {
+      if (await writeWordsToClipboard(pickedWords)) clearPickedCell();
+      return;
+    }
     const copied = new Set(withMindMapBranches(selectedIds, shapes));
     const selectedShapes = shapes.filter((s) => copied.has(s.id));
     const wroteOK = await writeShapesToClipboard(selectedShapes);
@@ -7934,7 +7978,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
     if (wroteOK && editableIds.length > 0) {
       actorRef.send({ type: 'DELETE_SELECTED' });
     }
-  }, [shapes, selectedIds, editableIds, actorRef]);
+  }, [shapes, selectedIds, editableIds, actorRef, pickedWords, clearPickedCell]);
 
   /**
    * Writing off the clipboard as a text shape, in the style new text is typed
@@ -7969,6 +8013,31 @@ export function Editor({ boardId, local = false }: EditorProps) {
     [actorRef, width],
   );
 
+  /** Say so when pasted cells ran past the most a table holds. */
+  const noteCellsLeftOut = useCallback((row: number, column: number, words: Cells) => {
+    const across = column + columnsIn(words);
+    if (row + words.length <= MAX_TABLE_ROWS && across <= MAX_TABLE_COLUMNS) return;
+    setNotice({
+      title: translate('tables.leftOut'),
+      body: translate('tables.leftOutBody', { rows: MAX_TABLE_ROWS, columns: MAX_TABLE_COLUMNS }),
+    });
+  }, []);
+
+  /** Write cells over the table from the one picked out; false when none is. */
+  const fillFromPickedCell = useCallback(
+    (words: Cells): boolean => {
+      if (pickedTableId === undefined || pickedRow === undefined || pickedColumn === undefined) {
+        return false;
+      }
+      changeTable(pickedTableId, (table) =>
+        withCellsFilled(table, pickedRow, pickedColumn, words, genId),
+      );
+      noteCellsLeftOut(pickedRow, pickedColumn, words);
+      return true;
+    },
+    [changeTable, noteCellsLeftOut, pickedTableId, pickedRow, pickedColumn],
+  );
+
   /**
    * Put the clipboard on the board: beside what it was copied from, or — given
    * a point — with the middle of what arrives on that point.
@@ -7978,19 +8047,23 @@ export function Editor({ boardId, local = false }: EditorProps) {
    */
   const pasteClipboard = useCallback(
     async (at?: Point, carried?: CarriedPaste): Promise<boolean> => {
-      // Images first: a screenshot on the clipboard carries no text for the shape
-      // reader to find, so checking text first would silently drop the paste.
-      if (!readOnly) {
-        const pastedImages = carried ? carried.images : await readImagesFromClipboard();
-        if (pastedImages.length > 0) {
-          handleInsertImages(pastedImages, at);
-          return true;
-        }
+      const paste = carried ?? (await readClipboard());
+      // A spreadsheet puts a picture of its cells beside them, and its cells
+      // are what was meant. Any other picture comes first: a screenshot carries
+      // no text to find, and looking for text first would drop the paste.
+      const carriedTable = carriedCells(paste);
+      if (!readOnly && !carriedTable && paste.images.length > 0) {
+        handleInsertImages(paste.images, at);
+        return true;
       }
 
-      const content = carried
-        ? clipboardContentFrom(carried.text, genId)
-        : await readClipboardContent(genId);
+      const content = clipboardContentFrom(paste, genId);
+
+      // Into the cell picked out, and on over the ones right of it and below.
+      if (!at && !readOnly) {
+        const words = carriedTable ?? (content?.kind === 'text' ? [[content.text]] : null);
+        if (words && fillFromPickedCell(words)) return true;
+      }
       if (!content) return false;
 
       // An SVG copied as text — from Copy as SVG or anywhere else — is the
@@ -8003,12 +8076,12 @@ export function Editor({ boardId, local = false }: EditorProps) {
 
       // Words pasted with one topic selected grow under it, an indented list
       // as branches of branches — however the list was copied, from wherever.
-      if (content.kind === 'text' && !readOnly && !at) {
+      if ((content.kind === 'text' || content.kind === 'cells') && !readOnly && !at) {
         const { selectedIds: picked } = actorRef.getSnapshot().context;
         const current = doc.getShapes();
         const parent =
           picked.length === 1 ? current.find((shape) => shape.id === picked[0]) : undefined;
-        const outline = parent && isTopic(parent) ? parseOutline(content.text) : null;
+        const outline = parent && isTopic(parent) ? parseOutline(pastedText(paste.text)) : null;
         if (parent && isTopic(parent) && outline && !lockedShapeIds(current).has(parent.id)) {
           const grown = topicsFromOutline(current, parent.id, outline, genId);
           doc.breakUndoGroup();
@@ -8023,6 +8096,18 @@ export function Editor({ boardId, local = false }: EditorProps) {
           });
           return true;
         }
+      }
+
+      if (content.kind === 'cells') {
+        if (readOnly) return false;
+        const { cells: words } = content;
+        const across = Math.min(MAX_TABLE_COLUMNS, columnsIn(words));
+        insertTable(
+          { columns: across, rows: Math.min(MAX_TABLE_ROWS, words.length) },
+          { cells: words, at },
+        );
+        noteCellsLeftOut(0, 0, words);
+        return true;
       }
 
       // A link to a page a site lets the board show is pasted as that page,
@@ -8086,6 +8171,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
       handleInsertImages,
       insertEmbed,
       insertLinkCard,
+      insertTable,
+      fillFromPickedCell,
+      noteCellsLeftOut,
       textShapeFromClipboard,
       viewportCentre,
     ],
@@ -8124,6 +8212,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       const carried: CarriedPaste = {
         images: imageFilesFromDataTransfer(pasted),
         text: pasted?.getData('text/plain') ?? '',
+        html: pasted?.getData('text/html') ?? '',
       };
       const target = pasteTargetRef.current;
       pasteTargetRef.current = null;
@@ -8852,6 +8941,18 @@ export function Editor({ boardId, local = false }: EditorProps) {
         changeTable(cells.table!.id, (table) => withTrackCount(table, 'column', count, genId)),
       onRows: (count: number) =>
         changeTable(cells.table!.id, (table) => withTrackCount(table, 'row', count, genId)),
+      cell: pickedCell && {
+        color: tableCellColor(cells.table, pickedCell.row, pickedCell.column),
+        onColor: (color: string | null, transient: boolean) => {
+          const rowId = cells.table!.rows[pickedCell.row]!.id;
+          const columnId = cells.table!.columns[pickedCell.column]!.id;
+          changeTable(
+            cells.table!.id,
+            (table) => withTableCellColor(table, rowId, columnId, color),
+            transient,
+          );
+        },
+      },
     },
   };
 

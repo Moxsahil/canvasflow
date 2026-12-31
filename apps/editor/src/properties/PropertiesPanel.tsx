@@ -14,6 +14,7 @@ import {
   InspectorPopover,
   InspectorRow,
   InspectorSection,
+  mutedText,
   PercentControl,
   SegmentedControl,
   StepperControl,
@@ -106,11 +107,16 @@ export interface TableChoices {
   onHeader: (header: TableHeader) => void;
   onColumns: (count: number) => void;
   onRows: (count: number) => void;
+  /** The cell picked out and its colour, or null with none picked. */
+  readonly cell: {
+    readonly color: string | null;
+    onColor: (color: string | null, transient: boolean) => void;
+  } | null;
 }
 
 /** Which popover is open, and where to anchor it. */
 interface OpenPopover {
-  target: 'stroke' | 'fill' | 'text' | 'startArrowhead' | 'endArrowhead' | 'outline';
+  target: 'stroke' | 'fill' | 'text' | 'cell' | 'startArrowhead' | 'endArrowhead' | 'outline';
   top: number;
   /** Kept so the outside-click handler can tell the trigger apart from a click-away. */
   trigger: HTMLElement;
@@ -288,6 +294,20 @@ export function PropertiesPanel({
           <InspectorSection title={t('shapes.table')}>
             {table && <TableRows table={table} />}
             {strokeColourRow}
+            {table && (
+              <InspectorRow label={t('tables.cellRow')}>
+                {table.cell ? (
+                  <ColorChip
+                    label={t('tables.cellColour')}
+                    value={table.cell.color}
+                    expanded={popover?.target === 'cell'}
+                    onOpen={openPopover('cell')}
+                  />
+                ) : (
+                  <span className={mutedText}>{t('tables.cellHint')}</span>
+                )}
+              </InspectorRow>
+            )}
           </InspectorSection>
         ),
       },
@@ -550,6 +570,21 @@ export function PropertiesPanel({
           </Fragment>
         ))}
       </aside>
+
+      {popover?.target === 'cell' && table?.cell && (
+        <ColorPickerPopover
+          key="cell"
+          title={t('tables.cellColour')}
+          value={table.cell.color}
+          swatches={BACKGROUND_SWATCHES}
+          getBoardColors={getBoardColors}
+          onPickFromBoard={onPickFromBoard}
+          position={popoverPosition}
+          trigger={popover.trigger}
+          onChange={table.cell.onColor}
+          onClose={closePopover}
+        />
+      )}
 
       {popover?.target === 'text' && (
         <ColorPickerPopover

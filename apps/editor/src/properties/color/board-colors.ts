@@ -1,4 +1,4 @@
-import { hiddenShapeIds, type Shape } from '@canvasflow/canvas-engine';
+import { hiddenShapeIds, isTable, type Shape } from '@canvasflow/canvas-engine';
 
 /** One row of the picker. */
 export const BOARD_COLOR_LIMIT = 8;
@@ -25,7 +25,8 @@ export function boardColors(shapes: readonly Shape[], limit = BOARD_COLOR_LIMIT)
     // A shape counts once for a colour, however many of its parts wear it.
     const worn = new Set<string>();
     const textColor = 'textColor' in shape ? shape.textColor : undefined;
-    for (const colour of [shape.strokeColor, shape.fillColor, textColor]) {
+    const cellColors = isTable(shape) ? Object.values(shape.colors ?? {}) : [];
+    for (const colour of [shape.strokeColor, shape.fillColor, textColor, ...cellColors]) {
       if (colour && /^#[0-9a-f]{6}$/i.test(colour)) worn.add(colour.toLowerCase());
     }
     for (const colour of worn) uses.set(colour, (uses.get(colour) ?? 0) + 1);

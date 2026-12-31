@@ -15,6 +15,9 @@ function counter() {
   return () => `new-${++n}`;
 }
 
+const contentOf = (text: string, genId: () => string) =>
+  clipboardContentFrom({ text, html: '', images: [] }, genId);
+
 describe('clipboardContentFrom', () => {
   it('reads a board’s own copy as shapes, under new ids', () => {
     const raw = JSON.stringify({
@@ -23,7 +26,7 @@ describe('clipboardContentFrom', () => {
       shapes: [createRectangle({ id: 'a', x: 0, y: 0, width: 20, height: 20 })],
     });
 
-    const content = clipboardContentFrom(raw, counter());
+    const content = contentOf(raw, counter());
 
     expect(content).toMatchObject({ kind: 'shapes', shapes: [{ id: 'new-1', kind: 'rectangle' }] });
   });
@@ -34,7 +37,7 @@ describe('clipboardContentFrom', () => {
       elements: [{ id: 'e', type: 'rectangle', x: 0, y: 0, width: 40, height: 30 }],
     });
 
-    expect(clipboardContentFrom(raw, counter())).toMatchObject({
+    expect(contentOf(raw, counter())).toMatchObject({
       kind: 'shapes',
       shapes: [{ kind: 'rectangle', width: 40 }],
     });
@@ -44,7 +47,7 @@ describe('clipboardContentFrom', () => {
     const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="10" height="10"><rect/></svg>';
 
     for (const raw of [svg, `<?xml version="1.0" encoding="UTF-8"?>\n${svg}\n`]) {
-      const content = clipboardContentFrom(raw, counter());
+      const content = contentOf(raw, counter());
       expect(content?.kind).toBe('svg');
       if (content?.kind !== 'svg') continue;
       expect(content.file.type).toBe('image/svg+xml');
@@ -55,11 +58,11 @@ describe('clipboardContentFrom', () => {
   it('leaves writing that only mentions an SVG as writing', () => {
     const raw = 'Paste this: <svg width="10"></svg> into the page';
 
-    expect(clipboardContentFrom(raw, counter())).toMatchObject({ kind: 'text' });
+    expect(contentOf(raw, counter())).toMatchObject({ kind: 'text' });
   });
 
   it('reads anything else as the writing it is', () => {
-    expect(clipboardContentFrom('Hello, board', counter())).toEqual({
+    expect(contentOf('Hello, board', counter())).toEqual({
       kind: 'text',
       text: 'Hello, board',
     });
@@ -67,7 +70,7 @@ describe('clipboardContentFrom', () => {
 
   it('pastes JSON that is not a copy of shapes as text, exactly as written', () => {
     for (const raw of ['{"name": "Ada"}', '42', '"quoted"', 'null', '[1, 2]']) {
-      expect(clipboardContentFrom(raw, counter())).toEqual({ kind: 'text', text: raw });
+      expect(contentOf(raw, counter())).toEqual({ kind: 'text', text: raw });
     }
   });
 
@@ -78,12 +81,12 @@ describe('clipboardContentFrom', () => {
       elements: [{ id: 'e', type: 'no-such-thing', x: 0, y: 0 }],
     });
 
-    expect(clipboardContentFrom(empty, counter())).toBeNull();
-    expect(clipboardContentFrom(unknown, counter())).toBeNull();
+    expect(contentOf(empty, counter())).toBeNull();
+    expect(contentOf(unknown, counter())).toBeNull();
   });
 
   it('finds nothing in space alone', () => {
-    expect(clipboardContentFrom('  \n\t \r\n', counter())).toBeNull();
+    expect(contentOf('  \n\t \r\n', counter())).toBeNull();
   });
 });
 
