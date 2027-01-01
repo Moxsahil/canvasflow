@@ -13,6 +13,9 @@ export interface FlowSelectOption<T extends string | number> {
   readonly icon?: ReactNode;
 }
 
+/** Keys typed closer together than this spell one word. */
+const TYPING_MS = 800;
+
 interface FlowSelectProps<T extends string | number> {
   /** What is being chosen, for the screen reader and the list's name. */
   label: string;
@@ -22,6 +25,8 @@ interface FlowSelectProps<T extends string | number> {
   disabled?: boolean;
   /** The chip's width, when not the style panel's value column's. */
   width?: string;
+  /** Off for a list that scrolls without showing a bar. */
+  scrollBar?: boolean;
   testId?: string;
 }
 
@@ -29,6 +34,8 @@ interface FlowSelectProps<T extends string | number> {
  * A choice from a short list, as the style panel's font control makes one:
  * the choice in effect on a chip, opening the editor's own menu of the rest,
  * the highlight gliding from row to row by pointer or by the arrow keys.
+ *
+ * Typing the start of a name goes to it.
  *
  * The list is portalled to the editor root, so the bar or panel it opens from
  * never clips it, and it still wears the editor's theme. Keys pressed in it
@@ -41,12 +48,14 @@ export function FlowSelect<T extends string | number>({
   onChange,
   disabled = false,
   width,
+  scrollBar = true,
   testId,
 }: FlowSelectProps<T>) {
   const [open, setOpen] = useState(false);
   const [active, setActive] = useState(0);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const typed = useRef({ text: '', at: 0 });
   const current = options.find((option) => option.value === value);
 
   /** Move the highlight by key, bringing its row into view. */
@@ -76,6 +85,14 @@ export function FlowSelect<T extends string | number>({
       event.preventDefault();
       const chosen = options[active];
       if (chosen) pick(chosen);
+    } else if (event.key.length === 1 && !event.ctrlKey && !event.metaKey && !event.altKey) {
+      const last = typed.current;
+      const text = event.timeStamp - last.at < TYPING_MS ? last.text + event.key : event.key;
+      typed.current = { text, at: event.timeStamp };
+      const found = options.findIndex((option) =>
+        option.label.toLocaleLowerCase().startsWith(text.toLocaleLowerCase()),
+      );
+      if (found >= 0) moveTo(found);
     }
   };
 
@@ -141,7 +158,7 @@ export function FlowSelect<T extends string | number>({
           list?.focus({ preventScroll: true });
           list
             ?.querySelector<HTMLElement>('[aria-selected="true"]')
-            ?.scrollIntoView({ block: 'nearest' });
+            ?.scrollIntoView({ block: 'center' });
         }}
         onCloseAutoFocus={(event) => {
           event.preventDefault();
@@ -184,7 +201,7 @@ export function FlowSelect<T extends string | number>({
               );
             })}
           </div>
-          <ScrollThumb target={listRef} />
+          {scrollBar && <ScrollThumb target={listRef} />}
         </div>
       </PopoverContent>
     </Popover>

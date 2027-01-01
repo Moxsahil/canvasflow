@@ -2,7 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { shapeBounds } from '@canvasflow/canvas-engine';
 import { DEFAULT_ITEM_STYLE } from '../machine/tool-machine.types';
 import {
+  calendarYears,
   dayAlong,
+  dayIn,
   dayOf,
   firstWeekday,
   monthWeeks,
@@ -10,6 +12,7 @@ import {
   newLineIn,
   shiftedLines,
   writtenDay,
+  yearFirst,
 } from './block-ops';
 
 const OPTIONS = {
@@ -69,6 +72,25 @@ describe('the calendar', () => {
     expect(dayAlong('2027-01-31', 0, 1)).toBe('2027-02-28');
     expect(dayAlong('2027-01-15', 0, -1)).toBe('2026-12-15');
     expect(dayOf(new Date(2027, 8, 9))).toBe('2027-09-09');
+  });
+
+  it('goes straight to a month and year', () => {
+    expect(dayIn('2027-01-20', 2001, 3)).toBe('2001-04-20');
+    expect(dayIn('2027-01-31', 2027, 1)).toBe('2027-02-28');
+    expect(dayIn('2024-02-29', 2001, 1)).toBe('2001-02-28');
+    expect(dayIn('2001-04-20', 2027, 11)).toBe('2027-12-20');
+  });
+
+  it('offers a lifetime of years, and always the one it is on', () => {
+    const years = calendarYears(2027);
+    expect([years[0], years.at(-1)]).toEqual([1900, 2100]);
+    expect(calendarYears(1850)[0]).toBe(1850);
+    expect(calendarYears(2200).at(-1)).toBe(2200);
+  });
+
+  it('puts the year where the language does', () => {
+    expect(yearFirst('en')).toBe(false);
+    expect(yearFirst('ja')).toBe(true);
   });
 });
 

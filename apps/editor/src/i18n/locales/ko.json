@@ -289,6 +289,8 @@
   "blocks.pickDay": "날짜 선택",
   "blocks.previousMonth": "이전 달",
   "blocks.nextMonth": "다음 달",
+  "blocks.month": "월",
+  "blocks.year": "연도",
   "blocks.day": "날짜",
   "blocks.shownAs": "표시 형식",
   "blocks.language": "언어",

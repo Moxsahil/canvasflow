@@ -291,6 +291,8 @@
   "blocks.pickDay": "Scegli un giorno",
   "blocks.previousMonth": "Mese precedente",
   "blocks.nextMonth": "Mese successivo",
+  "blocks.month": "Mese",
+  "blocks.year": "Anno",
   "blocks.day": "Giorno",
   "blocks.shownAs": "Formato",
   "blocks.language": "Linguaggio",

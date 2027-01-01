@@ -291,6 +291,8 @@
   "blocks.pickDay": "दिन चुनें",
   "blocks.previousMonth": "पिछला महीना",
   "blocks.nextMonth": "अगला महीना",
+  "blocks.month": "महीना",
+  "blocks.year": "वर्ष",
   "blocks.day": "दिन",
   "blocks.shownAs": "प्रारूप",
   "blocks.language": "भाषा",
