@@ -41,6 +41,29 @@ const COLORS = {
 /** Brackets take turns by how deep they are. */
 const BRACKETS = ['#ffd700', '#da70d6', '#179fff'];
 
+/** What each of those is on a light page, where the pale ones could not be read. */
+const ON_LIGHT: Readonly<Record<string, string>> = {
+  [COLORS.plain]: '#3b3b3b',
+  [COLORS.comment]: '#008000',
+  [COLORS.string]: '#a31515',
+  [COLORS.number]: '#098658',
+  [COLORS.control]: '#af00db',
+  [COLORS.word]: '#0000ff',
+  [COLORS.call]: '#795e26',
+  [COLORS.type]: '#267f99',
+  [COLORS.name]: '#001080',
+  [COLORS.selector]: '#800000',
+  [COLORS.tag]: '#6b6b6b',
+  '#ffd700': '#0431fa',
+  '#da70d6': '#267a26',
+  '#179fff': '#7b3814',
+};
+
+/** A token's colour for the board it is drawn on; tokens carry the dark page's. */
+export function codeInk(color: string, darkMode: boolean): string {
+  return darkMode ? color : (ON_LIGHT[color] ?? color);
+}
+
 /** A run of one line in one colour. */
 export interface CodeToken {
   readonly text: string;

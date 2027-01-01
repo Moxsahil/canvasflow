@@ -1,7 +1,7 @@
 import { useRef, type ComponentProps, type KeyboardEvent } from 'react';
 import { Calendar, CodeXml, Minus, TextQuote, type LucideIcon } from 'lucide-react';
 import { Popover, PopoverAnchor, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { menuButtonRowClasses } from '@/components/ui/menu-look';
+import { menuButtonRowClasses, MenuGlide } from '@/components/ui/menu-look';
 import { cn } from '@/lib/utils';
 import { InsertIcon } from '../assets/icons';
 import { useT } from '../i18n';
@@ -102,9 +102,10 @@ function InsertMenu({
       sideOffset={10}
       collisionPadding={8}
       // The dock's own surface, as the shapes grid has.
-      className="flex w-44 flex-col gap-0.5 rounded-2xl border-(--dock-border-color) bg-(--dock-bg-color) p-1.5 text-(--text-primary-color) shadow-none backdrop-blur-xl backdrop-saturate-150"
+      className="relative flex w-44 flex-col gap-0.5 rounded-2xl border-(--dock-border-color) bg-(--dock-bg-color) p-1.5 text-(--text-primary-color) shadow-none backdrop-blur-xl backdrop-saturate-150"
       data-testid="insert-menu"
     >
+      <MenuGlide follow="pointer" />
       {INSERTS.map((kind, i) => {
         const Icon = INSERT_ICONS[kind];
         return (
@@ -115,7 +116,11 @@ function InsertMenu({
             }}
             type="button"
             role="menuitem"
-            className={cn(menuButtonRowClasses, 'justify-start gap-2.5 pointer-coarse:min-h-10')}
+            className={cn(
+              menuButtonRowClasses,
+              // Lit by the gliding highlight instead of each row lighting itself.
+              'justify-start gap-2.5 hover:bg-transparent focus-visible:bg-transparent dark:hover:bg-transparent dark:focus-visible:bg-transparent pointer-coarse:min-h-10',
+            )}
             onClick={() => onPick(kind)}
             data-testid={`insert-${kind}`}
           >

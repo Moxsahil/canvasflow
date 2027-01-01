@@ -272,7 +272,7 @@ export function drawSceneShape(
       break;
     }
     case 'text':
-      if (painted.block) drawTextBlock(ctx, painted as BlockShape);
+      if (painted.block) drawTextBlock(ctx, painted as BlockShape, context.darkMode ?? false);
       else drawTextShape(ctx, painted);
       break;
     case 'image':
