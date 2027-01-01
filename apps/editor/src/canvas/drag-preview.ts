@@ -32,13 +32,13 @@ export function createDragPreview(): DragPreview {
 }
 
 /** The board as drawn: each shape a drag has ahead of the document moved there. */
-export function withDragPreview(
-  shapes: readonly Shape[],
+export function withDragPreview<T extends Shape>(
+  shapes: readonly T[],
   preview: ReadonlyMap<string, Partial<Shape>> | null,
-): readonly Shape[] {
+): readonly T[] {
   if (!preview || preview.size === 0) return shapes;
   return shapes.map((shape) => {
     const moved = preview.get(shape.id);
-    return moved ? ({ ...shape, ...moved } as Shape) : shape;
+    return moved ? ({ ...shape, ...moved } as T) : shape;
   });
 }

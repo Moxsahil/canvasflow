@@ -9603,6 +9603,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 content, so still up with the chrome away. */}
             <NoteLikeHearts
               notes={likeableNotes}
+              dragPreview={dragPreview}
               camera={camera}
               board={screen}
               likes={likes}
