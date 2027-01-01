@@ -42,6 +42,10 @@ import {
   createBookmark,
   createEmbed,
   createText,
+  isBlock,
+  textBlockLayout,
+  type BlockShape,
+  type TextBlock,
   isArrow,
   isJunction,
   arrowLabelAnchor,
@@ -279,6 +283,12 @@ import { CellEditor } from './tables/CellEditor';
 import { PeerCells } from './tables/PeerCells';
 import { TABLE_HANDLES_REACH, TableHandles } from './tables/TableHandles';
 import type { TableSize } from './tables/TablePicker';
+import { forBlock, newInsert, writtenDay, type InsertKind } from './blocks/block-ops';
+import type { BlockChoices } from './blocks/BlockRows';
+import { CodeCopyButtons } from './blocks/CodeCopyButtons';
+import { CodeEditor } from './blocks/CodeEditor';
+import { DayPicker } from './blocks/DayPicker';
+import type { InsertToolProps } from './blocks/InsertToolButton';
 import type { TableToolProps } from './tables/TableToolButton';
 import {
   clearOf,
@@ -2561,7 +2571,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
         ...(cellTyping ? [cellTyping.tableId] : []),
       ].filter((id) =>
         boardShapes.some(
-          (shape) => shape.id === id && (isNote(shape) || isTable(shape) || isTextContainer(shape)),
+          (shape) =>
+            shape.id === id &&
+            (isNote(shape) || isTable(shape) || isTextContainer(shape) || isBlock(shape, 'code')),
         ),
       ),
     );
@@ -2577,6 +2589,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
       // fitted and its paper grows as they go in.
       if (isNote(shape)) return [{ ...shape, text: liveText }];
       if (isArrow(shape)) return [{ ...shape, label: liveText }];
+      // Code goes on being drawn as it is typed. A quote keeps its bar, as
+      // tall as the words, which are the overlay's until they are done.
+      if (isBlock(shape, 'code')) return [{ ...shape, text: liveText }];
+      if (isBlock(shape, 'quote')) return [{ ...shape, text: liveText.replace(/[^\n]/g, '') }];
       if (isTextContainer(shape)) return [fitShapeToText(withTypedWords(shape, liveText))];
       return [];
     });
@@ -2595,10 +2611,14 @@ export function Editor({ boardId, local = false }: EditorProps) {
   // the line, so it would run straight through the gap the caret is standing
   // in and put the whole of it back. Only what the layer paints: the selection
   // itself is untouched, so the panel still answers for the arrow and it is
-  // still what a delete would take.
+  // still what a delete would take. Nor does a quote, which is only its bar
+  // on the board while its words are being typed over it.
+  const typedOverId =
+    editingArrow?.id ??
+    (editingTextShape && isBlock(editingTextShape, 'quote') ? editingTextShape.id : undefined);
   const selectedIdsForRender = useMemo(
-    () => (editingArrow ? selectedIds.filter((id) => id !== editingArrow.id) : selectedIds),
-    [selectedIds, editingArrow],
+    () => (typedOverId ? selectedIds.filter((id) => id !== typedOverId) : selectedIds),
+    [selectedIds, typedOverId],
   );
 
   /**
@@ -2880,6 +2900,54 @@ export function Editor({ boardId, local = false }: EditorProps) {
 
   // The size grid the table tool opens, from its slot or its key.
   const [tableGridOpen, setTableGridOpen] = useState(false);
+  const [insertOpen, setInsertOpen] = useState(false);
+  /** The date whose calendar is open. */
+  const [dayPickerId, setDayPickerId] = useState<string | null>(null);
+
+  /**
+   * Put something new on the board at `at`, or else in the middle of the view
+   * and clear of what is there, with it selected and all of it in sight.
+   */
+  const placeInView = useCallback(
+    <T extends Shape>(shape: T, scale: number, reach: number, at?: Point): T | null => {
+      const { width: across, height: down } = shapeBounds(shape);
+      const centre = at ?? viewportCentre();
+      const board = doc.getShapes();
+      // Lines and strokes reach across the board without filling it, and a
+      // frame is there to be put in.
+      const inTheWay = visibleShapes(board)
+        .filter((other) => !isFrame(other) && !hasPointHandles(other) && other.kind !== 'freehand')
+        .map(shapeBounds);
+      const middle = {
+        x: centre.x - across / 2,
+        y: centre.y - down / 2,
+        width: across,
+        height: down,
+      };
+      // Pointed at, it goes there whatever it lands on.
+      const free = at ? middle : clearOf(middle, inTheWay, scale);
+      const [placed] = shapesCentredOn([shape], rectCentre(free), board);
+      if (!placed) return null;
+      doc.breakUndoGroup();
+      doc.addShape(placed);
+      doc.breakUndoGroup();
+      // Whatever tool was in hand when it was picked, this is the select
+      // tool's work from here.
+      actorRef.send({ type: 'SELECT_TOOL', tool: 'select' });
+      actorRef.send({ type: 'SELECT_ALL', shapeIds: [placed.id] });
+      const next = cameraKeepingInView(free, camera, {
+        left: reach + 8,
+        top: 64 + reach,
+        right: width - reach - 8,
+        // Clear of the toolbar along the board's foot.
+        bottom: height - 72 - reach,
+      });
+      if (next) actorRef.send({ type: 'SET_CAMERA', camera: next });
+      return placed as T;
+    },
+    [doc, actorRef, viewportCentre, camera, width, height],
+  );
+
   /**
    * Put a table on the board, in the middle of the view or below what is
    * already there: an empty one with its first cell open for typing, or one
@@ -2891,54 +2959,36 @@ export function Editor({ boardId, local = false }: EditorProps) {
       const scale = newShapeScale(camera, preferences.values.dynamicSize);
       const empty = newTable(size, itemStyle, { scale, screenWidth: width, genId });
       const table = pasted ? withCellsFilled(empty, 0, 0, pasted.cells, genId) : empty;
-      const { width: across, height: down } = shapeBounds(table);
-      const centre = pasted?.at ?? viewportCentre();
-      const board = doc.getShapes();
-      // Lines and strokes reach across the board without filling it, and a
-      // frame is there to be put in.
-      const inTheWay = visibleShapes(board)
-        .filter((shape) => !isFrame(shape) && !hasPointHandles(shape) && shape.kind !== 'freehand')
-        .map(shapeBounds);
-      const middle = {
-        x: centre.x - across / 2,
-        y: centre.y - down / 2,
-        width: across,
-        height: down,
-      };
-      // Pointed at, it goes there whatever it lands on.
-      const free = pasted?.at ? middle : clearOf(middle, inTheWay, scale);
-      const [placed] = shapesCentredOn([table], rectCentre(free), board);
-      if (!placed) return;
-      doc.breakUndoGroup();
-      doc.addShape(placed);
-      doc.breakUndoGroup();
-      // Whatever tool was in hand when the grid was opened, this is the select
-      // tool's work from here.
-      actorRef.send({ type: 'SELECT_TOOL', tool: 'select' });
-      actorRef.send({ type: 'SELECT_ALL', shapeIds: [placed.id] });
-      if (!pasted) editCell(placed.id, 0, 0);
-      const next = cameraKeepingInView(free, camera, {
-        left: TABLE_HANDLES_REACH + 8,
-        top: 64 + TABLE_HANDLES_REACH,
-        right: width - TABLE_HANDLES_REACH - 8,
-        // Clear of the toolbar along the board's foot.
-        bottom: height - 72 - TABLE_HANDLES_REACH,
-      });
-      if (next) actorRef.send({ type: 'SET_CAMERA', camera: next });
+      const placed = placeInView(table, scale, TABLE_HANDLES_REACH, pasted?.at);
+      if (placed && !pasted) editCell(placed.id, 0, 0);
     },
-    [
-      doc,
-      actorRef,
-      readOnly,
-      viewportCentre,
-      camera,
-      width,
-      height,
-      itemStyle,
-      preferences.values.dynamicSize,
-      editCell,
-    ],
+    [readOnly, camera, width, itemStyle, preferences.values.dynamicSize, placeInView, editCell],
   );
+  const insertBlock = (kind: InsertKind) => {
+    if (readOnly) return;
+    const scale = newShapeScale(camera, preferences.values.dynamicSize);
+    const placed = placeInView(
+      newInsert(kind, itemStyle, {
+        id: genId(),
+        scale,
+        zoom: camera.zoom,
+        screenWidth: width,
+        locale,
+      }),
+      scale,
+      8,
+    );
+    // Ready to be filled in: words to type, or a day to pick.
+    if (placed && isText(placed)) startEditingWords(placed);
+  };
+  const insertTool: InsertToolProps = {
+    open: insertOpen,
+    onOpenChange: (open) => (open ? handleToolChange('insert') : setInsertOpen(false)),
+    onPick: (kind) => {
+      setInsertOpen(false);
+      insertBlock(kind);
+    },
+  };
   const tableTool: TableToolProps = {
     open: tableGridOpen,
     onOpenChange: (open) => (open ? handleToolChange('table') : setTableGridOpen(false)),
@@ -3340,6 +3390,24 @@ export function Editor({ boardId, local = false }: EditorProps) {
           };
         })()
       : undefined;
+  const editingCode = editingText && isBlock(editingText, 'code') ? editingText : null;
+  const codeEditorBox = (() => {
+    const drawn = editingCode && shapesForRender.find((shape) => shape.id === editingCode.id);
+    if (!drawn || !isBlock(drawn, 'code')) return null;
+    const { box, textX, textY, lines, lineHeight, fontSize, fontFamily } = textBlockLayout(drawn);
+    return {
+      box: {
+        left: (textX - camera.x) * camera.zoom,
+        top: (textY - camera.y) * camera.zoom,
+        width: box.x + box.width - textX,
+        height: lines.length * lineHeight,
+      },
+      fontSize,
+      lineHeight,
+      fontFamily,
+      zoom: camera.zoom,
+    };
+  })();
   const textEditorWrap = typedLayout
     ? {
         x: (typedLayout.area.x - camera.x) * camera.zoom,
@@ -3666,7 +3734,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
       const current = doc.getShapes();
       doc.batch(() => {
         for (const id of selectedIds) {
-          doc.updateShape(id, rest);
+          const shape = current.find((candidate) => candidate.id === id);
+          doc.updateShape(
+            id,
+            shape && isText(shape) && shape.block ? forBlock(shape.block, rest) : rest,
+          );
         }
         if (rest.arrowType !== undefined) rerouteRetypedArrows(doc, current, selectedIds);
         const topics = selectedIds.filter((id) =>
@@ -3701,7 +3773,11 @@ export function Editor({ boardId, local = false }: EditorProps) {
           const grown = selectedIds.filter((id) =>
             current.some(
               (shape) =>
-                shape.id === id && (isNote(shape) || isTable(shape) || isTextContainer(shape)),
+                shape.id === id &&
+                (isNote(shape) ||
+                  isTable(shape) ||
+                  isTextContainer(shape) ||
+                  (isText(shape) && shape.block !== undefined)),
             ),
           );
           if (grown.length > 0) settleBoundArrowsInDocument(doc, new Set(grown));
@@ -5787,11 +5863,16 @@ export function Editor({ boardId, local = false }: EditorProps) {
    */
   const startEditingWords = useCallback(
     (shape: Shape) => {
-      if (isText(shape)) {
+      if (isBlock(shape, 'date')) {
+        // A date's words are written for it: what there is to change is the day.
+        actorRef.send({ type: 'SELECT_ALL', shapeIds: [shape.id] });
+        setDayPickerId(shape.id);
+      } else if (isText(shape)) {
+        const layout = shape.block ? textBlockLayout(shape as BlockShape) : null;
         actorRef.send({
           type: 'EDIT_TEXT_SHAPE',
           shapeId: shape.id,
-          position: { x: shape.x, y: shape.y },
+          position: layout ? { x: layout.textX, y: layout.textY } : { x: shape.x, y: shape.y },
           existingText: shape.text,
         });
       } else if (isArrow(shape)) {
@@ -6001,7 +6082,8 @@ export function Editor({ boardId, local = false }: EditorProps) {
       if (isPickerTool(tool)) {
         if (letGo) actorRef.send({ type: 'DESELECT' });
         if (tool === 'image') handlePickImage();
-        // With the toolbar away there is nothing to open the grid from.
+        // With the toolbar away there is nothing to open the menu or grid from.
+        else if (tool === 'insert') setInsertOpen(!chromeHidden);
         else if (chromeHidden) insertTable({ columns: 3, rows: 3 });
         else setTableGridOpen(true);
         return;
@@ -8901,6 +8983,10 @@ export function Editor({ boardId, local = false }: EditorProps) {
           settleBoundArrowsInDocument(doc, new Set([editingId]));
         } else if (trimmed) {
           doc.updateShape(editingId, { text });
+          // A quote or code grown by its words moves the arrows attached to it.
+          if (editing && isText(editing) && editing.block) {
+            settleBoundArrowsInDocument(doc, new Set([editingId]));
+          }
         } else {
           // Editing an existing text shape down to empty deletes it.
           doc.deleteShapes([editingId]);
@@ -8973,7 +9059,53 @@ export function Editor({ boardId, local = false }: EditorProps) {
   }, [phoneStyleOpen, keepSelectionBesideStylePanel]);
 
   const tableColor = accent === 'blue' ? SELECTION_COLOR : selectionColorFor(accent);
+  /** Give quotes, dates or code of one kind these settings, as one step to undo. */
+  const changeBlocks = (ids: readonly string[], block: TextBlock) => {
+    const changed = new Set<string>();
+    doc.batch(() => {
+      for (const shape of doc.getShapes()) {
+        if (!ids.includes(shape.id) || !isBlock(shape, block.type)) continue;
+        doc.updateShape(shape.id, {
+          block,
+          // A date's words are how its day is written.
+          ...(block.type === 'date' && { text: writtenDay(block.day, block.format, locale) }),
+        });
+        changed.add(shape.id);
+      }
+      settleBoundArrowsInDocument(doc, changed);
+    });
+    doc.breakUndoGroup();
+  };
+  const pickedDateShape =
+    dayPickerId && !readOnly ? shapes.find((s) => s.id === dayPickerId) : null;
+  const pickedDate =
+    pickedDateShape && isBlock(pickedDateShape, 'date') && !lockedIds.has(pickedDateShape.id)
+      ? pickedDateShape
+      : null;
+  const pickedDateBox = (() => {
+    if (!pickedDate) return null;
+    const bounds = shapeBounds(pickedDate);
+    return {
+      left: (bounds.x - camera.x) * camera.zoom,
+      top: (bounds.y - camera.y) * camera.zoom,
+      width: bounds.width * camera.zoom,
+      height: bounds.height * camera.zoom,
+    };
+  })();
+  /** The selected quotes, dates or code, when that is all that is selected. */
+  const blockChoices: BlockChoices | null = (() => {
+    const first = selectedShapes[0];
+    if (readOnly || !first || !isText(first) || !first.block) return null;
+    const { type } = first.block;
+    if (!selectedShapes.every((shape) => isBlock(shape, type))) return null;
+    return {
+      value: first.block,
+      onChange: (block) => changeBlocks(editableIds, block),
+      onPickDay: selectedShapes.length === 1 ? () => setDayPickerId(first.id) : undefined,
+    };
+  })();
   const styleSurfaceProps = {
+    block: blockChoices,
     style: propertyStyle,
     shapeKinds: propertyShapeKinds,
     hasText: propertyHasText,
@@ -9488,6 +9620,31 @@ export function Editor({ boardId, local = false }: EditorProps) {
                 camera={camera}
                 board={screen}
                 onToggle={handleTick}
+              />
+            )}
+
+            {/* Copy, in the corner of every code block. Not while a flow plays
+                or slides are shown, when a press is for those. */}
+            {!flowOn && !presenting && (
+              <CodeCopyButtons
+                shapes={shownShapes}
+                index={spatialIndex}
+                camera={camera}
+                board={screen}
+              />
+            )}
+
+            {pickedDate && pickedDateBox && (
+              <DayPicker
+                key={pickedDate.id}
+                day={pickedDate.block.day}
+                anchor={pickedDateBox}
+                container={editorRoot}
+                onPick={(day) => {
+                  changeBlocks([pickedDate.id], { ...pickedDate.block, day });
+                  setDayPickerId(null);
+                }}
+                onClose={() => setDayPickerId(null)}
               />
             )}
 
@@ -10099,6 +10256,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                     geo={itemStyle.geo}
                     onPickGeo={handlePickGeo}
                     tableTool={tableTool}
+                    insertTool={insertTool}
                     readOnly={readOnly}
                     portalContainer={editorRoot}
                   />
@@ -10172,6 +10330,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
                       geo={itemStyle.geo}
                       onPickGeo={handlePickGeo}
                       tableTool={tableTool}
+                      insertTool={insertTool}
                       readOnly={readOnly}
                       portalContainer={editorRoot}
                       phoneFitWidth={width - 16}
@@ -10282,19 +10441,32 @@ export function Editor({ boardId, local = false }: EditorProps) {
               />
             )}
 
+            {editingCode && codeEditorBox && (
+              <CodeEditor
+                key={textEditingKeyRef.current}
+                {...codeEditorBox}
+                turn={textEditorTurn}
+                initialText={editingCode.text}
+                onChange={setLiveText}
+                onCommit={handleCommitText}
+              />
+            )}
+
             {/* Not for a shape that has not reached the board yet: a note
                 just put down is opened in the same breath it is added. */}
             {textEditorScreenPosition &&
               !editingNote &&
+              !editingCode &&
               (!editingTextShapeId || editingTextShape) && (
                 <TextEditor
                   key={textEditingKeyRef.current}
                   position={textEditorScreenPosition}
                   align={editingArrow || editingTopic ? 'center' : 'left'}
                   wrap={textEditorWrap}
-                  // A caption and a topic are a few words, never a list.
+                  // A caption and a topic are a few words, never a list, and a
+                  // dash in a quote is only a dash.
                   lists={
-                    editingArrow || editingTopic
+                    editingArrow || editingTopic || editingText?.block
                       ? undefined
                       : { textAlign: editingText?.textAlign ?? itemStyle.textAlign }
                   }
@@ -10310,7 +10482,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
                   onTab={editingTopic ? handleTopicTab : undefined}
                   // A map is named as it is grown, and Escape is how the
                   // growing stops: it keeps the last name typed.
-                  commitOnEscape={Boolean(editingTopic)}
+                  // So does a quote, which was put down before it was written.
+                  commitOnEscape={Boolean(editingTopic || editingText?.block)}
+                  italic={editingText?.block?.type === 'quote'}
                 />
               )}
 

@@ -26,6 +26,7 @@ import { createNote } from '../shapes/note.js';
 import { createTable, readTableAlign, readTableContent, readTableHeader } from '../shapes/table.js';
 import { createTopic, readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
 import { readLink } from '../shapes/link.js';
+import { readTextBlock } from '../shapes/text-block.js';
 import { readSlideIndex, readSlideNotes } from '../frames/slides.js';
 import { appearOf } from '../frames/appear.js';
 import { currentFontFamily } from '../shapes/text.js';
@@ -283,6 +284,7 @@ function rebuildShape(
         fontSize: finite(candidate.fontSize),
         fontFamily: fontStack(candidate.fontFamily),
         textAlign: oneOf(candidate.textAlign, TEXT_ALIGNS),
+        block: readTextBlock(candidate.block) ?? undefined,
       });
     }
 

@@ -1,3 +1,5 @@
+import { drawTextBlock } from './draw-text-block.js';
+import type { BlockShape } from '../shapes/text-block.js';
 import type { RoughCanvas } from 'roughjs/bin/canvas';
 import type { ArrowShape, Shape, TextContainerShape, TextShape } from '../shapes/shape.js';
 import { assertNever, fontSizeOf } from '../shapes/shape.js';
@@ -270,7 +272,8 @@ export function drawSceneShape(
       break;
     }
     case 'text':
-      drawTextShape(ctx, painted);
+      if (painted.block) drawTextBlock(ctx, painted as BlockShape);
+      else drawTextShape(ctx, painted);
       break;
     case 'image':
       drawImageShape(ctx, painted, context.images);

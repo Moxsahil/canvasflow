@@ -56,6 +56,8 @@ interface TextEditorProps {
    */
   onEnter?: (text: string) => void;
   onTab?: (text: string) => void;
+  /** Set in italics, as a quote is. */
+  italic?: boolean;
   /** Escape keeps what was typed rather than throwing it away. */
   commitOnEscape?: boolean;
   /**
@@ -81,6 +83,7 @@ export function TextEditor({
   onTab,
   commitOnEscape = false,
   lists,
+  italic = false,
 }: TextEditorProps) {
   const [value, setValue] = useState(initialText ?? '');
   const list = useListDraft(initialText ?? '', lists !== undefined);
@@ -130,7 +133,7 @@ export function TextEditor({
     if (!list.handedOver.current) settle(() => onCommit(value));
   };
 
-  const font = `${fontSize}px ${fontFamily}`;
+  const font = `${italic ? 'italic ' : ''}${fontSize}px ${fontFamily}`;
   const lineCount = value.split('\n').length;
   const centred = align === 'center';
   // Wrapping as the canvas wraps: between words, and inside a word only when

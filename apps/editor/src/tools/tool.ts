@@ -2,6 +2,7 @@ import type { FC, SVGProps } from 'react';
 import type { TranslationKey } from '../i18n';
 import {
   HandIcon,
+  InsertIcon,
   SelectIcon,
   RectangleIcon,
   EllipseIcon,
@@ -39,6 +40,7 @@ export type Tool =
   | 'text'
   | 'image'
   | 'table'
+  | 'insert'
   | 'embed'
   | 'frame'
   | 'mindmap'
@@ -80,7 +82,10 @@ export const TOOL_TO_SHAPE_KIND = {
   // makes a shape, but the panel offers it only a fill, so it is asked for by
   // name rather than through a kind.
 } as const satisfies Record<
-  Exclude<Tool, 'hand' | 'select' | 'eraser' | 'laser' | 'comment' | 'embed' | 'bucket' | 'table'>,
+  Exclude<
+    Tool,
+    'hand' | 'select' | 'eraser' | 'laser' | 'comment' | 'embed' | 'bucket' | 'table' | 'insert'
+  >,
   string
 >;
 
@@ -210,15 +215,18 @@ export const TOOLS: readonly ToolMeta[] = [
     overflow: true,
   },
   { id: 'eraser', labelKey: 'tools.eraser', icon: EraserIcon, shortcut: 'E', numericKey: '0' },
+  // A menu of things to put down rather than a tool of its own, so it ends the
+  // row. Its key is the one that opens such a menu wherever words are written.
+  { id: 'insert', labelKey: 'tools.insert', icon: InsertIcon, shortcut: '/', numericKey: null },
 ];
 
 /**
- * Tools that open a picker — of files, or of a table's size — the moment they
+ * Tools that open a picker — of files, a table's size or what to insert — the moment they
  * are chosen, rather than waiting for a drag on the canvas. Selecting one is
  * already the whole gesture, so the toolbar never makes it the tool in hand.
  */
 export function isPickerTool(tool: Tool): boolean {
-  return tool === 'image' || tool === 'table';
+  return tool === 'image' || tool === 'table' || tool === 'insert';
 }
 
 /**
@@ -247,6 +255,7 @@ const NON_LOCKABLE_TOOLS: ReadonlySet<Tool> = new Set<Tool>([
   'comment',
   'image',
   'table',
+  'insert',
   'embed',
   'freehand',
   'sketch',

@@ -61,6 +61,8 @@ import {
 } from './style-options';
 import { ListRow } from './ListRow';
 import { TableRows } from './TableRows';
+import { BLOCK_NAMES, BlockRows } from '../blocks/BlockRows';
+import { INSERT_ICONS } from '../blocks/InsertToolButton';
 import { styleSections } from './style-sections';
 import { boxOutlineIcon, boxOutlineNameKey } from '../tools/geo-shapes';
 import { useT } from '../i18n';
@@ -141,6 +143,7 @@ export function StyleHalo({
   onReshape,
   table = null,
   list = null,
+  block = null,
   anchor,
   board,
   hidden,
@@ -203,6 +206,10 @@ export function StyleHalo({
       : t('style.strokeColour');
   // A note's ink is drawn as stored on either board, so it is shown that way.
   const paintStroke = (colour: string) => (show.note ? colour : strokeColorFor(colour, darkMode));
+
+  const isCode = block?.value.type === 'code';
+  const textMenuTitle = t(block ? BLOCK_NAMES[block.value.type] : 'style.text');
+  const BlockIcon = block && block.value.type !== 'quote' ? INSERT_ICONS[block.value.type] : null;
 
   const toggle = (menu: HaloMenu) => (event: MouseEvent<HTMLButtonElement>) => {
     const trigger = event.currentTarget;
@@ -309,7 +316,7 @@ export function StyleHalo({
             <GripVertical aria-hidden="true" className="size-3.5" />
           </button>
         )}
-        {show.strokeColour && (
+        {show.strokeColour && !isCode && (
           <button
             type="button"
             title={strokeName}
@@ -387,12 +394,16 @@ export function StyleHalo({
         {(inkIsText || show.shapeText || show.table) && (
           <button
             type="button"
-            title={t('style.text')}
-            aria-label={t('style.textStyle')}
+            title={textMenuTitle}
+            aria-label={block ? textMenuTitle : t('style.textStyle')}
             className={menuChipClasses}
             {...chipState('text')}
           >
-            <span style={{ fontFamily: style.fontFamily, fontSize: 13 }}>Aa</span>
+            {BlockIcon ? (
+              <BlockIcon aria-hidden="true" />
+            ) : (
+              <span style={{ fontFamily: style.fontFamily, fontSize: 13 }}>Aa</span>
+            )}
             <Chevron />
           </button>
         )}
@@ -712,15 +723,33 @@ export function StyleHalo({
 
       {open?.menu === 'text' &&
         menu(
-          t('style.text'),
+          textMenuTitle,
           <>
-            <InspectorRow label={t('style.font')}>
-              <FontPicker
-                label={t('style.font')}
-                value={style.fontFamily}
-                onChange={(fontFamily) => onStyleChange({ fontFamily })}
+            {block && (
+              <BlockRows
+                block={
+                  block.onPickDay
+                    ? {
+                        ...block,
+                        // The calendar takes this menu's place.
+                        onPickDay: () => {
+                          close();
+                          block.onPickDay?.();
+                        },
+                      }
+                    : block
+                }
               />
-            </InspectorRow>
+            )}
+            {!isCode && (
+              <InspectorRow label={t('style.font')}>
+                <FontPicker
+                  label={t('style.font')}
+                  value={style.fontFamily}
+                  onChange={(fontFamily) => onStyleChange({ fontFamily })}
+                />
+              </InspectorRow>
+            )}
             <InspectorRow label={t('style.size')}>
               <SegmentedControl
                 label={t('style.fontSize')}
@@ -729,14 +758,16 @@ export function StyleHalo({
                 onChange={(fontSize) => onStyleChange({ fontSize })}
               />
             </InspectorRow>
-            <InspectorRow label={t('style.align')}>
-              <SegmentedControl
-                label={t('style.textAlign')}
-                value={style.textAlign}
-                options={ALIGN_OPTIONS}
-                onChange={(textAlign) => onStyleChange({ textAlign })}
-              />
-            </InspectorRow>
+            {!block && (
+              <InspectorRow label={t('style.align')}>
+                <SegmentedControl
+                  label={t('style.textAlign')}
+                  value={style.textAlign}
+                  options={ALIGN_OPTIONS}
+                  onChange={(textAlign) => onStyleChange({ textAlign })}
+                />
+              </InspectorRow>
+            )}
             {list && <ListRow list={list} />}
           </>,
         )}

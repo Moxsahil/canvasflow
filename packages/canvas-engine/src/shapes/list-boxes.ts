@@ -15,11 +15,15 @@ import {
 } from './shape.js';
 import { textListLayout } from './text.js';
 
-/** The shapes whose words can hold a list. A topic's, an arrow's and a cell's cannot. */
+/**
+ * The shapes whose words can hold a list. A topic's, an arrow's and a cell's
+ * cannot, nor can a quote's, a date's or code's, where a dash is only a dash.
+ */
 export type ListHolder = TextShape | NoteShape | TextContainerShape;
 
 export function canHoldList(shape: Shape): shape is ListHolder {
-  return isText(shape) || isNote(shape) || isTextContainer(shape);
+  if (isText(shape)) return !shape.block;
+  return isNote(shape) || isTextContainer(shape);
 }
 
 export function listWordsOf(shape: ListHolder): string {

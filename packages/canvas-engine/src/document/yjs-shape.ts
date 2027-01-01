@@ -1,6 +1,7 @@
 import { JUNCTION_SIZE } from '../shapes/junction.js';
 import * as Y from 'yjs';
 import { readLink } from '../shapes/link.js';
+import { readTextBlock } from '../shapes/text-block.js';
 import { readSlideNotes, slideIndexOf, slideNotesOf } from '../frames/slides.js';
 import { appearOf, readAppear } from '../frames/appear.js';
 import { readMapLayout, readMapLines, readTopicLook } from '../shapes/topic.js';
@@ -153,6 +154,7 @@ export function shapeToYMap(shape: Shape): Y.Map<unknown> {
       map.set('fontSize', shape.fontSize);
       map.set('fontFamily', shape.fontFamily);
       map.set('textAlign', shape.textAlign);
+      if (shape.block) map.set('block', shape.block);
       break;
     // Only the content hash goes in — never the bytes. A shared board is sized
     // by how many shapes it holds, and putting pixels here would make it sized
@@ -479,15 +481,18 @@ export function yMapToShape(map: Y.Map<unknown>): Shape | null {
         edges: (map.get('edges') as Edges) ?? 'round',
         simulatePressure: (map.get('simulatePressure') as boolean) ?? false,
       } as Shape);
-    case 'text':
+    case 'text': {
+      const block = readTextBlock(map.get('block'));
       return withZ({
         ...base,
+        ...(block && { block }),
         kind: 'text',
         text: readTextValue(map.get('text')),
         fontSize: (map.get('fontSize') as number) ?? 20,
         fontFamily: readFontFamily(map.get('fontFamily')) ?? 'system-ui',
         textAlign: (map.get('textAlign') as 'left' | 'center' | 'right') ?? 'left',
       } as Shape);
+    }
     case 'image': {
       const fileId = map.get('fileId');
       // Without a file id there is nothing to fetch and nothing to draw — only
