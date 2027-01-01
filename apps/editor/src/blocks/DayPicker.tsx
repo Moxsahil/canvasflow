@@ -3,8 +3,18 @@ import { ArrowLeft, ArrowRight } from 'lucide-react';
 import { Popover, PopoverAnchor, PopoverContent } from '@/components/ui/popover';
 import { menuSurfaceClasses } from '@/components/ui/menu-look';
 import { cn } from '@/lib/utils';
+import { FlowSelect } from '../flow/FlowSelect';
 import { useI18n } from '../i18n';
-import { dayAlong, dayOf, firstWeekday, monthWeeks, writtenDay } from './block-ops';
+import {
+  calendarYears,
+  dayAlong,
+  dayIn,
+  dayOf,
+  firstWeekday,
+  monthWeeks,
+  writtenDay,
+  yearFirst,
+} from './block-ops';
 
 const KEY_STEPS: Readonly<Record<string, readonly [number, number]>> = {
   ArrowLeft: [-1, 0],
@@ -86,6 +96,17 @@ function Month({ day, onPick }: { day: string; onPick: (day: string) => void }) 
     return weeks[1]!.map((it) => short.format(new Date(`${it}T00:00:00Z`)));
   }, [weeks, locale]);
   const today = dayOf(new Date());
+  const months = useMemo(() => {
+    const long = new Intl.DateTimeFormat(locale, { month: 'long' });
+    return Array.from({ length: 12 }, (_, value) => ({
+      value,
+      label: long.format(new Date(2027, value, 1)),
+    }));
+  }, [locale]);
+  const years = useMemo(
+    () => calendarYears(year).map((value) => ({ value, label: String(value) })),
+    [year],
+  );
 
   useEffect(() => {
     if (!byKey.current) return;
@@ -113,7 +134,26 @@ function Month({ day, onPick }: { day: string; onPick: (day: string) => void }) 
         >
           <ArrowLeft aria-hidden="true" className="size-4" />
         </button>
-        <span aria-live="polite" className="font-semibold">
+        <div className={cn('flex gap-1', yearFirst(locale) && 'flex-row-reverse')}>
+          <FlowSelect
+            label={t('blocks.month')}
+            value={month - 1}
+            options={months}
+            onChange={(value) => setAt(dayIn(at, year, value))}
+            width="w-auto gap-1 font-semibold"
+            scrollBar={false}
+            testId="day-picker-month"
+          />
+          <FlowSelect
+            label={t('blocks.year')}
+            value={year}
+            options={years}
+            onChange={(value) => setAt(dayIn(at, value, month - 1))}
+            width="w-auto gap-1 font-semibold"
+            testId="day-picker-year"
+          />
+        </div>
+        <span aria-live="polite" className="sr-only">
           {title}
         </span>
         <button

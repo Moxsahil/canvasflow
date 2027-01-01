@@ -137,6 +137,30 @@ export function dayAlong(day: string, days: number, months = 0): string {
   return dayOf(new Date(year, month - 1 + months, Math.min(date, last)));
 }
 
+/** The same day in another month, 0 to 11, and year. The 31st becomes the last day of a shorter month. */
+export function dayIn(day: string, year: number, month: number): string {
+  const [fromYear, fromMonth] = day.split('-').map(Number) as [number, number];
+  return dayAlong(day, 0, (year - fromYear) * 12 + month - (fromMonth - 1));
+}
+
+const FIRST_YEAR = 1900;
+const LAST_YEAR = 2100;
+
+/** The years a calendar offers, always with the one it is on. */
+export function calendarYears(current: number): number[] {
+  const first = Math.min(FIRST_YEAR, current);
+  const last = Math.max(LAST_YEAR, current);
+  return Array.from({ length: last - first + 1 }, (_, i) => first + i);
+}
+
+/** Whether `locale` writes the year ahead of the month. */
+export function yearFirst(locale: string): boolean {
+  const parts = new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric' })
+    .formatToParts(new Date(2027, 0, 1))
+    .map((part) => part.type);
+  return parts.indexOf('year') < parts.indexOf('month');
+}
+
 /** The day weeks start on where `locale` is spoken: 1 for Monday to 7 for Sunday. */
 export function firstWeekday(locale: string): number {
   const info = new Intl.Locale(locale) as Intl.Locale & {

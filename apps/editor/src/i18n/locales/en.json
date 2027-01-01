@@ -298,6 +298,8 @@
   "blocks.pickDay": "Pick a day",
   "blocks.previousMonth": "Previous month",
   "blocks.nextMonth": "Next month",
+  "blocks.month": "Month",
+  "blocks.year": "Year",
   "blocks.day": "Day",
   "blocks.shownAs": "Shown as",
   "blocks.language": "Language",

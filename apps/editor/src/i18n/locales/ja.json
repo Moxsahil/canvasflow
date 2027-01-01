@@ -289,6 +289,8 @@
   "blocks.pickDay": "日を選択",
   "blocks.previousMonth": "前の月",
   "blocks.nextMonth": "次の月",
+  "blocks.month": "月",
+  "blocks.year": "年",
   "blocks.day": "日",
   "blocks.shownAs": "表示形式",
   "blocks.language": "言語",
