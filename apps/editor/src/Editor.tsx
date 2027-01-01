@@ -265,7 +265,7 @@ import { TopicHandles } from './mindmap/TopicHandles';
 import { NoteHandles } from './notes/NoteHandles';
 import { NoteLikeHearts } from './notes/NoteLikeHearts';
 import { ListTicks } from './text-editor/ListTicks';
-import { leaveTextField } from './text-editor/leave-text-field';
+import { leaveNameField, leaveTextField } from './text-editor/leave-text-field';
 import { useNoteLikes } from './notes/useNoteLikes';
 import {
   cameraShowing,
@@ -4543,6 +4543,9 @@ export function Editor({ boardId, local = false }: EditorProps) {
       notifyActivity();
       lastCanvasPointRef.current = screenPoint;
       pasteTargetRef.current = null;
+      // Ahead of the tools that take the press for themselves, so a frame's
+      // name is finished whichever one is in hand.
+      leaveNameField();
 
       // The laser never reaches the machine. It selects nothing, draws nothing,
       // and marks nothing for erasure — letting POINTER_DOWN through would only
@@ -4873,6 +4876,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       if (actorRef.getSnapshot().matches('editingText')) {
         leaveTextField();
       }
+      leaveNameField();
       // So does a table cell's, which is open with the board otherwise idle.
       commitCell();
       // Nothing is selectable in view mode, so there is only the board's menu.
@@ -6071,6 +6075,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
       if (actorRef.getSnapshot().matches('editingText')) {
         leaveTextField();
       }
+      leaveNameField();
       // So does a table cell's, which is open with the board otherwise idle.
       commitCell();
       cancelEmbedPlacement();
