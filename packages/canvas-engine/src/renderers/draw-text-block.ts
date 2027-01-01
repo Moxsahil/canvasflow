@@ -1,4 +1,9 @@
-import { CODE_LANGUAGES, codeTokens } from '../shapes/code-tokens.js';
+import { CODE_LANGUAGES, codeInk, codeTokens } from '../shapes/code-tokens.js';
+import {
+  LANGUAGE_MARKS,
+  traceLanguageMark,
+  type LanguageMarkLayer,
+} from '../shapes/language-marks.js';
 import {
   BLOCK_MEASURES,
   CODE_FONT_FAMILY,
@@ -35,6 +40,14 @@ type Part =
       readonly width: number;
     }
   | {
+      /** A language's mark, on its own grid until it is drawn. */
+      readonly part: 'mark';
+      readonly layers: readonly LanguageMarkLayer[];
+      readonly x: number;
+      readonly y: number;
+      readonly size: number;
+    }
+  | {
       readonly part: 'words';
       readonly text: string;
       readonly x: number;
@@ -46,16 +59,25 @@ type Part =
       readonly right?: boolean;
     };
 
-/** The code block's own colours: a dark editor, on a light board as on a dark one. */
+/** The code block's colours: the editor's own panels, on a light board and on a dark one. */
 const EDITOR = {
-  page: '#1f1f1f',
-  strip: '#181818',
-  rule: '#2b2b2b',
-  accent: '#0078d4',
-  title: '#ffffff',
-  icon: '#75beff',
-  number: '#6e7681',
-};
+  light: {
+    page: '#ffffff',
+    strip: '#f4f4f5',
+    rule: '#e4e4e7',
+    accent: '#135dfc',
+    title: '#18181b',
+    number: '#85858f',
+  },
+  dark: {
+    page: '#111113',
+    strip: '#19191b',
+    rule: '#29292b',
+    accent: '#135dfc',
+    title: '#fafafa',
+    number: '#6e7681',
+  },
+} as const;
 /** How much of its colour a date's chip is washed with. */
 const CHIP_WASH = 0.12;
 
@@ -81,22 +103,6 @@ const CALENDAR = [
     [16, 7],
   ],
 ] as const;
-const BRACKETS = [
-  [
-    [7, 6],
-    [2, 12],
-    [7, 18],
-  ],
-  [
-    [17, 6],
-    [22, 12],
-    [17, 18],
-  ],
-  [
-    [14, 4],
-    [10, 20],
-  ],
-] as const;
 
 function icon(
   paths: ReadonlyArray<ReadonlyArray<readonly [number, number]>>,
@@ -114,7 +120,22 @@ function icon(
   };
 }
 
-function partsOf(shape: BlockShape): Part[] {
+/** Points along a circle from one angle to another, in degrees clockwise from the right. */
+function arc(
+  cx: number,
+  cy: number,
+  radius: number,
+  from: number,
+  to: number,
+): (readonly [number, number])[] {
+  const steps = 12;
+  return Array.from({ length: steps + 1 }, (_, i) => {
+    const angle = ((from + ((to - from) * i) / steps) * Math.PI) / 180;
+    return [cx + radius * Math.cos(angle), cy + radius * Math.sin(angle)] as const;
+  });
+}
+
+function partsOf(shape: BlockShape, darkMode: boolean): Part[] {
   const { block, strokeColor } = shape;
   const layout = textBlockLayout(shape);
   const { box, fontSize: em, fontFamily: family, lineHeight, textX, textY } = layout;
@@ -161,6 +182,7 @@ function partsOf(shape: BlockShape): Part[] {
     ];
   }
 
+  const colors = darkMode ? EDITOR.dark : EDITOR.light;
   const { header, tab, numbersRight } = layout;
   const line = em / 16;
   const r = em * 0.6;
@@ -171,43 +193,62 @@ function partsOf(shape: BlockShape): Part[] {
   const rule = (paths: ReadonlyArray<ReadonlyArray<readonly [number, number]>>): Part => ({
     part: 'strokes',
     paths,
-    color: EDITOR.rule,
+    color: colors.rule,
     width: line,
   });
   const parts: Part[] = [
-    { part: 'box', ...box, corners: [r, r, r, r], fill: EDITOR.page },
+    { part: 'box', ...box, corners: [r, r, r, r], fill: colors.page },
     {
       part: 'box',
-      x: tab.right,
+      x: box.x,
       y: box.y,
-      width: right - tab.right,
+      width: box.width,
       height: header,
-      corners: [0, r, 0, 0],
-      fill: EDITOR.strip,
+      corners: [r, r, 0, 0],
+      fill: colors.strip,
+    },
+    {
+      part: 'box',
+      x: box.x,
+      y: box.y,
+      width: tab.right - box.x,
+      height: header,
+      corners: [r, r, 0, 0],
+      fill: colors.page,
     },
     rule([
       [
-        [tab.right, box.y],
+        ...arc(tab.right - r, box.y + r, r, -90, 0),
         [tab.right, box.y + header],
         [right, box.y + header],
       ],
     ]),
     {
       part: 'box',
-      x: box.x + r * 0.6,
-      y: box.y,
-      width: tab.right - box.x - r * 0.6,
-      height: line * 2,
-      fill: EDITOR.accent,
-    },
-    {
-      part: 'box',
       ...box,
       corners: [r, r, r, r],
       fill: 'none',
-      outline: { color: EDITOR.rule, width: line },
+      outline: { color: colors.rule, width: line },
     },
-    icon(BRACKETS, tab.icon, box.y + (header - iconSize) / 2, iconSize, EDITOR.icon),
+    // Along the top of the tab and part of the way round both its corners.
+    {
+      part: 'strokes',
+      paths: [
+        [
+          ...arc(box.x + r, box.y + r, r - line / 2, -150, -90),
+          ...arc(tab.right - r, box.y + r, r - line / 2, -90, -30),
+        ],
+      ],
+      color: colors.accent,
+      width: line * 2,
+    },
+    {
+      part: 'mark',
+      layers: LANGUAGE_MARKS[block.language],
+      x: tab.icon,
+      y: box.y + (header - iconSize) / 2,
+      size: iconSize,
+    },
     {
       part: 'words',
       text: CODE_LANGUAGES[block.language].file,
@@ -215,7 +256,7 @@ function partsOf(shape: BlockShape): Part[] {
       y: box.y + (header - nameSize) / 2,
       size: nameSize,
       family: CODE_FONT_FAMILY,
-      color: EDITOR.title,
+      color: colors.title,
     },
   ];
   codeTokens(shape.text, block.language).forEach((tokens, i) => {
@@ -228,7 +269,7 @@ function partsOf(shape: BlockShape): Part[] {
         y,
         size: em,
         family,
-        color: EDITOR.number,
+        color: colors.number,
         right: true,
       });
     }
@@ -241,7 +282,7 @@ function partsOf(shape: BlockShape): Part[] {
         y,
         size: em,
         family,
-        color: token.color,
+        color: codeInk(token.color, darkMode),
       });
     }
   });
@@ -262,13 +303,13 @@ function boxPath(ctx: Ctx, x: number, y: number, w: number, h: number, corners: 
 const SQUARE: Corners = [0, 0, 0, 0];
 
 /** A quote, a date or a block of code. */
-export function drawTextBlock(ctx: Ctx, shape: BlockShape): void {
+export function drawTextBlock(ctx: Ctx, shape: BlockShape, darkMode: boolean): void {
   ctx.save();
   ctx.textBaseline = 'top';
   ctx.lineCap = 'round';
   ctx.lineJoin = 'round';
   const { globalAlpha } = ctx;
-  for (const part of partsOf(shape)) {
+  for (const part of partsOf(shape, darkMode)) {
     if (part.part === 'box') {
       boxPath(ctx, part.x, part.y, part.width, part.height, part.corners ?? SQUARE);
       if (part.fill !== 'none') {
@@ -290,6 +331,20 @@ export function drawTextBlock(ctx: Ctx, shape: BlockShape): void {
         path.forEach(([x, y], i) => (i === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y)));
       }
       ctx.stroke();
+    } else if (part.part === 'mark') {
+      for (const layer of part.layers) {
+        ctx.beginPath();
+        traceLanguageMark(ctx, layer.d, part.x, part.y, part.size);
+        if (layer.fill) {
+          ctx.fillStyle = layer.fill;
+          ctx.fill();
+        }
+        if (layer.stroke) {
+          ctx.strokeStyle = layer.stroke;
+          ctx.lineWidth = ((layer.width ?? 2) * part.size) / 24;
+          ctx.stroke();
+        }
+      }
     } else {
       ctx.font = `${part.italic ? 'italic ' : ''}${part.size}px ${part.family}`;
       ctx.fillStyle = part.color;
@@ -318,8 +373,9 @@ export function textBlockToSvg(
   shape: BlockShape,
   num: Num,
   escapeXml: (text: string) => string,
+  darkMode: boolean,
 ): string {
-  return partsOf(shape)
+  return partsOf(shape, darkMode)
     .map((part) => {
       if (part.part === 'box') {
         const { x, y, width, height, corners = SQUARE, fill, alpha, outline } = part;
@@ -338,6 +394,21 @@ export function textBlockToSvg(
           `<path d="${d}" fill="none" stroke="${escapeXml(part.color)}" ` +
           `stroke-width="${num(part.width)}" stroke-linecap="round" stroke-linejoin="round"/>`
         );
+      }
+      if (part.part === 'mark') {
+        const layers = part.layers
+          .map(
+            ({ d, fill = 'none', stroke, width = 2 }) =>
+              `<path d="${d}" fill="${fill}"` +
+              (stroke
+                ? ` stroke="${stroke}" stroke-width="${width}" stroke-linecap="round" stroke-linejoin="round"`
+                : '') +
+              '/>',
+          )
+          .join('');
+        // Scaled finer than `num` may round to: a small error here is 24 times as large.
+        const scale = Number((part.size / 24).toFixed(5));
+        return `<g transform="translate(${num(part.x)} ${num(part.y)}) scale(${scale})">${layers}</g>`;
       }
       return (
         `<text x="${num(part.x)}" y="${num(part.y)}" font-family="${escapeXml(part.family)}" ` +

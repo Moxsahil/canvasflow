@@ -7,7 +7,13 @@ import { sanitizeShape } from '../src/sanitize/sanitize-shape.js';
 import { findTextMatches, matchRects, searchableText } from '../src/search/find-text.js';
 import { shapeBounds } from '../src/shapes/bounds.js';
 import { canHoldList, listBoxes } from '../src/shapes/list-boxes.js';
-import { CODE_LANGUAGES, codeTokens, type CodeLanguage } from '../src/shapes/code-tokens.js';
+import {
+  CODE_LANGUAGES,
+  codeInk,
+  codeTokens,
+  type CodeLanguage,
+} from '../src/shapes/code-tokens.js';
+import { LANGUAGE_MARKS } from '../src/shapes/language-marks.js';
 import {
   isBlock,
   isDay,
@@ -154,6 +160,43 @@ describe('blocks', () => {
     expect(rect!.y).toBeCloseTo(layout.textY + layout.lineHeight, 0);
   });
 
+  it("carries its language's mark in the tab, drawn and exported alike", () => {
+    for (const language of Object.keys(CODE_LANGUAGES) as CodeLanguage[]) {
+      const layers = LANGUAGE_MARKS[language];
+      const shape = block({ ...CODE, language } as TextBlock, '', 4);
+      const svg = JSON.stringify(renderSceneToSvgString([shape], {}));
+      for (const { d } of layers) {
+        // What the canvas can trace: absolute moves, lines and curves only.
+        expect(d).toMatch(/^M[\d\s.MLCZ-]+$/);
+        expect(svg).toContain(d);
+      }
+
+      const canvas = new OffscreenCanvas(900, 300);
+      const ctx = canvas.getContext('2d')!;
+      renderStaticScene(ctx, canvas, {
+        shapes: [shape],
+        camera: { x: 0, y: 0, zoom: 1 },
+        width: 900,
+        height: 300,
+        dpr: 1,
+      } as never);
+      const { tab, header, fontSize } = textBlockLayout(shape);
+      const size = Math.round(fontSize);
+      const top = Math.round(shape.y + (header - fontSize) / 2);
+      const { data } = ctx.getImageData(Math.round(tab.icon), top, size, size);
+      const front = layers.at(-1)!;
+      const [r, g, b] = (front.fill ?? front.stroke)!
+        .slice(1)
+        .match(/../g)!
+        .map((part) => parseInt(part, 16));
+      let found = 0;
+      for (let i = 0; i < data.length; i += 4) {
+        if (data[i] === r && data[i + 1] === g && data[i + 2] === b) found++;
+      }
+      expect(found, language).toBeGreaterThan(0);
+    }
+  });
+
   it('is drawn, and exported with every letter escaped', () => {
     const shape = block({ ...CODE, language: 'html' } as TextBlock, '<b>"&"</b>');
     const svg = renderSceneToSvgString([shape], {});
@@ -170,8 +213,37 @@ describe('blocks', () => {
       height: 200,
       dpr: 1,
     } as never);
-    // The dark page, on a light board.
-    expect([...ctx.getImageData(300, 100, 1, 1).data]).toEqual([31, 31, 31, 255]);
+    expect([...ctx.getImageData(300, 100, 1, 1).data]).toEqual([255, 255, 255, 255]);
+  });
+
+  it("is on the panels' own colour in each theme, with every colour of code readable on it", () => {
+    const luminance = (hex: string) => {
+      const [r, g, b] = hex
+        .slice(1)
+        .match(/../g)!
+        .map((part) => parseInt(part, 16) / 255)
+        .map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+      return 0.2126 * r! + 0.7152 * g! + 0.0722 * b!;
+    };
+    const sample = '// c\nconst a = fn("s", 1, [{ x: Type }]); return';
+    const inks = [
+      ...codeTokens(sample, 'typescript'),
+      ...codeTokens('.a { color: red }', 'css'),
+      ...codeTokens('<a href="x">hi</a>', 'html'),
+    ].flat();
+    for (const [darkMode, page] of [
+      [false, '#ffffff'],
+      [true, '#111113'],
+    ] as const) {
+      const svg = renderSceneToSvgString([block(CODE, sample)], { darkMode });
+      expect(JSON.stringify(svg)).toContain(page);
+      for (const { color, text } of inks) {
+        const [light, dark] = [luminance(codeInk(color, darkMode)), luminance(page)].sort(
+          (a, b) => b - a,
+        );
+        expect((light! + 0.05) / (dark! + 0.05), `${text} on ${page}`).toBeGreaterThan(4.5);
+      }
+    }
   });
 });
 

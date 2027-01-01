@@ -113,7 +113,7 @@ export function CodeEditor({
       autoCapitalize="off"
       autoCorrect="off"
       wrap="off"
-      className="selection:bg-[#6cb0ff]/30"
+      className="caret-neutral-950 selection:bg-[#6cb0ff]/30 dark:caret-white"
       onChange={(event) => {
         setValue(event.target.value);
         onChange(event.target.value);
@@ -143,7 +143,6 @@ export function CodeEditor({
         lineHeight: `${lineHeight}px`,
         whiteSpace: 'pre',
         color: 'transparent',
-        caretColor: '#ffffff',
         // Set at the board's size and scaled up, as the drawn code is. Set at
         // the zoomed size, a browser which rounds letters to whole pixels
         // would leave the caret beside a letter that is not the one drawn.

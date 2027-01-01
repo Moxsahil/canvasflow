@@ -9628,6 +9628,7 @@ export function Editor({ boardId, local = false }: EditorProps) {
             {!flowOn && !presenting && (
               <CodeCopyButtons
                 shapes={shownShapes}
+                dragPreview={dragPreview}
                 index={spatialIndex}
                 camera={camera}
                 board={screen}

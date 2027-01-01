@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import { Check, Copy } from 'lucide-react';
 import {
   hitTest,
@@ -10,6 +10,7 @@ import {
   type Shape,
   type SpatialIndex,
 } from '@canvasflow/canvas-engine';
+import { withDragPreview, type DragPreview } from '../canvas/drag-preview';
 import { useT } from '../i18n';
 import type { Camera } from '../machine/tool-machine.types';
 import type { Size } from '../properties/halo-placement';
@@ -21,6 +22,8 @@ const COPIED_MS = 1500;
 interface CodeCopyButtonsProps {
   /** What is drawn, back to front. */
   shapes: readonly Shape[];
+  /** Where a drag has shapes ahead of the document, so a button keeps to its block. */
+  dragPreview: DragPreview;
   index: SpatialIndex;
   camera: Camera;
   board: Size;
@@ -31,7 +34,13 @@ interface CodeCopyButtonsProps {
  * the canvas rather than drawn on it, so it is not in an exported picture. For
  * anyone who can read the code: copying changes nothing.
  */
-export function CodeCopyButtons({ shapes, index, camera, board }: CodeCopyButtonsProps) {
+export function CodeCopyButtons({
+  shapes: boardShapes,
+  dragPreview,
+  index,
+  camera,
+  board,
+}: CodeCopyButtonsProps) {
   const t = useT();
   const [copied, setCopied] = useState<string | null>(null);
   useEffect(() => {
@@ -40,6 +49,13 @@ export function CodeCopyButtons({ shapes, index, camera, board }: CodeCopyButton
     return () => clearTimeout(timer);
   }, [copied]);
 
+  const preview = useSyncExternalStore(dragPreview.subscribe, dragPreview.get);
+  const hasCode = useMemo(() => boardShapes.some((shape) => isBlock(shape, 'code')), [boardShapes]);
+  // A board with no code on it has nothing to work out on each frame of a drag.
+  const shapes = useMemo(
+    () => (hasCode ? withDragPreview(boardShapes, preview) : boardShapes),
+    [hasCode, boardShapes, preview],
+  );
   const blocks = useMemo(
     () => shapes.filter((shape): shape is BlockShape<'code'> => isBlock(shape, 'code')),
     [shapes],
@@ -73,22 +89,20 @@ export function CodeCopyButtons({ shapes, index, camera, board }: CodeCopyButton
         return (
           <div
             key={shape.id}
-            className="absolute flex items-center justify-end"
+            className="absolute top-0 left-0 flex items-center justify-end"
             style={{
-              left,
-              top,
               width,
               height: header * camera.zoom,
-              ...(angle !== 0 && {
-                transform: `rotate(${angle}rad)`,
-                transformOrigin: `${width / 2}px ${height / 2}px`,
-              }),
+              // Moved rather than placed: a placed box steps by whole pixels,
+              // and the block under it does not.
+              transform: `translate(${left}px, ${top}px)${angle === 0 ? '' : ` rotate(${angle}rad)`}`,
+              transformOrigin: `${width / 2}px ${height / 2}px`,
             }}
           >
             <button
               type="button"
               data-testid="code-copy"
-              className="pointer-events-auto flex cursor-pointer items-center rounded-md font-sans leading-none text-[#9d9d9d] outline-none hover:bg-white/10 hover:text-white focus-visible:outline-2 focus-visible:outline-(--focus-highlight-color)"
+              className="pointer-events-auto flex cursor-pointer items-center rounded-md font-sans leading-none text-neutral-500 outline-none hover:bg-neutral-950/10 hover:text-neutral-950 dark:text-neutral-400 dark:hover:bg-neutral-50/10 dark:hover:text-neutral-50 focus-visible:outline-2 focus-visible:outline-(--focus-highlight-color)"
               style={{
                 fontSize: size * 0.75,
                 gap: size * 0.35,

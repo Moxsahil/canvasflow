@@ -474,7 +474,7 @@ function shapeToSvg(
     }
     case 'text':
       content = shape.block
-        ? textBlockToSvg(shape as BlockShape, num, escapeXml)
+        ? textBlockToSvg(shape as BlockShape, num, escapeXml, darkMode)
         : textToSvg(shape);
       break;
     case 'image':
