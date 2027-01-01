@@ -1,7 +1,8 @@
-import { useMemo } from 'react';
+import { useMemo, useSyncExternalStore } from 'react';
 import { Heart } from 'lucide-react';
 import { noteLikeSpot, shapeScale, type NoteShape } from '@canvasflow/canvas-engine';
 import { cn } from '@/lib/utils';
+import { withDragPreview, type DragPreview } from '../canvas/drag-preview';
 import { listed, t as translate, useT } from '../i18n';
 import type { Camera } from '../machine/tool-machine.types';
 import type { Size } from '../properties/halo-placement';
@@ -84,6 +85,8 @@ export function likedBy(likes: readonly NoteLike[], userId: string | null): stri
 
 interface NoteLikeHeartsProps {
   notes: readonly NoteShape[];
+  /** Where a drag has notes ahead of the document, so a heart keeps to its note. */
+  dragPreview: DragPreview;
   camera: Camera;
   board: Size;
   likes: NoteLikes;
@@ -99,7 +102,8 @@ interface NoteLikeHeartsProps {
  * than the paper, so in the board's ink, as the author's name beside them is.
  */
 export function NoteLikeHearts({
-  notes,
+  notes: boardNotes,
+  dragPreview,
   camera,
   board,
   likes,
@@ -108,6 +112,8 @@ export function NoteLikeHearts({
   onToggle,
 }: NoteLikeHeartsProps) {
   const t = useT();
+  const preview = useSyncExternalStore(dragPreview.subscribe, dragPreview.get);
+  const notes = useMemo(() => withDragPreview(boardNotes, preview), [boardNotes, preview]);
   const hearts = useMemo(
     () => heartsOnScreen(notes, camera, board, likes, userId, canLike),
     [notes, camera, board, likes, userId, canLike],
@@ -141,15 +147,16 @@ export function NoteLikeHearts({
         // up with the paper's edge.
         const pad = heart.size * 0.25;
         const style = {
-          left: heart.left - pad,
-          top: heart.y,
+          // Moved rather than placed: a placed box steps by whole pixels, and
+          // the note above it does not.
+          transform: `translate(${heart.left - pad}px, ${heart.y}px) translateY(-50%)`,
           fontSize: heart.size * 0.8,
           gap: heart.size * 0.25,
           padding: pad,
           ...(heart.mine && { color: LIKED_COLOR }),
         };
         const classes = cn(
-          'absolute flex -translate-y-1/2 items-center rounded-full leading-none font-medium',
+          'absolute top-0 left-0 flex items-center rounded-full leading-none font-medium',
           !heart.mine && 'text-neutral-600 dark:text-neutral-300',
         );
         return canLike ? (
