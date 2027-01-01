@@ -113,6 +113,8 @@ export function FrameNameEditor({
       placeholder={placeholder}
       // The board's own: a pencil writing beside it is writing into it.
       data-board-field=""
+      // A press on the board takes no focus, so it ends the renaming itself.
+      data-board-name=""
       onChange={(event) => setValue(event.target.value)}
       onBlur={commit}
       onKeyDown={(event) => {
