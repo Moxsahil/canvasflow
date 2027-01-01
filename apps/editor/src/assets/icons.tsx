@@ -37,6 +37,9 @@ export const SelectIcon = createIcon(
   </>,
 );
 
+/** The plus at the end of the toolbar, which opens the insert menu. */
+export const InsertIcon = createIcon(<path d="M12 5v14M5 12h14" />);
+
 export const RectangleIcon = createIcon(<rect x="3.5" y="5" width="17" height="14" rx="2" />);
 
 export const DiamondIcon = createIcon(<path d="M12 3.5l8.5 8.5-8.5 8.5L3.5 12z" />);

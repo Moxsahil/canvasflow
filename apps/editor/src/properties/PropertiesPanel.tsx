@@ -47,6 +47,7 @@ import {
 import { styleSections } from './style-sections';
 import { ListRow } from './ListRow';
 import { TableRows } from './TableRows';
+import { BLOCK_NAMES, BlockRows, type BlockChoices } from '../blocks/BlockRows';
 import { useT } from '../i18n';
 import { FontPicker } from './FontPicker';
 import { boxOutlineIcon, boxOutlineNameKey } from '../tools/geo-shapes';
@@ -100,6 +101,8 @@ export interface StyleSurfaceProps {
   table?: TableChoices | null;
   /** The kind of list the selected words are in. Absent hides the choice. */
   list?: ListChoice | null;
+  /** The quotes, dates or code selected, for what only those have. Absent for anything else. */
+  block?: BlockChoices | null;
 }
 
 export interface ListChoice {
@@ -156,6 +159,7 @@ export function PropertiesPanel({
   onReshape,
   table = null,
   list = null,
+  block = null,
 }: StyleSurfaceProps) {
   const t = useT();
   const containerRef = useRef<HTMLDivElement>(null);
@@ -216,15 +220,19 @@ export function PropertiesPanel({
     );
   };
 
+  const isCode = block?.value.type === 'code';
   const textRows = (
     <>
-      <InspectorRow label={t('style.font')}>
-        <FontPicker
-          label={t('style.font')}
-          value={style.fontFamily}
-          onChange={(fontFamily) => onStyleChange({ fontFamily })}
-        />
-      </InspectorRow>
+      {/* Code is always set in the one font that keeps its columns. */}
+      {!isCode && (
+        <InspectorRow label={t('style.font')}>
+          <FontPicker
+            label={t('style.font')}
+            value={style.fontFamily}
+            onChange={(fontFamily) => onStyleChange({ fontFamily })}
+          />
+        </InspectorRow>
+      )}
       <InspectorRow label={t('style.size')}>
         <SegmentedControl
           label={t('style.fontSize')}
@@ -233,14 +241,17 @@ export function PropertiesPanel({
           onChange={(fontSize) => onStyleChange({ fontSize })}
         />
       </InspectorRow>
-      <InspectorRow label={t('style.align')}>
-        <SegmentedControl
-          label={t('style.textAlign')}
-          value={style.textAlign}
-          options={ALIGN_OPTIONS}
-          onChange={(textAlign) => onStyleChange({ textAlign })}
-        />
-      </InspectorRow>
+      {/* Nor do a quote, a date and code have anything to be aligned in. */}
+      {!block && (
+        <InspectorRow label={t('style.align')}>
+          <SegmentedControl
+            label={t('style.textAlign')}
+            value={style.textAlign}
+            options={ALIGN_OPTIONS}
+            onChange={(textAlign) => onStyleChange({ textAlign })}
+          />
+        </InspectorRow>
+      )}
       {list && <ListRow list={list} />}
     </>
   );
@@ -251,8 +262,9 @@ export function PropertiesPanel({
     sections.push({
       key: 'text',
       node: (
-        <InspectorSection title={t('style.text')}>
-          {strokeColourRow}
+        <InspectorSection title={t(block ? BLOCK_NAMES[block.value.type] : 'style.text')}>
+          {block && <BlockRows block={block} />}
+          {!isCode && strokeColourRow}
           {textRows}
         </InspectorSection>
       ),

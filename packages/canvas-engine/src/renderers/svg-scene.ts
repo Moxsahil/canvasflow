@@ -1,3 +1,5 @@
+import { textBlockToSvg } from './draw-text-block.js';
+import type { BlockShape } from '../shapes/text-block.js';
 import type { Drawable } from 'roughjs/bin/core';
 import type { RoughGenerator } from 'roughjs/bin/generator';
 import {
@@ -471,7 +473,9 @@ function shapeToSvg(
       break;
     }
     case 'text':
-      content = textToSvg(shape);
+      content = shape.block
+        ? textBlockToSvg(shape as BlockShape, num, escapeXml)
+        : textToSvg(shape);
       break;
     case 'image':
       content = imageToSvg(shape, imageDataUrls?.get(shape.fileId));

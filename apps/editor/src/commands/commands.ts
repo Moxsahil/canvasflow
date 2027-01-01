@@ -241,6 +241,7 @@ const TOOL_KEYWORDS: Partial<Record<Tool, readonly string[]>> = {
   text: ['type', 'label', 'write', 'font'],
   image: ['picture', 'photo', 'upload', 'insert'],
   table: ['grid', 'rows', 'columns', 'cells', 'spreadsheet', 'insert'],
+  insert: ['code', 'snippet', 'quote', 'divider', 'line', 'date', 'calendar', 'block'],
   embed: ['video', 'youtube', 'figma', 'iframe', 'website', 'page', 'insert'],
   frame: ['artboard', 'section', 'group'],
   laser: ['pointer', 'present', 'highlight'],

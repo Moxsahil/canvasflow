@@ -41,6 +41,7 @@ export const SHORTCUTS: ShortcutCategory[] = [
       { keys: 'b', descriptionKey: 'shortcuts.bucketFill' },
       { keys: 'm', descriptionKey: 'shortcuts.comment' },
       { keys: 'e', descriptionKey: 'shortcuts.eraser' },
+      { keys: '/', descriptionKey: 'shortcuts.insert' },
     ],
   },
   {

@@ -41,9 +41,10 @@ export function bindablePair(
   selected: readonly Shape[],
 ): { text: TextShape; container: TextContainerShape } | null {
   if (selected.length !== 2) return null;
+  // A quote, a date or code is more than its words, which are all a shape can take.
   const text = selected.find(isText);
   const container = selected.find(isTextContainer);
-  if (!text || !container || shapeTextOf(container) !== '') return null;
+  if (!text || text.block || !container || shapeTextOf(container) !== '') return null;
   return { text, container };
 }
 
@@ -112,7 +113,7 @@ export function unbindTextFromShape(
 
 /** The selected text shapes: what Wrap text in container takes. */
 export function wrappableTexts(selected: readonly Shape[]): TextShape[] {
-  return selected.filter(isText);
+  return selected.filter(isText).filter((text) => !text.block);
 }
 
 /**

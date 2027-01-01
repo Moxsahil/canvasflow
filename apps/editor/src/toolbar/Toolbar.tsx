@@ -3,6 +3,7 @@ import type { GeoKind } from '@canvasflow/canvas-engine';
 import { GlassDock, GlassDockGroup, GlassDockItem } from '@/components/ui/glass-dock';
 import { useIsMobile } from '@/hooks/use-mobile';
 import { useT } from '../i18n';
+import { InsertToolButton, InsertToolMenu, type InsertToolProps } from '../blocks/InsertToolButton';
 import { TableToolButton, TableToolGrid, type TableToolProps } from '../tables/TableToolButton';
 import { GEO_ICONS } from '../tools/geo-shapes';
 import { TOOLS, VIEW_ONLY_TOOLS, type Tool, type ToolMeta } from '../tools/tool';
@@ -60,6 +61,7 @@ const PHONE_PRIORITY: readonly Tool[] = [
   'line',
   'image',
   'table',
+  'insert',
   'frame',
   'comment',
   'mindmap',
@@ -117,6 +119,8 @@ interface ToolbarProps extends GeoToolProps {
   onToolChange: (tool: Tool) => void;
   /** The table tool's size grid, opened by its slot or its shortcut. */
   tableTool: TableToolProps;
+  /** The insert menu, opened by its slot or its shortcut. */
+  insertTool: InsertToolProps;
   /** Viewers keep only the tools that move the view, not the drawing. */
   readOnly?: boolean;
   /** Where the overflow list portals. Outside `.cf-editor` its tokens are empty. */
@@ -135,6 +139,7 @@ export function Toolbar({
   geo,
   onPickGeo,
   tableTool,
+  insertTool,
   readOnly = false,
   portalContainer = null,
   phoneFitWidth,
@@ -233,6 +238,17 @@ export function Toolbar({
             </GlassDockItem>
           );
         }
+        if (meta.id === 'insert') {
+          return (
+            <GlassDockItem
+              key={slot.id}
+              id={`tool-${slot.id}`}
+              label={`${t(meta.labelKey)} · ${meta.shortcut}`}
+            >
+              <InsertToolButton {...insertTool} container={portalContainer} />
+            </GlassDockItem>
+          );
+        }
         if (meta.id === 'table') {
           return (
             <GlassDockItem
@@ -278,6 +294,9 @@ export function Toolbar({
       {/* With no slot of its own to open from, the grid opens by the list. */}
       {overflowTools.some((meta) => meta.id === 'table') && (
         <TableToolGrid {...tableTool} container={portalContainer} />
+      )}
+      {overflowTools.some((meta) => meta.id === 'insert') && (
+        <InsertToolMenu {...insertTool} container={portalContainer} />
       )}
       {overflowTools.length === 1 &&
         overflowTools.map((meta) => (

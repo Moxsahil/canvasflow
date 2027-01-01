@@ -3,6 +3,7 @@ import type { Rect } from '../math.js';
 import { measureTextWidth } from '../utils/text-measure.js';
 import { listLayout, listLeft, type ListLayout } from './list-text.js';
 import { resolveBaseStyle, type BaseStyleInput } from './style.js';
+import { textBlockLayout, type BlockShape, type TextBlock } from './text-block.js';
 
 /** The board's hand-drawn font, which new words are written in unless told otherwise. */
 export const DEFAULT_FONT_FAMILY = '"Excalifont", "Comic Sans MS", system-ui, sans-serif';
@@ -32,6 +33,7 @@ export function createText(
     fontSize?: number;
     fontFamily?: string;
     textAlign?: 'left' | 'center' | 'right';
+    block?: TextBlock;
   },
 ): TextShape {
   return {
@@ -47,10 +49,11 @@ export function createText(
     fillColor: null,
     // Text is sized by fontSize; strokeWidth is carried only for BaseShape.
     strokeWidth: 1,
+    ...(input.block && { block: input.block }),
   };
 }
 
-/** Where a text's list is drawn, or null for a text with none. */
+/** Where a text's list is drawn, or null for a text with none, as a quote, a date and code are. */
 export function textListLayout(s: TextShape): {
   readonly list: ListLayout;
   readonly left: number;
@@ -58,6 +61,7 @@ export function textListLayout(s: TextShape): {
   readonly lineHeight: number;
   readonly fontSize: number;
 } | null {
+  if (s.block) return null;
   const fontSize = fontSizeOf(s);
   const list = listLayout(s.text, { fontSize, fontFamily: s.fontFamily });
   if (!list) return null;
@@ -77,6 +81,8 @@ export function textListLayout(s: TextShape): {
  * a per-character guess.
  */
 export function textBoundsEstimate(s: TextShape): Rect {
+  if (s.block) return textBlockLayout(s as BlockShape).box;
+
   const placed = textListLayout(s);
   if (placed) {
     const { list, left, lineHeight } = placed;

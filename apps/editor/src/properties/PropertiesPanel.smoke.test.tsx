@@ -2,6 +2,7 @@ import { renderToString } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import type { Shape } from '@canvasflow/canvas-engine';
 import { DEFAULT_ITEM_STYLE, type ItemStyle } from '../machine/tool-machine.types';
+import type { BlockChoices } from '../blocks/BlockRows';
 import { PropertiesPanel } from './PropertiesPanel';
 
 const noop = () => {};
@@ -161,5 +162,44 @@ describe('turning a shape into another', () => {
   it('offers nothing to turn when there is no selection to turn', () => {
     expect(panel(null, noop)).not.toContain('Shape type');
     expect(panel('cloud')).not.toContain('Shape type');
+  });
+});
+
+describe('PropertiesPanel for a quote, a date and code', () => {
+  const panel = (value: BlockChoices['value'], onPickDay?: () => void) =>
+    renderToString(
+      <PropertiesPanel
+        style={DEFAULT_ITEM_STYLE}
+        shapeKinds={['text']}
+        canReorder
+        onStyleChange={noop}
+        layerActions={layerActions}
+        darkMode={false}
+        block={{ value, onChange: noop, onPickDay }}
+      />,
+    );
+
+  it('gives code its language and line numbers, and no font or colour to change', () => {
+    const html = panel({ type: 'code', language: 'python', numbers: true });
+    expect(sections(html)).toEqual(['Code block', 'Layer']);
+    expect(html).toContain('Python');
+    expect(html).toContain('Hide line numbers');
+    expect(html).toContain('aria-label="Font size"');
+    expect(html).not.toContain('aria-label="Text colour: ');
+    expect(html).not.toContain('Text align');
+  });
+
+  it('gives a date its day only when there is one date to change', () => {
+    const date = { type: 'date', day: '2026-12-17', format: 'iso' } as const;
+    expect(sections(panel(date, noop))).toEqual(['Date', 'Layer']);
+    expect(panel(date, noop)).toContain('Dec 17, 2026');
+    expect(panel(date)).not.toContain('Dec 17, 2026');
+  });
+
+  it('gives a quote what text has, less the alignment', () => {
+    const html = panel({ type: 'quote' });
+    expect(sections(html)).toEqual(['Quote', 'Layer']);
+    expect(html).toContain('aria-label="Text colour: ');
+    expect(html).not.toContain('Text align');
   });
 });

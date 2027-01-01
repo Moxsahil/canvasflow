@@ -15,6 +15,7 @@ function render(props: Partial<Parameters<typeof Toolbar>[0]> = {}) {
         geo="triangle"
         onPickGeo={noop}
         tableTool={{ open: false, onOpenChange: noop, onPick: noop }}
+        insertTool={{ open: false, onOpenChange: noop, onPick: noop }}
         {...props}
       />
     </GlassDock>,

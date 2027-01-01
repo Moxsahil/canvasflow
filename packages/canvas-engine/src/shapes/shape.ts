@@ -1,3 +1,4 @@
+import type { TextBlock } from './text-block.js';
 import type { ShapeAppear } from '../frames/appear.js';
 import type { Arrowhead, ArrowType, Edges, FillStyle, Roughness, StrokeStyle } from './style.js';
 
@@ -293,6 +294,8 @@ export interface TextShape extends BaseShape {
   readonly fontSize: number;
   readonly fontFamily: string;
   readonly textAlign: 'left' | 'center' | 'right';
+  /** What the words are set as, when they are a quote, a date or code. */
+  readonly block?: TextBlock;
 }
 
 // --- Sticky note ---

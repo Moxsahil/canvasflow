@@ -13,6 +13,8 @@ export * from './arrow-label.js';
 export * from './shape-text.js';
 export * from './freehand.js';
 export * from './text.js';
+export * from './text-block.js';
+export * from './code-tokens.js';
 export * from './image.js';
 export * from './embed.js';
 export * from './bookmark.js';
