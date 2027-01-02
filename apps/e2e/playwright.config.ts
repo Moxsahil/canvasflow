@@ -24,7 +24,7 @@ export default defineConfig({
       // Password recovery, account security, the legal pages and account
       // deletion run in their own projects, below.
       testIgnore:
-        /(password-reset|account-security|legal|account-deletion(-request|-ui)?|account-purge|account-restore|username|workspace-invites|workspace-members|shared-boards|notification-settings|mention-emails|join-and-access-emails|weekly-digest|pen-mode|local-board|slides-panel|slides-together|flow-mode|flow-explain|arrow-branch|recycle-bin|slide-templates|version-history)\.spec\.ts/,
+        /(password-reset|account-security|legal|account-deletion(-request|-ui)?|account-purge|account-restore|username|workspace-invites|workspace-members|shared-boards|notification-settings|mention-emails|join-and-access-emails|weekly-digest|pen-mode|local-board|slides-panel|slides-together|flow-mode|flow-explain|arrow-branch|recycle-bin|slide-templates|version-history|run-code)\.spec\.ts/,
       use: {
         ...devices['Desktop Chrome'],
         // Every test in this project starts already signed in, from the file
@@ -126,6 +126,13 @@ export default defineConfig({
     {
       name: 'branch',
       testMatch: /arrow-branch\.spec\.ts/,
+      use: { ...devices['Desktop Chrome'] },
+    },
+    // Running code blocks on the board kept in the browser, which needs no
+    // account. Run on its own with `--project=run-code`.
+    {
+      name: 'run-code',
+      testMatch: /run-code\.spec\.ts/,
       use: { ...devices['Desktop Chrome'] },
     },
     // Flow mode on the board kept in the browser, which needs no account. Run
