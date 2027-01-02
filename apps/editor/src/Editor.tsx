@@ -285,7 +285,7 @@ import { TABLE_HANDLES_REACH, TableHandles } from './tables/TableHandles';
 import type { TableSize } from './tables/TablePicker';
 import { forBlock, newInsert, writtenDay, type InsertKind } from './blocks/block-ops';
 import type { BlockChoices } from './blocks/BlockRows';
-import { CodeCopyButtons } from './blocks/CodeCopyButtons';
+import { CodeButtons } from './blocks/CodeButtons';
 import { CodeEditor } from './blocks/CodeEditor';
 import { DayPicker } from './blocks/DayPicker';
 import type { InsertToolProps } from './blocks/InsertToolButton';
@@ -9629,15 +9629,16 @@ export function Editor({ boardId, local = false }: EditorProps) {
               />
             )}
 
-            {/* Copy, in the corner of every code block. Not while a flow plays
+            {/* Run and Copy, in the corner of every code block. Not while a flow plays
                 or slides are shown, when a press is for those. */}
             {!flowOn && !presenting && (
-              <CodeCopyButtons
+              <CodeButtons
                 shapes={shownShapes}
                 dragPreview={dragPreview}
                 index={spatialIndex}
                 camera={camera}
                 board={screen}
+                dark={resolvedTheme === 'dark'}
               />
             )}
 

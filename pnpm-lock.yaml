@@ -315,6 +315,9 @@ importers:
       simple-icons:
         specifier: 16.35.0
         version: 16.35.0
+      sucrase:
+        specifier: ^3.35.1
+        version: 3.35.1
       tailwind-merge:
         specifier: ^3.6.0
         version: 3.6.0

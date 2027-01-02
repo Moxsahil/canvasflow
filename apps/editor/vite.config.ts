@@ -47,11 +47,11 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
     },
   },
-  // Reached only through the AI diagrams' lazy import, so the start-up scan
-  // misses them: found on first use instead, they set off a re-optimise that
+  // Reached only through a lazy import — the AI diagrams', or running a code
+  // block's — so the start-up scan misses them: found on first use instead, they set off a re-optimise that
   // answers the page's request with 504 Outdated Optimize Dep.
   optimizeDeps: {
-    include: ['elkjs/lib/elk.bundled.js', 'simple-icons'],
+    include: ['elkjs/lib/elk.bundled.js', 'simple-icons', 'sucrase'],
   },
   server: {
     port: 3002,
